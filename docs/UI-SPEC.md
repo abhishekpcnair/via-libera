@@ -1,0 +1,304 @@
+# Via Libera: UI spec (agreed in round 1)
+
+Owner: UX. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.
+
+## 1. Direction
+
+- A calm driving instructor sitting beside you. Warm paper, dark ink, plain words.
+- Not official-looking: no ministry blue, crest, tricolour or stamp shapes.
+- The road strip is the only brand mark: a 6px asphalt band with a dashed centre line across the top of the window, and the same road drawn large on Progress.
+- One thing per screen. One 720px column. One filled button.
+
+## 2. Tokens
+
+### Kept unchanged (light / dark)
+
+| Group | Tokens |
+|---|---|
+| Surfaces | `--ground` #F4F1EA / #1B2126 · `--panel` #FCFAF6 / #252D34 · `--panel-2` #F7F4EE / #2A333B · `--sunk` #EAE5DA / #303A43 |
+| Text | `--ink` #23282C / #E2E6E8 · `--ink-2` #4A5257 / #B4BCC1 · `--ink-3` #656C70 / #9AA4AA (never on `--sunk`) |
+| Lines | `--line` #E0DACD / #36404A · `--line-2` #C9C1B1 / #46525D · `--line-ctl` #8F8778 / #6F7B84 |
+| Meaning | `--rosso` #B23A42 / #F0908F · `--rosso-w` #F8E8E6 / #3B2A2D · `--verde` #155239 / #95E6C1 · `--verde-w` #E3F0E7 / #22392F · `--verde-half` #86B9A0 / #3F7F63 · `--blu` #2F5F93 / #93B8EA · `--blu-w` #E7EEF6 / #25323F · `--giallo` #7E5E12 / #E5C26E · `--giallo-w` #F6EBD0 / #3A3322 |
+| Road | `--asphalt` #3C4247 / #12171B · `--dash` #EDEFEC / #3A444D · `--road-verde` #2F7D5B / #6FC9A0 |
+| Marks | `--mark-neg` #F9DC8C / #5A4A17 · `--mark-neg-ink` ink / #F3E9C8 · `--mark-abs` = `--blu` |
+| Buttons | `--btn-bg` = `--ink` · `--btn-fg` = `--panel` (dark: `--ground`) · `--scrim` |
+| Spacing | `--s-1`…`--s-8`: 4, 8, 12, 16, 24, 32, 48, 64px |
+| Radii, shadows | `--r-1` 4 · `--r-2` 8 · `--r-3` 12 · `--r-pill` 999 · `--shadow-1`, `--shadow-2`, `--shadow-3` |
+| Type | `--fz` 1 / 1.125 / 1.25 (the 3 text sizes) · `--fs-min` 14 · `--fs-meta` 15 · `--fs-body` 17 · `--fs-s` 18 · `--fs-title` 19 · `--fs-ans` 19 · `--fs-stop` 24 · `--fs-head` 30 · `--fs-num` 40 · `--fs-q` 29 · `--fs-q-en` 19 · `--lh-tight` 1.2 · `--lh-ui` 1.5 · `--lh-read` 1.5 |
+| Fonts | `--ui` Archivo · `--serif` Source Serif 4 (both self-hosted, static files, weights 400 and 600 only) |
+| Easing | `--e-out`, `--e-inout` |
+
+### Changed or added
+
+| Token | Value | Why |
+|---|---|---|
+| `--t-1` | 150ms (was 120) | Lower bound of the 150–200 ms rule |
+| `--t-2` | 200ms (kept) | Upper bound |
+| `--t-3`, `--t-4`, `--e-in` | removed | No long or exit animations |
+| `--fs-q-short` | `calc(24px*var(--fz))` | Statement size when window height ≤ 700px |
+| `--col` | 720px | The single column |
+| `--focus` | `var(--ink)` | 2px ring, 2px offset. Not blue, because blue means help |
+| `--tap` / `--tap-ans` | 44px / 56px | Minimum target heights |
+| `--shadow` alias | removed | Use `--shadow-1` directly |
+
+The `max-width:719px` type block stays. Below 720px there is one fluid fallback layout (section 4): usable, not tuned.
+
+**Contrast**: a test reads the tokens and asserts 4.5:1 for text and 3:1 for controls and meaningful graphics. Three graphic pairs fail today (`--verde-half` on `--panel` in both themes, `--road-verde` on `--asphalt`); road progress and half-bars get a non-colour cue (tick, pattern or label), or darker tokens.
+
+### Colour rules
+
+- VERO and FALSO: same size, same `--panel` fill, same `--line-ctl` border, `--ink` text. Never green or red, before or after.
+- `--verde` and `--rosso` appear only in a verdict (practice verdict, debrief rows, mock dots after hand-in, pass/fail line).
+- `--blu` means help only: Why, EN meaning, glossary, rules, hints, Help links. Never a primary button, never a focus ring.
+- `--giallo` means "check this": the goal warning, the backup card, the 5-minute timer.
+- `--mark-neg` highlights trap words, and only after the answer.
+- Colour is never the only signal: every verdict has an icon and a word; the chosen answer has a 3px border and a tick.
+
+## 3. Navigation
+
+- Top bar under the road strip, 56px: wordmark left, then **Today · Practice · Mistakes · Progress**, gear right. IT: **Oggi · Esercizi · Errori · Progressi**, gear = Impostazioni.
+- Current tab: `--ink` text and a 2px underline. No icons on tabs.
+- Mistakes has two sub-tabs: **Mistakes | Words** (Errori | Parole).
+- Settings holds Help & About (Aiuto e informazioni).
+- During Check, Practice and Mock the bar is replaced by a 48px session bar: progress text left, the exit right. Mock shows the timer in the centre.
+- **Practice and Check**: the exit is **Pause** (Pausa). It opens a sheet: "Continue" (filled) and "Stop for now". In the check, from 25 answers, the sheet also offers "See my result now" (5.3). Progress is always saved. Esc equals Pause.
+- **Mock**: there is no pause. The exit is **Leave the mock** (Esci dalla simulazione), with one confirmation (5.7). Esc opens the same confirmation.
+- First run has no tabs until the Result is seen or the check is stopped.
+- **Back** never loses answers and never opens a dialog: it leaves to Today, and Today shows "Continue".
+- A second window of the app shows one card: "Via Libera is already open in another window." [Try again]. After an app update in another tab: "Reload to continue." [Reload].
+
+## 4. Layout rules for every screen
+
+- Column 720px, centred, on `--ground`. Cards on `--panel` with `--line` and `--r-3`.
+- **1280×800**: 48px top padding under the bar, 24px between cards, statements at `--fs-q`.
+- **Short layout (height ≤ 700px, e.g. 1024×640)**: 24px top padding, 16px between cards, statements at `--fs-q-short`, page titles at 24px, the road strip at 4px. This is the normal case in the Windows app (window 1100×680), so it is designed first.
+- **Narrow layout (width < 720px)**: one fluid column with 16px gutters, the figure above the statement, tabs wrap to a second row. No new components. Usable, not tuned (D-11). Under 600px Welcome adds one line: "Via Libera is made for a computer screen. It also works here."
+- **Fit rule**: before the answer, the statement, the figure and the answer buttons fit with no page scrolling at 1280×800 and 1024×640 at all 3 text sizes. If they cannot fit, the figure shrinks first (minimum **180px**), then the statement area scrolls; the buttons stay pinned. After the answer the page may scroll and "Next" stays pinned.
+- Pinning (session bar, answer buttons, dot grid, Next) applies only when the viewport is at least 560px high. Below that, and at 200% zoom, the page scrolls normally and nothing is clipped or covered.
+- **Figures**: every figure opens enlarged on click or Enter (Lightbox; Esc closes). Allowed in the check, practice and the mock.
+- One filled button (`--btn-bg`) per screen. Other actions are outlined or text links.
+- **Loading**: a grey block skeleton of the column after 300ms; nothing before that. No spinners.
+- **Error**: one card in the column: what happened, that progress is safe (only if true), and one button. A small "Copy details" link copies the app version, the screen and the error text (no answers).
+
+## 5. Screens
+
+### 5.1 Welcome / language
+- **Purpose**: pick the interface language.
+- **Layout**: road strip, wordmark, one line of promise, two equal large buttons "Italiano" and "English". Each shows its line in its own language. Below, in small text: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
+- Below that, a text link: **"I have a saved copy"** / **"Ho una copia salvata"**. It opens Restore (5.12). A successful restore skips setup and lands on Today.
+- **Primary**: none filled; the two language buttons are equal (the only exception to the one-filled-button rule).
+- **States**: loading = wordmark only. Error (content failed to load) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
+
+### 5.2 Date and minutes
+- **Purpose**: two inputs for the plan. Both have defaults, so the screen can be passed with one click.
+- **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field).
+- **Minutes a day**: 15 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
+- **Primary**: "Start the check" / "Inizia il test". There is no Skip button.
+- **Error**: a past date → "Pick a date in the future." inline.
+
+### 5.3 Check
+- **Purpose**: measure the starting level. 60 statements, no feedback, no clock.
+- **Intro card first**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Primary: "Begin" / "Comincia". "Begin" is disabled with a plain progress line ("Getting the pictures ready…") until the figures are on the device.
+- **Layout**: session bar "12 of 60" / "12 di 60" with a thin progress line. Figure (if any) above the statement at 1280×800, max 220px high; in the short layout the figure sits left (180px) and the statement right. Statement in serif, `lang="it"`. Then VERO and FALSO side by side (each 50%, 64px high), and "I don't know" / "Non lo so" as an outlined full-width button below (44px). The "I don't know" label follows the interface language; it is not exam wording.
+- **After a tap**: 150ms hold on the pressed state, then the next statement. No verdict, no English. A text link "Change my last answer" / "Cambia l'ultima risposta" goes one step back, once.
+- **Keys**: V, F, N, only while focus is in the answer group (section 11). No hints on the buttons.
+- **Leaving** (D-03):
+  - Before 25 answers: "Stop for now" goes to Today. Today's first step is "Finish the check (12 of 60)".
+  - From 25 answers: the Pause sheet also offers "See my result now" → Result, labelled "A first guess". Today's first step is still "Finish the check".
+  - Resume lands on the next unanswered statement.
+- **States**: a figure that fails to load → the statement is replaced by another one; nothing is recorded.
+
+### 5.4 Result
+- **Purpose**: say where the learner stands and what happens next. All numbers are estimates.
+- **Layout**, top to bottom:
+  1. Headline, as a range while the range is wider than 2 errors: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." With a narrow range: "about 7 errors" / "circa 7 errori". Above 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  2. If the check was ended early: the label "A first guess" / "Una prima stima" and "Finish the check for a better one."
+  3. "Likely weak so far" / "Probabili punti deboli": up to three chapters as rows with a bar each ("2 of 5 right"). A chapter is listed only with at least 3 answers and 2 wrong. With none: "No clear weak topic yet."
+  4. Hours: "A first guess: 14 to 24 hours of study to be ready." No single number and no date before 5 study days.
+  5. Goal sentence, one of: "At 30 minutes a day you could be ready between early March and April." · "Your date looks reachable." · "Your date looks hard to reach. We will check again after a few days of study." No warning card on this screen.
+  6. Fixed lines: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni." and "At the exam, a blank answer counts as an error." / "All'esame, una risposta lasciata in bianco conta come errore."
+- **Primary**: "See today's plan" / "Vedi il piano di oggi". The hints appear on the next screen.
+- In the short layout, items 3 and 4 sit in two columns inside the 720px column.
+
+### 5.5 Today
+- **Purpose**: the daily route.
+- **Layout**: greeting line with what is left today ("Today: 3 steps, about 30 minutes"). Check answers count toward day one. A numbered vertical route (the road, drawn as a line with stops). Only the next step is an open card: title, reason in one line, size ("10 statements, about 4 minutes"), and the filled button. Done steps collapse to a ticked line; later steps are closed lines in `--ink-3`.
+- **Reason line**: one sentence per reason code (section 6), no decimals. Example: "Right of way: your weakest topic. 2 questions in the exam."
+- **Step types**: practice block · due mistakes · mock · "Rules for this topic" (5.13) · "Finish the check (12 of 60)".
+- **Primary**: "Start" / "Inizia", or "Continue" / "Continua" when a step is half done (for a mock: "Continue: 12 minutes left").
+- **Empty (all done)**: "Done for today. See you tomorrow." with one outlined "Practise more" link. No filled button.
+- **Pace line** (once, after 5 study days, when the learner studies less than planned): "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April." with the goal options (5.11).
+- **Welcome back** (after 7 or more idle days): "Welcome back. Your plan is updated for today." No count of missed days.
+- **Notice slot**: one notice at most, below the route. Priority: goal warning (5.11) → "New version ready" [Update] → backup card → install card. None on day one or while the hints are open. A dismissed notice stays away at least 7 days.
+  - **Backup card** (`--giallo-w`): "Save a copy of your progress" [Save a copy] [Not now]. First after 3 study days (after the first finished day if the browser may clear storage), then monthly.
+  - **Install card**: "Use Via Libera like an app" [Install] [Not now]. Only after 3 study days; "Not now" removes it for good.
+  - **Content notice** (rare, with an update): one sentence, shown once.
+- **Offline line** (quiet, not a notice): "Getting ready to work without internet…" until the download is complete, then "Ready to use without internet." once.
+- **Error**: plan could not be built → "We could not build today's plan. Your progress is safe." [Try again].
+
+### 5.6 Practice (session and free practice)
+- **Tab purpose**: practise outside the plan. Three choices as cards: "What the coach suggests" (filled), "Choose a topic", "Full mock exam".
+- **Session layout**: as the Check, without "I don't know". Session bar: "8 of 10" and the block reason.
+- **Chosen answer**: 3px `--ink` border and a tick icon (`aria-pressed`); it does not change colour.
+- **Verdict panel**: slides in under the buttons (does not move them). Top line in ink: icon + "Correct. The answer is VERO." / "Giusto. La risposta è VERO." on `--verde-w`, or "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO." on `--rosso-w`. The answer word stays Italian.
+- **Why** (Perché), inside the panel: open when wrong, folded when right. Blue left rule. It ends with the fixed small line "Explanation written for this app. The official answer is above." / "Spiegazione scritta per questa app. La risposta ufficiale è qui sopra."
+- **No Why** (hidden by the learner or withdrawn): "No explanation yet." / "Nessuna spiegazione per ora."
+- **EN users only**: "English meaning" inside the verdict panel, with the same fixed line; glossary words tappable after the answer. IT users: trap-word explanation and "Add to my words" on tap.
+- **"This explanation looks wrong"**: a small link at the end of Why. It opens a sheet:
+  - "Hide this explanation for me" (filled; nothing leaves the device).
+  - "Tell us on GitHub (needs a free account)". Below it: "This sends: the question number, the language and the app version."
+- **Primary**: "Next" / "Avanti"; focus moves to it after the answer. Last item: "Finish". End card: "10 done, 8 correct" and exactly one button back to Today (or the next step).
+
+### 5.7 Mock
+- **Confirm**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Primary: "Start the mock" / "Inizia la simulazione".
+- **Layout**: session bar with the timer (mm:ss) centred and "Leave the mock" right. Statement area as the Check. Below: the 30-dot grid (2 rows of 15, numbered 1–30; filled = answered, ring = current, hollow = open); dots jump to a statement. No "I don't know".
+- **Answering**: a tap marks the button as chosen and stays on the statement; the answer can be changed. **"Next" / "Avanti" is the filled button** until the last statement.
+- **Hand in** / Consegna: outlined until all 30 are answered, then filled. It always asks: "Hand in the mock?" or "4 not answered. They count as errors. Hand in?" [Go back] [Hand in].
+- **Leave the mock**: "The mock ends and is not counted. Your answers still help the plan." [Go back] [Leave]. A left mock is not on the mock chart.
+- **Time up**: handed in automatically, with a short notice.
+- **App closed mid-mock**: the clock keeps running. Reopened in time → Today shows "Continue: 12 minutes left". Reopened too late → "Time ran out while the app was closed. This mock is not counted."
+- English help and Why are off. A figure that fails to load shows "Figure not available"; the statement can still be answered.
+
+### 5.8 Debrief
+- **Layout**: verdict in words: "Passed: 2 errors." / "Superato: 2 errori." or "Not passed: 6 errors. You pass with 3 at most." / "Non superato: 6 errori. Si passa con al massimo 3." Once, small, IT only: "(all'esame: idoneo / respinto)". Then the fixed line "To be safe, aim for about 2 errors or fewer in your mocks." Then the wrong statements, each with the correct answer and Why folded. Then one line on the weakest topic.
+- **Primary**: one next step, chosen by the engine: "Practise these 6" or "Back to today".
+- **Empty**: no errors → "No errors. Nothing to review."
+
+### 5.9 Mistakes | Words
+- **Mistakes**: grouped by topic; topics ordered by exam weight × open mistakes; rows by due date. Each row: statement (2 lines), last answered, a "due today" tag, or "new to you" for statements answered "I don't know" in the check. A line at the top: "34 learned" (mistakes that are closed). Primary: "Practise due mistakes (12)". Empty: "No mistakes yet. They appear here after your first practice."
+- **Words** (IT: "Parole che non conosco"): word, meaning (EN) or own note (IT), the statement it came from. Primary: "Review words". Empty: "Tap a word after answering to keep it here."
+
+### 5.10 Progress
+- **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. "Check" is reached when the check is finished, or ended with 25 answers or more. (2) Goal status, one sentence; it always tells the truth, also after "Keep my plan". (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars, weakest first: "6 of 10 right" and the exam weight ("2 questions in the exam"). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
+- **Book the exam** shows: "To be safe, aim for about 2 errors or fewer in your mocks."
+- **Primary**: "Go to today's plan".
+- **Empty**: chart shows "Your first mock appears here." In the short layout the road is horizontal and 96px high.
+- No pass-% headline anywhere.
+
+### 5.11 Goal warning (card on Today and Progress; never in Settings, never on the first Result)
+- `--giallo-w`. "At 30 minutes a day you will not be ready by 12 March."
+- One or two buttons, equal weight:
+  - "Study 50 minutes a day" / "Studia 50 minuti al giorno": only when the new total is 120 or less. It changes the minutes.
+  - "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile", with the helper "Your driving school can tell you if this is possible." / "La tua autoscuola ti dice se è possibile." It only changes the date stored in the app.
+- Text link: "Keep my plan" / "Tieni il mio piano". After it the card collapses to the one-line goal status on Progress, and returns after 7 days or when the gap grows by 10 minutes a day or more.
+- The target is never lowered.
+- **Date passed**: "Your exam date has passed." [Set a new date].
+- **No date**: Progress says "At this pace you are ready between 10 March and 2 April."
+
+### 5.12 Settings
+- Order: Language · Text size (Normal, Large, Larger) · Theme (Same as system, Light, Dark) · Minutes a day (stepper, 10 to 120 in steps of 5) · Exam date · Keyboard shortcuts (on/off) · Backup (Save a copy / Restore from a copy) · Help & About · Reset.
+- Changes apply at once; no Save button. A quiet "Saved" appears in the live region.
+- **Save a copy**: the file is named `via-libera-2027-03-03.json`. Afterwards: "Saved in your Downloads folder as via-libera-2027-03-03.json. To bring it back: Settings, then Restore from a copy."
+- **Restore** shows what the file holds ("412 answers, last one on 3 March") before it merges. It never replaces. Messages:
+  - "This is not a Via Libera copy. Nothing was changed."
+  - "This copy comes from a newer version of the app. Update the app first. Nothing was changed."
+  - "Restored. 2 study sessions could not be read and were left out."
+  - "Restored: 412 answers."
+- **Reset** is last, outlined in `--rosso`. The dialog's filled button is "Save a copy first"; to reset, type RESET or CANCELLA (any case).
+- **Help & About**: how it works (and "Show the hints again"), keyboard keys, one learner per browser profile, moving progress between the web app and the Windows app, sources and licences, "not affiliated with the Ministry", the date the exam list was checked, privacy, contact.
+- **Get the Windows app** (web only, in Help): (1) "Use it like an app" (browser install). (2) One button to the latest installer. Then the steps as text, each with one drawn picture that holds no text: the browser's download warning ("Keep", then "Keep anyway"), then the Windows warning ("More info", then "Run anyway"). One line: "The installer may download a Windows component once, so stay connected while it installs."
+
+### 5.13 Rules for this topic
+- **Purpose**: read the short rule notes of one chapter. Reached from a Today step and from a Progress topic bar.
+- **Layout**: chapter title; one rule per card (2 to 4 cards), in the interface language, with the fixed "written for this app" line. Session bar "2 of 3".
+- **Primary**: "Next" / "Avanti"; last card "Done" → back to where the learner came from.
+- **Empty**: a chapter with no notes is never offered.
+
+## 6. Key strings
+
+| EN | IT |
+|---|---|
+| Today · Practice · Mistakes · Progress | Oggi · Esercizi · Errori · Progressi |
+| Knowledge check | Test iniziale |
+| Mock exam | Simulazione d'esame |
+| Start / Continue / Next / Pause | Inizia / Continua / Avanti / Pausa |
+| Hand in / Leave the mock | Consegna / Esci dalla simulazione |
+| Why? | Perché? |
+| I don't know | Non lo so |
+| Words I don't know | Parole che non conosco |
+| Save a copy / Restore | Salva una copia / Ripristina |
+| I have a saved copy | Ho una copia salvata |
+| You pass with 3 errors at most | Si passa con al massimo 3 errori |
+| Your progress is safe | I tuoi progressi sono al sicuro |
+| Rules for this topic | Regole di questo argomento |
+
+**Reason codes** (one sentence each; `{topic}` is the chapter name):
+
+| Code | EN | IT |
+|---|---|---|
+| `share`, rank 1–3 | {topic}: your weakest topic. 2 questions in the exam. | {topic}: il tuo punto più debole. 2 domande all'esame. |
+| `share`, other | {topic}: you often get this wrong. | {topic}: qui sbagli spesso. |
+| `due` | Mistakes that are due again today. | Errori da ripassare oggi. |
+| `explore` | {topic}: we have not seen enough of this yet. | {topic}: l'abbiamo visto ancora poco. |
+| `contrast` | {topic}: similar sentences, different answers. | {topic}: frasi simili, risposte diverse. |
+| `mock` | Time for a full mock exam. | È ora di una simulazione completa. |
+| `rules` | {topic}: read the rules again. | {topic}: rileggi le regole. |
+| `check` | Finish the check for a better plan. | Finisci il test iniziale per un piano migliore. |
+
+## 7. Bilingual rules
+
+- The interface is fully IT or fully EN. Switching is instant and keeps all progress.
+- Statements, VERO and FALSO are always Italian, in both languages, and carry `lang="it"`. "I don't know" follows the interface language.
+- Italian says "domande"; English says "statements".
+- EN users get the English meaning, glossary and Why in English, only after answering, never in the Check or a mock.
+- EN users see chapter names in English with the Italian name: "Right of way (Precedenza e incroci)". Subtopic titles stay Italian with `lang="it"`.
+- IT users get Why in simple Italian and trap-word explanations.
+- IT uses informal "tu". Layouts must hold strings 35% longer than English. No text in images.
+- Dates and numbers follow the interface language ("12 March" / "12 marzo").
+
+## 8. First-run hints
+
+Three inline hints on Today, on the first visit after the Result. Each is a small blue-ruled block next to the thing it explains, closed with "Got it" / "Ho capito". No scrim, no focus trap, nothing is dimmed.
+
+1. Under the open step: "This is your next step. Do the steps in order."
+2. Under the reason line: "This says why the coach chose it."
+3. Under the Progress tab: "Here you see how close you are to the exam."
+
+They never show again; "Show the hints again" is in Help. No notice is shown while a hint is open.
+
+## 9. Wording rules
+
+- Plain words, short sentences, second person. No codes, tags, model terms, decimals or percentages of "pass chance".
+- Numbers are concrete: "about 7 errors", "14 to 24 hours", "12 due today". Always "about" or a range for estimates.
+- EN says "statements"; IT says "domande". Say "mock", not "simulation test"; "mistakes", not "errors log".
+- Buttons are verbs. Every finished step ends with exactly one "next" button.
+- No blame and no cheering: no exclamation marks, no streaks, no "Great job".
+- Errors say what happened, whether progress is safe, and what to do.
+- Help text (Why, meaning, notes, rules) is always marked as written for this app; the official answer is shown apart from it, in ink.
+
+## 10. Motion
+
+- Only two things move: the verdict (fade and 8px slide, `--t-2`, `--e-out`) and step changes (cross-fade, `--t-1`).
+- No confetti, counters, pulses, shimmer or page transitions.
+- `prefers-reduced-motion`: everything is instant. There is no motion switch in Settings.
+
+## 11. Accessibility
+
+- WCAG 2.1 AA contrast in both themes, proven by a test that reads the tokens (4.5:1 text; 3:1 controls and meaningful graphics).
+- Focus: 2px `--focus` ring, 2px offset, always visible. Tab order: VERO → FALSO → I don't know → Pause. The statement is not a tab stop.
+- Targets at least 44px; answer buttons at least 56px (64px by default).
+- **Keys**: V and F (and N in the check) work only while focus is inside the answer group. "Keyboard shortcuts" in Settings turns them off. The keys are listed in Help, not on the buttons. There is no global Enter key.
+- The verdict is an `aria-live="polite"` region, announced once per answer; focus moves to "Next" after the answer. In the check, focus moves to the new statement heading.
+- The timer is announced at 5 minutes and 1 minute left, not every second. At 5 minutes it turns `--giallo` with a clock icon.
+- Mock dots have names ("Statement 12, answered") and are one tab stop moved with the arrow keys.
+- Everything works with the keyboard alone (Tab and Enter) and at 200% zoom.
+- **Figures** carry a neutral label ("Figure" / "Figura") in v1. Statements with a figure cannot be answered with a screen reader alone; Help says so. Described figures and read-aloud are on the post-v1 backlog (D-12).
+- Text size setting scales every `--fs-*` token.
+
+## 12. Dropped from the old app
+
+Deck tabs (Drill, Fix, Cards, Chapters, Add) · the K/C/L/R/D tags · the status dot and sync messages · Revenge Round and SIDA wording · image paste · drill filters · the pass-% headline · the header theme switch (moved to Settings) · the two-column Today with ring and side panel · past personal exams · the modal tour · the Skip button on setup.
+
+## 13. Open questions: closed in round 1
+
+| OQ | Answer | Decision |
+|---|---|---|
+| OQ1 phone layout | One fluid fallback below 720px; usable, not tuned | D-11 |
+| OQ2 mock pause | No pause; the clock runs; "Leave the mock" | D-34 |
+| OQ3 keys | Only inside the answer group; can be switched off | D-35 |
+| OQ4 "Non lo so" in practice | No, check only | D-06 |
+| OQ5 theme | "Same as system" is the default | D-38 |
+| OQ6 alt text | Neutral label in v1; described figures post-v1 | D-12 |
+| OQ7 "Non lo so" in the headline | Counted as a guess (half right), and the screen says a blank is an error at the exam | D-06 |
+| OQ8 short check | No; the 60-statement check can be ended from 25 answers | D-03 |
+| OQ9 pass/fail words | "Superato / Non superato", with the exam terms once in the debrief | D-38 |

@@ -1,0 +1,362 @@
+# Decisions
+
+Owner: PO. One entry per settled issue. Rules: the SME has a veto on exam and content accuracy, the Tester has a veto on release blockers, otherwise the PO breaks ties and picks the simplest option that meets `PLAN.md`.
+
+Objection ids: `po` B/M/m, `sme` S-nn, `ux` B/M/m, `qa` QA-nn; FE and BE objections are named by topic.
+Where a decision changes `PLAN.md`, the change is also listed in PLAN's last section.
+
+## Round 1 (20/12/2026)
+
+### D-01 Bank size and duplicate ids
+- **Issue**: three bank sizes (6,953 / 186 excluded; 6,984 / 146 + 9 duplicates), and a build rule that fails on the real bank.
+- **Views**: po B1, sme S-01/S-02/S-23, ux B2, qa QA-01, FE, BE all recounted and agree with the SME. BE adds that "keep the first row" silently picks the chapter for the pair in chapters 15 and 16.
+- **Decision**: the v1 bank is **6,984** statements = 7,139 − 146 unverified − 9 duplicate rows. Recounted by the PO: 3,504 true, 2,856 in the sign chapters, 3,919 with a figure. `build-content` dedupes from a committed `content-src/dedupe.json` (qid → kept `chapter:subtopic`, chosen by the SME; the 15/16 pair stays in chapter 15). It fails on a duplicate not listed there or one whose text or answer differs. `content:check` asserts 6,984 rows, 25 chapters, quota sum 30, 3,504 true and no duplicate id. `manifest.json` records the three counts. About shows no count. PLAN's "186" is superseded.
+- **Why**: SME veto; one number, counted on the file.
+
+### D-02 Quota table evidence
+- **Issue**: the quota table is cited from the circular of the 2024 list, which v1 does not use; 25 of 1,830 collected mock statements do not match the bank.
+- **Views**: po M8, sme S-03 (blocker), S-04.
+- **Decision**: before v0.2 the SME counts statements per chapter in the 61 collected mocks and writes `docs/audits/quota-<date>.md`. The table is accepted if at least 95% of mocks have exactly 2 in each of the five chapters and 1 elsewhere; otherwise the SME sets the table from the counts and records it here. The same file classifies the 25 unmatched statements; if more than 5 are excluded rows, Step 0 (rebuild from the PDF) is mandatory in v0.2. The SME also confirms the 25 chapters map one to one to ministry topics. About names the table's source.
+- **Why**: SME veto. E, the mock draw and selection all rest on this table.
+
+### D-03 First run and leaving the check early
+- **Issue**: a 60-statement check cannot meet "plan within 2 minutes"; no early exit; the route guard locks the learner in the check.
+- **Views**: po B2, ux B1, FE, qa QA-10 all want an exit after 25 answers. They differ before 25: PO goes to Today, UX shows a "continue" card with a skip link, FE and QA resume the check. sme S-19: 15 minutes is too short for a weak reader. SME: no 30-statement check.
+- **Decision**:
+  - No separate short check (closes OQ8). Check state is `none`, `partial` or `done`.
+  - From 25 answers (one per chapter) the Pause sheet offers "See my result now": a Result with a range, labelled "A first guess".
+  - Before 25, "Stop for now" goes to Today with a default quota-weighted plan.
+  - In both cases the first step of Today is "Finish the check (12 of 60)" until it is done.
+  - Check answers count toward day one; Today shows only what is left (ux M5).
+  - Intro text: "about 15 to 25 minutes; you can pause". The check never shows a clock.
+  - Criteria: at most 4 actions from launch to the first check statement; a plan exists after any exit from the check. The "2 minutes" and "1 minute" criteria are dropped (PLAN v0.3 changes).
+- **Why**: PO tie-break: a learner is never locked in, and one rule covers every exit.
+
+### D-04 Result: range, weakest topics, wording
+- **Issue**: one number after 60 answers over 656 subtopics overclaims; "3 weakest topics" is mostly chance; "About 7 errors today" reads as errors made today.
+- **Views**: sme S-06, ux M6, BE, po B2, qa QA-24. Range rule: "wider than 2" (PO, UX, BE) or "3 or less is a single number" (SME, QA).
+- **Decision**:
+  - `expected` returns `{mid, lo, hi}` (10th–90th percentile). The UI shows a range whenever `hi − lo > 2`, whatever the answer count.
+  - Headline: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." Above 10: "More than 10 errors. That is normal at the start."
+  - Weak topics on the Result are chapters, worded "likely weak so far", shown only with at least 3 answers and 2 wrong. v0.2 reports how often the true weakest chapter is among the 3 shown; under 60% the Result uses 6 fixed areas.
+  - No goal warning card on the first Result; the goal line is a plain sentence. The card may appear on Today from day two.
+  - No error number is shown before the check is done or ended early.
+- **Why**: SME veto on overclaiming; the stricter range rule is also the simplest to test.
+
+### D-05 What "ready" means
+- **Issue**: the planner aims at E = 1.8, the screens say "3 or fewer", and no doc defines ready.
+- **Views**: po M1 (E ≤ 1.8 and last 3 mocks at 3 or fewer), qa QA-24 (E ≤ 1.8, band top ≤ 3.0, 2 of 3 mocks passed, 85% gate), sme S-07 (keep the source rule for "Book the exam": 3 mocks in a row with 2 errors or fewer on 3 days; say "aim for 2").
+- **Decision**:
+  - Planner target: E ≤ 1.8 (`targetE`, constant). "Hours to be ready" means hours to reach it.
+  - "Book the exam" is reached when E ≤ 1.8, the top of the range is ≤ 3.0, and the last 3 mocks, on 3 different days, each had 2 errors or fewer.
+  - Wherever readiness is shown: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni."
+  - Before 5 study days the hours line is labelled "a first guess", with the wide range and no single date.
+  - Gate: at least 85% of simulated learners shown "Book the exam" pass a simulated mock.
+- **Why**: SME veto on the mock rule; the Tester needs a definition to test a false "ready".
+
+### D-06 "Non lo so" and guessing
+- **Issue**: "Non lo so" is scored as wrong, but at the exam that learner guesses and is right half the time; lucky guesses close mistakes; E is biased.
+- **Views**: sme S-05/S-14/S-22, BE, ux m4, po m9, qa QA-17. BE wanted "Non lo so" in practice too; SME and PO: check only.
+- **Decision**:
+  - "Non lo so" updates ability as "does not know" and is never a reading slip. In E and pass chance, P(correct) is floored at 0.5. P is clamped to [0.02, 0.98].
+  - Offered in the check only (closes OQ4, OQ7). The label follows the interface language ("I don't know"); it is not exam wording.
+  - Intro card and Result say: "At the exam, a blank answer counts as an error."
+  - A tracked mistake closes after right answers on 3 different days, or 2 right plus 1 right on a sibling with the opposite answer (and stability ≥ 21 days).
+  - Check-phase "Non lo so" items enter review labelled "new to you", not as mistakes.
+  - Slow answers are judged on time per character; never graded "Hard" from time alone in the first 100 answers.
+  - The recall formula is chosen at v0.2 on the simulator between `R + (1−R)·σ` and `max(σ, 0.5 + 0.5·R)`, with a gate on tracked items (D-07).
+  - The simulator truth includes guessing, a heavy "Non lo so" persona and a guesser persona.
+- **Why**: SME veto. Honesty must not be punished, and E must not be optimistic on items the learner got wrong.
+
+### D-07 One definition of the quality gates
+- **Issue**: learners, personas, bins, engine gain, unreachable date and daily targets are defined three or four ways.
+- **Views**: po B3, sme S-15, ux M20, qa QA-03/QA-05/QA-12/QA-21, FE, BE. All agree on one table in TEST-PLAN section 5. Numbers differ (300, 500, 600 learners; unreachable recall 0.8 to "zero misses").
+- **Decision**: TEST-PLAN section 5 is the only definition; PRD and TECH-DESIGN-BE link to it and carry no numbers.
+  - Gate personas (6): novice, returning, weak reader (weak Italian), weak on signs, fast forgetter, irregular. 50 learners each (300), 30 days, fixed seeds. Two guessing personas (heavy "Non lo so", guesser) are gated on ECE ≤ 0.08 and the E gates. Stress personas (priors wrong for one feature, different forgetting curve, no hierarchy) are reported with a limit of ECE 0.10.
+  - The Tester owns `tests/calibration/personas.ts` and a held-out seed set that is not used for tuning.
+  - ECE: 10 equal-mass bins, predictions made before each answer, from the 61st answer on: ≤ 0.05 overall, ≤ 0.08 per persona, ≤ 0.08 on tracked items alone. Log-loss below the running-accuracy baseline and below legacy `chapterRates`.
+  - E: |E − mean of 20 simulated mocks| ≤ 1.5 on average; |E − true simulated E| ≤ 1.0 on average. Single mocks are reported only.
+  - Engine gain: lower true E than the port after equal minutes, on the mean and in 5 of 6 personas. The per-run share is reported.
+  - Unreachable date: truth = the simulated learner at the stated minutes has true E above 1.8 on the exam date. Recall ≥ 0.95, precision ≥ 0.7, per persona reported. Every case needing more than 1.5 × the available hours is flagged (100%). A miss in a hand-built unit case is S1.
+  - Daily targets: met on 75–90% of days per persona.
+  - "Book the exam": D-05.
+  - Where: the gate run is in `release.yml` `verify` on every tag and in `e2e-manual.yml`; the table goes to the job summary. PR CI runs 40 learners, report only, when `src/model/**`, `content/priors.json` or `tools/simulate/**` change.
+  - v0.2 carries an ablation table (full engine, then each part off). A part with no gain beyond seed noise is switched off for v1 (D-22).
+- **Why**: Tester veto: a gate must pass or fail without argument. "Zero misses" cannot be tested on a noisy forecast, so clear cases get the 100% rule and the rest a recall limit.
+
+### D-08 Windows install, smoke and update evidence
+- **Issue**: PLAN v0.6 and PRD need install, smoke and update proof on Windows; nothing installs or drives the app.
+- **Views**: po B4, qa QA-04, FE, BE agree on a Windows job with a silent install and Playwright over CDP. Update proof: in every release (QA), manual at v0.6 (BE), an `-rc` pair (PO).
+- **Decision**:
+  - `release.yml` gets `windows-smoke` after the Windows build; `publish` needs it. Steps: silent install (`/S`); assert files under `%LOCALAPPDATA%`, nothing in HKLM or Program Files, installer manifest `asInvoker`; start with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`; Playwright `connectOverCDP`; journey 1 (short), journey 3 and one practice block with outbound traffic blocked.
+  - Update proof: a manual workflow `update-proof.yml`, run at v0.6 and again at RC. It builds version +0.0.1 with the updater endpoint from a build-time variable, serves it from a local folder, and asserts 50 seeded answers and the same E survive. The log is attached to the test report.
+  - "No admin prompt" is reworded to "per-user install without elevation" (what is tested).
+  - Fallback if CDP attach fails: installs, starts, window title present, data survives a reinstall; US-16 is reworded to that and the gap is a known risk.
+- **Why**: Tester veto. One extra Windows build per release would double the slowest job for a proof that is needed twice.
+
+### D-09 Goal warning and effective minutes
+- **Issue**: "exactly two options" (PRD) vs two plus "keep" (UI) vs one above 180 minutes (BE); minutes cannot store "50"; the daily target shrinks quietly; the warning shows on four screens for ever; "move the date" sounds as if the app moves the exam.
+- **Views**: po M2/m3/m4/m5, ux M3/M4, sme S-12, qa QA-05, FE, BE.
+- **Decision**:
+  - Minutes: Setup offers 15/30/45/60; Settings is a stepper from 10 to 120 in steps of 5.
+  - After 5 study days `planGoal` uses effective minutes = the lower of the setting and the measured daily mean over the last 14 calendar days (skipped days count 0). The status carries both. Today says once: "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April."
+  - Unreachable: one or two options, never zero, never a lowered target. "Study N minutes a day" only when N ≤ 120; always "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile" with the helper "Your driving school can tell you if this is possible." The button only changes the date stored in the app. Text link: "Keep my plan".
+  - After "Keep my plan" the card collapses to one line of goal status on Progress, which always tells the truth. The full card returns after 7 days or when the gap grows by 10 minutes a day or more.
+  - Shown on Today and Progress (and as a sentence on the Result), not in Settings.
+  - A passed date shows "Your exam date has passed" with one button "Set a new date". No date shows "between X and Y". `spareMinutes` is dropped.
+- **Why**: honest is the first priority; the SME owns the exam-date wording; the Tester's S1 ("shown as reachable") cannot happen because the status line never hides.
+
+### D-10 Budgets and the reference machine
+- **Issue**: two machines and two budget sets; timing gates on shared runners will flake.
+- **Views**: po M3 (200 KB / 7 MB), FE and qa QA-11 (PRD numbers win), BE (FE numbers), ux M10.
+- **Decision**: the PRD table is the only gate, on the PRD machine (2 cores, 4 GB, 1366×768). FE numbers stay as team targets.
+  - Size gates in `pr.yml` and `main.yml`: initial JS ≤ 300 KB gzip, precache ≤ 8 MB, installer ≤ 15 MB (checked in `release.yml`).
+  - Compute budgets are Vitest benches on a 20,000-event fixture with a 5× margin: plan build ≤ 500 ms, one answer update ≤ 50 ms, full replay ≤ 2 s.
+  - Timings (3 s interactive, 100 ms verdict) are measured in WSL with 4× CPU throttle, median of 5 runs, reported each milestone and gated at RC and v1.0.
+- **Why**: Tester veto on flaky gates; two of three engineers and the Tester chose the PRD numbers.
+
+### D-11 Window size and narrow screens
+- **Issue**: the 1200×760 window does not fit the reference laptop; phones have three answers; 200% zoom at 1024×640 is a 512×320 viewport.
+- **Views**: po M4, ux M10/M11/M14, FE (blocker), qa QA-26.
+- **Decision**:
+  - Tauri window: 1100×680, clamped to the work area, size and position remembered, minimum 1024×640. The short layout (height ≤ 700px) is the primary desktop layout.
+  - One fluid fallback below 720px: single column, 16px gutters, figure above the statement, tabs wrap to a second row. One breakpoint (720); the 1000 one is dropped. Closes OQ1 as "works on a phone, not tuned". Under 600px Welcome shows one line: the app is made for a computer screen.
+  - Automatic checks at 390×844 on Welcome, Check, Practice, Mock, Today: the first-run journey completes, no horizontal scroll, answer buttons reachable without scrolling. A breach is S2.
+  - Pinning (session bar, answers, dot grid) applies only when the viewport is at least 560px high; below that the page scrolls.
+  - The no-scroll rule covers statement, figure and answer buttons before the answer, at 1280×800 and 1024×640 at all 3 text sizes, tested with a fixture (longest statement, tallest figure). After the answer the page may scroll and "Next" stays pinned. The English meaning sits inside the verdict panel.
+- **Why**: simplest layout that covers a phone, a small window and zoom with one rule.
+
+### D-12 Figures: size, lightbox, alt text, accessibility promise
+- **Issue**: figures may shrink to 120px; the bank has no alt text; 56% of statements need a figure; P4 is promised full screen-reader use.
+- **Views**: sme S-09/S-24, po M13, ux M13, FE (ship 413 audited descriptions).
+- **Decision**:
+  - Figure minimum 180px. Every figure opens enlarged on click or Enter (Lightbox, Esc closes) in the check, practice and the mock. The screenshot review adds one crossing and one panel figure at 1024×640 at the largest text size, judged by the SME.
+  - v1 promises keyboard-only use, 200% zoom, and an announced verdict and timer. P4 becomes a keyboard and magnifier user. Figures carry a neutral label ("Figure" / "Figura").
+  - Described figures and read-aloud go to the post-v1 backlog; the release notes say statements with a figure are not usable with a screen reader alone.
+- **Why**: SME veto on readability. Alt text for 413 figures that does not give the answer away is a v1-sized task with no tester behind it.
+
+### D-13 Content audits
+- **Issue**: Why for figure statements was written from descriptions; the 2% gate allows reasons that contradict the answer; wrong Why is rated S2.
+- **Views**: sme S-08/S-18, qa QA-14, po m18.
+- **Decision**:
+  - The 413 figure descriptions are audited first, with the picture open.
+  - Every Why of a statement with a figure (3,919 in the v1 bank) is checked in both languages with the figure open. Each audit file states how the auditor saw the figure.
+  - Class A (contradicts the answer or the rule, or misdescribes a figure): zero in each sample of 300 and zero on figure statements; S1. Class B (meaning shift, hint leak, thin): at most 6 in 300; S2.
+  - An automatic polarity check of every Why against the answer key flags items for SME review.
+  - The PO plans v0.4 capacity around this task.
+- **Why**: SME veto.
+
+### D-14 Pack coverage and a missing Why
+- **Issue**: 99% coverage lets about 70 statements ship with no Why; the UI has no state for it.
+- **Views**: sme S-17, qa QA-15, BE, po M6.
+- **Decision**: `meaning`, `why.en` and `why.it` cover 100% of the 6,984 ids and contain no other id, or the build fails. `gloss` is exempt. `manifest.json` lists the packs each milestone requires (`lang/it` from v0.4). The model exposes `hasWhy(qid, lang)`. A Why hidden by the learner or withdrawn shows "No explanation yet" with the official answer and the report link.
+- **Why**: SME and Tester agree.
+
+### D-15 Help text is marked as help; trap rates
+- **Issue**: AI-written Why opens on a wrong answer and looks like fact; "sempre: 71% false" teaches a shortcut.
+- **Views**: ux M7, sme S-16.
+- **Decision**: every Why, English meaning and note carries the line "Explanation written for this app. The official answer is above." The official answer is shown separately in ink, not in the blue help style. Each trap entry shows the true example first, words the rate as "spesso falso, non sempre", and ends with "Non basta la parola: leggi tutta la frase." The traps audit checks the line.
+- **Why**: accepted as written.
+
+### D-16 "This explanation looks wrong"
+- **Issue**: the link needs a GitHub account and does not say what is sent.
+- **Views**: po m13, ux M8, FE, qa QA-18.
+- **Decision**: the link opens a small sheet. First action: "Hide this explanation for me" (the `whyFlag` pref, on the device). Second, optional: "Tell us on GitHub (needs a free account)", which shows what is sent: statement id, pack name, language, app version. Nothing is sent by the first click; a test asserts the issue fields.
+- **Why**: works for learners without an account.
+
+### D-17 The 2024 list sentence
+- **Issue**: "not yet in use" is a dated fact frozen into an offline app.
+- **Views**: po M9, sme S-11, qa QA-14.
+- **Decision**: the About sentence carries the date of the SME's last check (`listCheckedOn` in `manifest.json`). The go/no-go report has an SME line "MIT list page checked on <date>, source", required for every deployed release. The update banner can carry one content notice, shown once on Today.
+- **Why**: SME veto.
+
+### D-18 English topic names and notes
+- **Issue**: no pack holds English chapter names; the English notes come from one learner's personal file.
+- **Views**: ux M2, SME, BE.
+- **Decision**: `content/lang/en/topics.json` holds the 25 chapter names, written by the SME and audited in full. Subtopic titles stay Italian with `lang="it"`. EN rows show both: "Right of way (Precedenza e incroci)". `bank/notes.json` never ships and `build-content` never reads it; `notes.en` is rebuilt from the new `notes.it` in `content-src/`.
+- **Why**: SME decision on content.
+
+### D-19 Difficulty priors and E
+- **Issue**: two prior formulas; index-aligned arrays break once rows are dropped; "E = 6 for a new learner" is optimistic; E is defined loosely.
+- **Views**: sme S-10, BE, qa QA-17.
+- **Decision**: EXAM-AND-CONTENT section 6 is the only formula. Source: `content-src/sme-ratings.json` (`{"c:s": {r, why}}`, 656 entries, r from 1 to 5). Output: `content/priors.json` `{version, items: {qid: [b0, trap]}}`. `trap` is 1 for neg, abs and lim. The baseline is the learner prior (`g.mu`), not an item offset; it starts at mean P(wrong) = 0.2 and the SME and BE re-set it at v0.2. E is the mean over all bank items of each chapter. Two hand-computed E cases are written before the code. `content:check` fails if a subtopic has no rating.
+- **Why**: SME veto on the formula and the signs.
+
+### D-20 Milestones and mock spacing
+- **Issue**: M0 needs 120 answers and the check gives 60; M2's 7% rule keys on the legacy quota; the source M1 is about trap words but PLAN calls stage 2 "Basics"; the mock gap is not a flat 7 days.
+- **Views**: sme S-13, ux M18, FE, BE, po.
+- **Decision**: M0 = check finished, or ended early with 25 answers or more. M1 keeps its rule and is named "Trap words" / "Parole trappola". M2: 7% for the five quota-2 chapters, 10% elsewhere. Mock gap: 7 days until M2, 3 after M2, 2 from M4. The 120-answer rule is dropped.
+- **Why**: SME veto on thresholds; a stage name must say what the rule checks.
+
+### D-21 Store and engine contract
+- **Issue**: the UI needs a synchronous snapshot and a stable Today; Dexie is async; the plan is random; engine state after a restore is undefined; two windows can write at once.
+- **Views**: FE (blocker), BE, qa QA-07/QA-08/QA-19.
+- **Decision**:
+  - `openStore()` loads once into an immutable snapshot with a version. The UI uses `engine.getState()`, `engine.subscribe(cb)`, `engine.answer(ev)` and never calls `replay` or `buildPlan`. The verdict is shown from the bank row without waiting for the write. A failed write rolls back and raises a store error. No Web Worker.
+  - The day's plan is stored in `kv.plan` with its day and seed (hash of day and event count at build time). It is rebuilt only on a new day, a finished step, a minutes or date change, or a restore.
+  - `replay(events, clock)` with events sorted by (ts, sid, seq) is the only definition of engine state. Property test: incremental state equals replay.
+  - Every entry point takes `clock: {now, tzOffsetMin}`; `dayOf(ts, clock)` is the only date function; elapsed time is clamped at 0.
+  - One writer through a Web Lock; a second window shows "Via Libera is already open in another window". On `versionchange` the old tab closes its database and shows "Reload to continue". Tauri uses the single-instance plugin.
+  - `passBand` is computed for Result, Today and Progress only.
+- **Why**: FE and BE proposed the same contract; the Tester needs a fixed seed rule.
+
+### D-22 Engine scope
+- **Issue**: on-device FSRS refit, per-item difficulty updates and other parts are hard to test for a small gain.
+- **Views**: po m15, qa QA-20, BE.
+- **Decision**: the v0.2 ablation table decides. FSRS refit and the per-item δ ship off unless they show a gain beyond seed noise; if refit ships it runs inside `replay` at fixed event counts. Tracking stays per item (decay covers subtopics). `ts-fsrs` stays only under 15 KB gzip, else the two formulas are ported with its test vectors. `deviceId` is dropped.
+- **Why**: simplest engine the tests can prove. Deviation from PLAN ("refit after about 300 reviews", "each weak subtopic gets a stability") recorded here.
+
+### D-23 Backup format and import
+- **Issue**: the backup tuple loses "Non lo so"; import rules contradict; "replace" mode has no screen; the round-trip test cannot pass as written.
+- **Views**: BE (blocker), qa QA-09/QA-28, FE, po M14.
+- **Decision**:
+  - Backup v1 event = `[sid, seq, qid, ok, ms, changed, mode, ts, dk]`. `day` lives on the session. Validation checks `dk` and an explicit mode list. No `cards`, no `deviceId`.
+  - `inspectBackup(file)` returns answers, last date, new sessions and problems, with no writes. `importBackup` merges only. `resetAll()` clears Dexie and the localStorage mirrors.
+  - File-level faults (not JSON, wrong format, newer version, truncated) refuse the whole file. A session with a bad event is skipped, counted and reported in plain words.
+  - Round-trip equality: events by (sid, seq), sessions, tests, prefs, words, and ability, item state and E after replay at the same clock (tolerance 1e-9).
+  - A golden backup with a `dk` event is in `tests/store/fixtures/` from v0.1.
+- **Why**: US-07 must hold; Reset then Restore covers "replace" with one code path.
+
+### D-24 No legacy data path in the app
+- **Issue**: the `cards` table, `store/legacy.ts` and old mode codes exist for one owner's file and would ship to every user for ever.
+- **Views**: po M14, BE, qa QA-20.
+- **Decision**: the `db.json` converter is `tools/legacy-to-backup.mjs` and writes a normal backup file. No `cards` table, no `legacy.ts` in `src/`. `buildMistakes` takes cards as an argument in the parity test only. `Mode` lists only the codes the new app writes; unknown modes are kept and ignored. The privacy guard scans the whole repo tree in `check`.
+- **Why**: all three agree.
+
+### D-25 Restore, backup card, persist, frozen origin
+- **Issue**: restore cannot be reached on a fresh profile; a saved file "disappears"; `persist()` has two timings; the web origin is not frozen; web and Windows data are separate.
+- **Views**: qa QA-02 (blocker)/QA-19/QA-30, ux M9/M17, FE, BE, po m7.
+- **Decision**:
+  - Welcome has a text link "I have a saved copy" / "Ho una copia salvata". A successful restore skips setup and lands on Today (the check is step 1 if the file has none). Journey 3 uses this path.
+  - Save uses a dated file name and then says where the file went and how to restore it. Reset offers "Save a copy first" as the filled button and accepts RESET or CANCELLA in any case.
+  - `persist()` is requested once when the Result is shown (check finished or ended early) and again after install; FE owns it in `platform/`. If refused or unsupported the backup card comes after the first finished study day, else after 3 study days, then monthly.
+  - Release rule: the web origin, base path and database name are frozen from the first deployed tag (v0.5.0), like the Tauri origin from 0.6.0. A move needs a release on the old address that prompts a backup first.
+  - Help says the web app and the Windows app keep separate progress and how to move it.
+- **Why**: Tester veto: data loss is the worst failure.
+
+### D-26 Pages deploys from tags only; CI details
+- **Issue**: `main.yml` deploys every push to production from v0.0 with no journey run; PR path filters differ; the PR check cannot be required; the Playwright pin is wrong; two tools are called `build-content`.
+- **Views**: BE (blocker), FE, qa QA-06/QA-29.
+- **Decision**:
+  - Pages deploys only inside `release.yml`, after the smoke job, for tags from v0.5.0 that are not `-rc`. `main.yml` builds, checks sizes and uploads the site as an artifact. Until the first deployed tag the Dexie schema may be reset; "additive only" starts there.
+  - `pr.yml` paths: `src/**`, `content/**`, `tools/**`, `tests/**`, `package*.json`, `tsconfig*.json`, `vite.config.ts`, `eslint.config.*`, `index.html`, `public/**`, `src-tauri/**`, the workflow files. It also runs `vite build` and the size check.
+  - An always-run `gate` job passes at once on docs-only changes and needs `check` otherwise; it is the required status.
+  - The local e2e summary is attached per milestone tag, not per PR.
+  - `@playwright/test` is pinned to 1.48.2 (matches the cached `chromium-1140`). CI installs its own Chromium, cached by Playwright version.
+  - `content:build` (offline, from source, output committed) and `content:check` stay as in BE. Copying and hashing `content/` into `dist/content/` is a Vite build step. The bank version is the manifest hash of `quiz.json` plus `priors.json`.
+  - The hard-coded-string lint rule is a warning from v0.1 and an error from v0.4.
+  - The updater key is generated once in WSL and stored with `gh secret set` (BE wording). The updater host is removed from the CSP (the updater runs in Rust).
+- **Why**: Pages is production; a 0.x build must not create learner databases we then migrate for ever. Deviations from PLAN (deploy on main, results per PR) recorded here.
+
+### D-27 Network allow-list and privacy text
+- **Issue**: "no third-party requests" is S1 but undefined; the Windows app calls GitHub for updates.
+- **Views**: po M10, qa QA-18, FE.
+- **Decision**: allowed hosts are the app's own origin and, in the Windows app, the GitHub Releases host for the update check only. Anything else is S1. Journey 5 asserts the list. The privacy page adds: "The Windows app asks GitHub once a day if there is an update. It sends no study data." Opening the report link is the learner's own click, not an app request.
+- **Why**: a rule the Tester can check.
+
+### D-28 Getting the Windows app
+- **Issue**: the installer is reachable only from the README; Edge blocks the download before SmartScreen appears; the WebView2 bootstrapper needs internet.
+- **Views**: po M11/m17, ux M9, FE.
+- **Decision**: the web app's Help & About has "Get the Windows app": first "Use it like an app" (browser install), then one button to the latest installer. It lists both warnings (the Edge download warning and SmartScreen) as text steps with one drawn picture each, no text in the picture. It says the installer may download a Windows component once. Web only; the README links there. The installer is reachable from inside the web app in 2 clicks.
+- **Why**: learners meet the warning before they have the app. Drawn pictures keep the bilingual rule.
+
+### D-29 One notice on Today
+- **Issue**: Today can stack the goal warning, backup card, update banner, install card and the tour.
+- **Views**: po M7/m14, ux M16/m9, FE.
+- **Decision**: one notice slot under the route, one notice at a time, priority: goal warning, update, backup, install. None on day one or while the hints are open. A dismissal lasts at least 7 days; the install card appears only after 3 study days and "Not now" dismisses it for good. A quiet status line (not a notice) says "Getting ready to work without internet" until the offline cache is complete, then "Ready to use without internet" once. After 7 idle days Today opens with "Welcome back. Your plan is updated for today."
+- **Why**: one thing per screen.
+
+### D-30 Tour becomes three inline hints
+- **Issue**: a modal tour with scrim and focus trap is a lot of code and a new accessibility surface.
+- **Views**: ux m7 (three inline hints), FE (one hint card).
+- **Decision**: three inline hints on Today (the open step, the reason line, the Progress tab), each closed with "Got it"; no scrim, no focus trap; replay from Help.
+- **Why**: keeps PLAN's three steps with the least code.
+
+### D-31 Figures on first run
+- **Issue**: the check can start before figures are cached; skipping figure statements bends the starting estimate.
+- **Views**: BE, qa QA-23, FE.
+- **Decision**: the check's "Begin" enables when the figure precache is complete, with a plain progress line. `nextCheckItem` and `buildPlan` take an `available(qid)` filter as a fallback. On a failed image load in the check or practice the UI asks for a replacement item and writes no event; in a mock the placeholder stays. The US-14 test waits for "Ready to use without internet". One e2e case runs with a throttled network.
+- **Why**: simplest way to keep the first estimate unbiased.
+
+### D-32 Selection caps, block reasons, exam draw
+- **Issue**: the 2-subtopic cap clashes with 40% reviews; block size is 10 or 20; "about 0.4 of your exam errors" is jargon and may not be the true reason; a quota-2 chapter can draw two statements on one figure.
+- **Views**: qa QA-16, ux M1, FE, sme S-21.
+- **Decision**: the 2-subtopic cap applies to new items; reviews are exempt and capped at 40%. Block size 10. When a subtopic runs out the block fills from the same chapter. Reason codes are a closed list: `share`, `due`, `explore`, `contrast`, `mock`, `rules`, `check`; the code is the largest term of the score. BE returns `{reason, chapter, rank}`. UX writes one sentence per code with no decimals ("Right of way: your weakest topic. 2 questions in the exam."). A Vitest check proves each code has IT and EN strings. In a quota-2 chapter the two mock statements come from different subtopics and different figures.
+- **Why**: testable rules and plain words. PLAN's example reason is replaced.
+
+### D-33 Revision screen
+- **Issue**: Revision has a route, a model function and a scope line but no screen or story.
+- **Views**: po M5 and ux B3 (one small screen), FE (cut it, or spec it).
+- **Decision**: one screen "Rules for this topic" / "Regole di questo argomento" at `#/revision/:chapter`: one rule per card, one "Next" button. Reached from a Today step (reason `rules`) and from the Progress topic bars. No list under Practice. PRD adds US-22 under v0.3.
+- **Why**: `notes.it` is written and audited; something must show it.
+
+### D-34 Mock rules
+- **Issue**: pause, reload and a closed window are undefined for a timed mock; "Hand in" is one click from ending the exam.
+- **Views**: po M12, ux B3/M15, sme OQ2, qa QA-22, FE.
+- **Decision**:
+  - No pause in a mock. The session stores `startedAt` and `deadline`; the display is deadline minus now.
+  - "Leave the mock" asks once ("The mock ends and is not counted"). A left mock is stored as abandoned: its answers feed the engine; it is not on the mock chart or in the E-to-mock check.
+  - Closed or Back mid-mock: reopening before the deadline resumes with the clock having run (Today shows "Continue" with the time left). After the deadline the mock is abandoned with a notice. Time up while the app is open hands in; unanswered count as errors.
+  - An answer marks the button as chosen and stays. "Next" is the filled button until the last statement. "Hand in" is outlined until all 30 are answered and always asks for confirmation.
+  - Dots are numbered 1–30 and are one tab stop with arrow keys.
+  - Back never opens a dialog: it leaves to Today and the session is saved.
+- **Why**: SME: the clock runs as at the exam. A mock that timed out in a closed laptop would be a false fail on the chart.
+
+### D-35 Keyboard and focus
+- **Issue**: single-letter keys clash with screen-reader keys and fail WCAG 2.1.4; hints are on the buttons in one doc and in Help in another.
+- **Views**: ux M12/m5, po m8, FE, qa QA-25.
+- **Decision**: V and F (and N in the check) work only while focus is inside the answer group; a Settings switch "Keyboard shortcuts" (on by default) turns them off; hints are in Help only. No global Enter: focus moves to "Next" after an answer. In the check focus moves to the new statement heading; the statement is not a tab stop. The keyboard-only journey uses Tab and Enter. Playwright asserts the live region once per answer, the timer announcements, dot names and focus on "Next". In the check, "Change my last answer" goes one step back (the store amends the last event of the live check session only).
+- **Why**: closes OQ3.
+
+### D-36 v0.1 scope and parity
+- **Issue**: v0.1 ports every old screen and v0.3 rewrites them; parity rests on one private file on one machine.
+- **Views**: FE, BE, qa QA-13/QA-27, po m2.
+- **Decision**: v0.1 ports the model, the store and only the screens US-01 to US-03 need (Today, Session for practice and mock, Debrief, bare Settings with backup), by hand, no codemod. Mistakes, Words and Progress are built once, to spec, in v0.3. Golden parity: the original page code runs locally in a Node `vm` on 20 synthetic histories; the synthetic inputs and the outputs (block ids, modes, sizes, E, milestone) are committed and compared in PR CI. Random draws are compared as sets under quota. The owner-history run stays local; the Tester records its output hash. The ported check count is "all checks of `modeltest.js` and `guidecheck.js`"; the port PR maps each old name to its Vitest case and the test report gives the count.
+- **Why**: meets PLAN's "done when" with evidence anyone can repeat. Deviation from PLAN ("screens ported as-is") recorded here.
+
+### D-37 PRD stories, personas and the usability round
+- **Issue**: stories miss Settings, reset, updates, install prompts and the no-Why case; PLAN's 6 usability personas do not match the PRD's 4; "within 2 minutes" cannot be measured with agents; headless Chromium cannot install a PWA.
+- **Views**: po M6/m10/m11/m12, ux M19, qa QA-25, po m16.
+- **Decision**: PRD adds US-20 (Settings and reset), US-21 (updates and install prompts), US-22 (rules); the hints fold into US-10 and the backup reminder into US-03. Usability personas: Giulia (IT), Arjun (EN, weak Italian), Marco (low digital skill), Elena (keyboard-only), a returning learner, an EN first-timer. TEST-PLAN describes the round: each persona gets tasks with a checkable answer from the screenshot; a wrong or unsure answer is a "confused" issue; clicks are counted, not seconds. Install evidence: valid manifest, service worker in control, `beforeinstallprompt` fired, plus one manual install noted in the report. About, Result and the release notes say every number is an estimate, checked on simulated learners only.
+- **Why**: criteria the Tester can run.
+
+### D-38 Small UI and FE points
+- **Views**: ux m1–m3/m6/m8/m10–m13, sme S-20, po m6/m9, qa QA-26, FE minors.
+- **Decision**:
+  - Selected answer: 3px ink border, tick icon, `aria-pressed`. Verdict: "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO."
+  - Italian says "domande"; English says "statements". "Si passa con al massimo 3 errori". "Superato / Non superato", with "(all'esame: idoneo / respinto)" once in the debrief (closes OQ9).
+  - Setup: no Skip button (defaults are 30 minutes and no date). Date choices: "No date yet" (preselected), "In about 1 / 2 / 3 months", "Pick a date".
+  - Mistakes: grouped by topic, topics by exam weight × open mistakes, rows by due date; a line "34 learned".
+  - Theme: Same as system (default), Light, Dark. No motion switch; the system setting decides.
+  - Topic bars read "6 of 10 right". Help says one learner per browser profile.
+  - Contrast: a Vitest check reads `tokens.css` and asserts the pairs (4.5:1 text, 3:1 controls and graphics). Road progress and half-bars get a non-colour cue or darker tokens.
+  - Fonts: four static latin subsets (400 and 600 of each family). One bundle, no `React.lazy`. `Ring` is removed. The error card has "Copy details" (version, route, error text; no answers).
+  - Screenshots: FE ships a dev-only `#/dev/gallery` with every screen and state from fixtures. Playwright asserts no horizontal overflow, primary button in view, at most one filled button, answer buttons at least 56px. By-eye review covers default states only.
+  - Journeys 1, 2 and 6 gain steps: pause and resume, leaving the check early, mock time-out, a text-size change, changing minutes from the goal warning.
+- **Why**: accepted; each is the simpler of the options offered. Removing Skip changes PLAN's wording, not the outcome.
+
+### D-39 Test-plan corrections
+- **Views**: BE, qa QA-17/QA-28, sme S-18.
+- **Decision**: invariants reworded: "lowering P(wrong) in one chapter with the others fixed lowers E and does not lower pass chance"; "at the same clock, a correct non-review answer does not lower the posterior mean of g + ch + sub for that subtopic, and a wrong one does not raise it". A Why that contradicts the answer or misdescribes a figure is S1; a thin Why is S2. Store tests cover a blocked upgrade and a database newer than the app.
+- **Why**: the old wording was false or untestable.
+
+## Rejected or changed proposals
+| Proposal | By | Outcome |
+|---|---|---|
+| JS 200 KB / precache 7 MB as gates | PO | Changed: PRD numbers 300 KB / 8 MB (D-10) |
+| "Non lo so" in practice | BE | Rejected by SME (D-06) |
+| "Non lo so" counts as a plain error in E | PO, UX | Changed by SME veto: floor 0.5 (D-06) |
+| Ship 413 figure descriptions as alt text in v1 | FE, SME | Post-v1 (D-12) |
+| Update test inside every release | QA | Changed: manual workflow at v0.6 and RC (D-08) |
+| Gate run on every push to main | QA | Changed: on tags and manual (D-07) |
+| 500 or 600 simulated learners | QA | Changed: 300 gate learners plus guessing and stress personas (D-07) |
+| Unreachable date "zero misses" | PRD, SME | Changed: 100% on clear cases, recall ≥ 0.95 overall (D-07) |
+| Resume the check on every launch before 25 answers | FE, QA, UX | Changed: Today with "Finish the check" as step 1 (D-03) |
+| Mock reopened after the deadline is handed in and counted | QA, FE | Changed: abandoned, not counted (D-34) |
+| Tabs in a bottom bar on narrow screens | FE | Changed: tabs wrap (D-11) |
+| "Use it here" takeover in a second window | FE | Rejected: message only (D-21) |
+| Minutes up to 180 | FE, QA | Changed: 120 (D-09) |
+| Screenshots in the install help | UX, PRD | Changed: text and drawn pictures (D-28) |
+| Cut the Revision screen | FE | Rejected (D-33) |
+| One hint card for the tour | FE | Changed: three inline hints (D-30) |
+| Keep the 960×600 minimum window | PLAN | Changed: 1024×640 (D-11) |
