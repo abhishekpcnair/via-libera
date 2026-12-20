@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dev-dist/
+src-tauri/target/
+src-tauri/gen/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env
+.env.*
+*.key
+# Learner data must never be committed
+db.json
+deck.psv
+progress.json
