@@ -1,0 +1,435 @@
+{
+ "16|Ingombro carreggiata caduta carico": {
+  "r": 2,
+  "why": "plain duty: clear the road and warn"
+ },
+ "16|Ingombro avaria": {
+  "r": 2,
+  "why": "plain duty to free the road; distractors implausible",
+  "r2": 2
+ },
+ "16|Caduta spargimento materie pericolose": {
+  "r": 3,
+  "why": "list of duties with partial-duty traps (one side only, may skip)"
+ },
+ "16|Segnale mobile triangolare": {
+  "r": 3,
+  "why": "triangle distances 50/100 m and day/night conditions"
+ },
+ "16|Posizione triangolo": {
+  "r": 4,
+  "why": "position of triangle: 1 m from edge, own lane vs neighbouring lane"
+ },
+ "16|Giubbotto alta visibilita": {
+  "r": 2,
+  "why": "vest is compulsory; one rule"
+ },
+ "16|Divieto circolazione": {
+  "r": 3,
+  "why": "motorway ban list with 150 cm3 and 80 km/h thresholds"
+ },
+ "16|Traino veicoli avaria": {
+  "r": 3,
+  "why": "pedestrians/animals with service-area exception; tow only by authorised"
+ },
+ "16|Aree servizio": {
+  "r": 3,
+  "why": "24 h limit, camping and commerce exceptions",
+  "r2": 3
+ },
+ "16|Proiettori anabbaglianti": {
+  "r": 2,
+  "why": "dipped lights by day on motorway, one rule"
+ },
+ "16|Retromarcia inversione marcia": {
+  "r": 2,
+  "why": "no reversing or U-turn on motorway; clear rule",
+  "r2": 2
+ },
+ "16|Ingorgo uscita immissione": {
+  "r": 3,
+  "why": "congestion and emergency lane from the 500 m exit sign; exit lane timing",
+  "r2": 3
+ },
+ "16|Rampe svincoli autostradali": {
+  "r": 3,
+  "why": "emergency stop allowed, 3 hour limit vs 24",
+  "r2": 3
+ },
+ "16|Automobilista fermo autostrada": {
+  "r": 3,
+  "why": "counter-intuitive: must not stop, tow or give a lift"
+ },
+ "16|Trasporto animali persone": {
+  "r": 3,
+  "why": "seats include driver; one pet vs several in cage"
+ },
+ "16|Trasporto traino motocicli": {
+  "r": 3,
+  "why": "child under 5, towing ban, load overhang limits",
+  "r2": 3
+ },
+ "16|Sistemazione carico veicoli": {
+  "r": 2,
+  "why": "load must be stable and not hide lights; 'only if' distractors"
+ },
+ "16|Sporgenza carico": {
+  "r": 4,
+  "why": "3/10 rear overhang, 30 cm side, none in front; figure variants"
+ },
+ "16|Sporgenza longitudinale": {
+  "r": 4,
+  "why": "look-alike panels in figure; one or two panels",
+  "r2": 4
+ },
+ "16|Pannelli gialli arancioni": {
+  "r": 4,
+  "why": "orange vs yellow rear panels confused with overhang panel"
+ },
+ "16|Regole traino veicoli": {
+  "r": 3,
+  "why": "emergency tow rules, motorway exception"
+ },
+ "16|Ciclisti velocipedi": {
+  "r": 1,
+  "why": "risk awareness, common sense"
+ },
+ "16|Conducente autovettura autoveicolo": {
+  "r": 1,
+  "why": "risk awareness, common sense"
+ },
+ "16|Rischi strade extraurbane": {
+  "r": 1,
+  "why": "risk awareness; long wording only",
+  "r2": 1
+ },
+ "16|Massa veicoli": {
+  "r": 1,
+  "why": "mass difference is a risk, common sense"
+ },
+ "16|Conducente fuoristrada": {
+  "r": 1,
+  "why": "SUV risk awareness"
+ },
+ "16|Valutazioni pericolo": {
+  "r": 1,
+  "why": "heavy vehicles are a risk, common sense"
+ },
+ "16|Campo visibilita": {
+  "r": 2,
+  "why": "field of view; ban on films on front glass"
+ },
+ "16|Circolazione autocarri": {
+  "r": 1,
+  "why": "lorry blind zone, common sense"
+ },
+ "16|Giubbotto retroriflettente": {
+  "r": 2,
+  "why": "all false; some plausible (one vest per seat, yellow only)",
+  "r2": 3
+ },
+ "16|Circolazione dietro veicolo": {
+  "r": 2,
+  "why": "follow unstable load: more distance; 'overtake when possible' is true"
+ },
+ "16|Traino rimorchio": {
+  "r": 3,
+  "why": "trailer dynamics, some technical facts"
+ },
+ "16|Numero persone trasportabili": {
+  "r": 3,
+  "why": "nine seats including driver; registration document"
+ },
+ "16|Pannello carichi sporgenti": {
+  "r": 3,
+  "why": "overhang panel uses, 'even if small' and towed vehicle use"
+ },
+ "16|Comportamenti guida caravan": {
+  "r": 2,
+  "why": "caravan load low and balanced; caravan is a trailer"
+ },
+ "16|Dotazione rimorchio": {
+  "r": 4,
+  "why": "inertia brake timing and load shift direction on braking/acceleration"
+ },
+ "16|Conduzione veicoli rimorchio": {
+  "r": 4,
+  "why": "tow ratio 1 and 0.5, mirrors 20 cm, T.A.T.S., insurance",
+  "r2": 4
+ },
+ "16|Guida veicoli rimorchio": {
+  "r": 3,
+  "why": "trailer cuts the curve, pushes downhill; mostly intuitive physics"
+ },
+ "16|Carichi organi traino": {
+  "r": 2,
+  "why": "tow hitch upkeep, plate with vertical load"
+ },
+ "16|Utilizzo rimorchio": {
+  "r": 3,
+  "why": "tyre care when trailer is idle; pressure trap"
+ },
+ "17|Luci anabbaglianti": {
+  "r": 3,
+  "why": "dipped or daytime lights outside towns; position lights not enough",
+  "r2": 2
+ },
+ "17|Dispositivi utilizzare durante marcia": {
+  "r": 3,
+  "why": "half an hour after sunset, fog under 50 m, parking lights",
+  "r2": 3
+ },
+ "17|Obbligo anabbaglianti": {
+  "r": 2,
+  "why": "tunnels always, one rule with 'only if' trap",
+  "r2": 2
+ },
+ "17|Uso luci anabbaglianti": {
+  "r": 3,
+  "why": "rear fog light in heavy rain/snow, dipped even with street lighting"
+ },
+ "17|Catadiottri": {
+  "r": 3,
+  "why": "reflector colours and triangular shape on trailers"
+ },
+ "17|Funzione catadiottri": {
+  "r": 2,
+  "why": "reflectors show presence, do not signal turns",
+  "r2": 3
+ },
+ "17|Targa posteriore veicolo": {
+  "r": 2,
+  "why": "plate light white, on with the lights"
+ },
+ "17|Spie auto": {
+  "r": 3,
+  "why": "warning lamp colours: which are red"
+ },
+ "17|Simbolo abbaglianti": {
+  "r": 4,
+  "why": "main beam symbol, blue lamp, confused with dipped symbol"
+ },
+ "17|Simbolo fari anabbaglianti": {
+  "r": 4,
+  "why": "dipped symbol, green lamp, confused with main beam and fog"
+ },
+ "17|Simbolo indicatori direzione": {
+  "r": 2,
+  "why": "indicator symbol, green flashing"
+ },
+ "17|Simbolo quattro frecce": {
+  "r": 3,
+  "why": "hazard symbol, red lamp, not automatic"
+ },
+ "17|Utilizzo degli indicatori direzione": {
+  "r": 2,
+  "why": "indicate every lane change or turn"
+ },
+ "17|Necessita utilizzo indicatori direzione": {
+  "r": 3,
+  "why": "indicators also when reversing; not after overtaking for 500 m"
+ },
+ "17|Uso abbaglianti": {
+  "r": 3,
+  "why": "main beam banned in town, needed outside when lighting is poor",
+  "r2": 3
+ },
+ "17|Uso intermittente proiettori profondita": {
+  "r": 3,
+  "why": "flashing main beam allowed in town and by day"
+ },
+ "17|Uso proiettori fuori centri abitati": {
+  "r": 2,
+  "why": "dip when crossing or following; reasons mostly obvious"
+ },
+ "17|Spia temperatura liquido raffreddamento": {
+  "r": 3,
+  "why": "coolant temperature lamp vs coolant level or washer fluid"
+ },
+ "17|Spia della batteria": {
+  "r": 3,
+  "why": "battery lamp means not charging, not flat battery"
+ },
+ "17|Spia pressione olio": {
+  "r": 3,
+  "why": "oil pressure lamp: pressure not temperature, stop the engine"
+ },
+ "17|Spia impianto frenante": {
+  "r": 3,
+  "why": "brake lamp: fluid level or pad wear, not control unit",
+  "r2": 3
+ },
+ "17|Simbolo cinture sicurezza": {
+  "r": 2,
+  "why": "seat belt lamp red with buzzer"
+ },
+ "18|Cintura sicurezza": {
+  "r": 1,
+  "why": "belt always, airbag does not replace it"
+ },
+ "18|Veicoli airbag": {
+  "r": 3,
+  "why": "rear-facing child seat and airbag switch"
+ },
+ "18|Poggiatesta": {
+  "r": 1,
+  "why": "head restraint against whiplash"
+ },
+ "18|Situazioni particolari sicurezza": {
+  "r": 4,
+  "why": "belt exemptions: instructors yes, postman and over-65 no"
+ },
+ "18|Casco obbligatorio": {
+  "r": 2,
+  "why": "helmet for driver and passenger, any age"
+ },
+ "18|Scopo utilizzo cinture sicurezza": {
+  "r": 2,
+  "why": "belt purpose and upkeep, mostly obvious"
+ },
+ "18|Sistemi trasporto bambini": {
+  "r": 3,
+  "why": "1.50 m height, groups by weight, airbag off in front"
+ },
+ "18|Caratteristiche airbag": {
+  "r": 2,
+  "why": "airbag facts, a few technical"
+ },
+ "18|Utilizzo casco": {
+  "r": 2,
+  "why": "helmet care and fit; many statements, low trap rate"
+ },
+ "18|Stivali uso motociclistico": {
+  "r": 2,
+  "why": "motorcycle boots, mostly obvious"
+ },
+ "18|Guanti uso motociclistico": {
+  "r": 2,
+  "why": "motorcycle gloves, mostly obvious"
+ },
+ "18|Giacche indumenti motociclistico": {
+  "r": 2,
+  "why": "jacket protection; odd distractors (colour, washing)",
+  "r2": 2
+ },
+ "19|Veicoli strade pubbliche": {
+  "r": 3,
+  "why": "insurance and licence needed; trade plate and tax receipt traps"
+ },
+ "19|Documenti circolazione": {
+  "r": 2,
+  "why": "documents and triangle; kasko not required"
+ },
+ "19|Targhe veicoli": {
+  "r": 1,
+  "why": "plates readable and fixed"
+ },
+ "19|Abilitazioni patente am": {
+  "r": 3,
+  "why": "AM: 14 years, 50 cm3, three-wheel and light quadricycles; EU limit"
+ },
+ "19|Patente categoria a1": {
+  "r": 4,
+  "why": "A1: 125 cm3, 11 kW, 15 kW tricycles, 16 years"
+ },
+ "19|Patente categoria a2": {
+  "r": 4,
+  "why": "A2: 35 kW, 0.2 kW/kg, 18 years, two years to A"
+ },
+ "19|Patente categoria a": {
+  "r": 4,
+  "why": "A: 24 direct, 20 gradual, tricycles at 21"
+ },
+ "19|Patente categoria b1": {
+  "r": 4,
+  "why": "B1: 16 years, quadricycles; confused with A1"
+ },
+ "19|Patente categoria b": {
+  "r": 4,
+  "why": "B: 3.5 t, 8 seats, 750 kg trailer, A1 only in Italy"
+ },
+ "19|Codice armonizzato 96": {
+  "r": 5,
+  "why": "code 96: 3,500 to 4,250 kg combination, test rules"
+ },
+ "19|Patente categoria be": {
+  "r": 5,
+  "why": "BE: mass arithmetic on vehicle and trailer"
+ },
+ "19|Ritiro patente guida": {
+  "r": 4,
+  "why": "ritiro confused with sospensione, revoca, revisione"
+ },
+ "19|Revisione patente guida": {
+  "r": 4,
+  "why": "revisione: who orders it and when; confused with revoca"
+ },
+ "19|Revoca patente guida": {
+  "r": 4,
+  "why": "revoca cases vs sospensione; expired licence is not revoca"
+ },
+ "19|Sospensione patente guida": {
+  "r": 4,
+  "why": "sospensione cases, over 40 km/h threshold"
+ },
+ "19|Violazioni decurtazione punti patente": {
+  "r": 4,
+  "why": "points: 20 start, 6 back, max 15, double for new drivers, 2 years"
+ },
+ "19|Perdita punti patente": {
+  "r": 3,
+  "why": "which offences cost points; long list"
+ },
+ "19|Validita delle patenti guida": {
+  "r": 4,
+  "why": "validity 10/5/3/2 years by age bands"
+ },
+ "20|Causa probabile incidenti": {
+  "r": 2,
+  "why": "road-structure causes; distractors are driver or vehicle causes",
+  "r2": 2
+ },
+ "20|Caso pioggia": {
+  "r": 1,
+  "why": "rain: slow down, common sense"
+ },
+ "20|Aquaplanning": {
+  "r": 3,
+  "why": "aquaplaning: lighter vehicles, worn tyres, speed",
+  "r2": 3
+ },
+ "20|Strade coperte neve": {
+  "r": 2,
+  "why": "snow: winter tyres or chains on driving wheels"
+ },
+ "20|Tratti strada ghiacciati": {
+  "r": 2,
+  "why": "ice: low gears downhill, shaded areas"
+ },
+ "20|Nebbia fitta": {
+  "r": 2,
+  "why": "fog: fog lights, follow road markings"
+ },
+ "20|Obblighi dopo incidente stradale": {
+  "r": 2,
+  "why": "duties after a crash; absurd distractors"
+ },
+ "20|Salita discesa passeggero": {
+  "r": 1,
+  "why": "passenger gets out on pavement side",
+  "r2": 1
+ },
+ "20|Infossamento": {
+  "r": 3,
+  "why": "stuck in snow: start in a higher gear; snow vs ice grip"
+ },
+ "20|Tamponamenti stradali": {
+  "r": 2,
+  "why": "rear-end crashes: speed, distance, attention"
+ },
+ "20|Pannelli galleria": {
+  "r": 2,
+  "why": "tunnel fire: leave vehicle, follow staff; exit and extinguisher panels",
+  "r2": 2
+ }
+}

@@ -1,0 +1,772 @@
+{
+ "6|0": {
+  "r": 2,
+  "why": "plain stop rule, plus lamp position detail",
+  "name": "Semaforo rosso"
+ },
+ "6|1": {
+  "r": 3,
+  "why": "left turn on green yields to oncoming; enter only if the crossing can be cleared",
+  "name": "Semaforo verde",
+  "r2": 3
+ },
+ "6|2": {
+  "r": 3,
+  "why": "arrow lights: each arrow rules one direction only",
+  "name": "Semafori corsia"
+ },
+ "6|3": {
+  "r": 3,
+  "why": "stop unless you cannot stop safely; timing versus green and red",
+  "name": "Semaforo giallo",
+  "r2": 3
+ },
+ "6|4": {
+  "r": 3,
+  "why": "flashing yellow means caution, not stop; where it can be placed",
+  "name": "Luce lampeggiante"
+ },
+ "6|5": {
+  "r": 3,
+  "why": "twin red flashing: level crossing, movable bridge, ferry; decoys are similar places",
+  "name": "Luci rosse lampeggianti"
+ },
+ "6|6": {
+  "r": 4,
+  "why": "white bar lights for buses and trams, read as an ordinary light",
+  "name": "Semaforo trasporto pubblico"
+ },
+ "6|7": {
+  "r": 3,
+  "why": "which light allows passing, with the yellow exception",
+  "name": "Regole semaforo"
+ },
+ "6|8": {
+  "r": 3,
+  "why": "alternating red lights and half barriers",
+  "name": "Luci passaggio livello"
+ },
+ "6|9": {
+  "r": 3,
+  "why": "red X and green arrow over lanes",
+  "name": "Semafori corsie reversibili"
+ },
+ "6|10": {
+  "r": 2,
+  "why": "pedestrian light, plain meaning",
+  "name": "Semaforo pedoni",
+  "r2": 2
+ },
+ "6|11": {
+  "r": 2,
+  "why": "bicycle light, plain meaning",
+  "name": "Semaforo biciclette"
+ },
+ "6|12": {
+  "r": 4,
+  "why": "flashing yellow type A, B, C mixed up with each other",
+  "name": "Luci lampeggianti"
+ },
+ "6|13": {
+  "r": 3,
+  "why": "advised speed, not a limit or an obligation",
+  "name": "Semafori onda verde",
+  "r2": 3
+ },
+ "6|14": {
+  "r": 3,
+  "why": "which documents to show; certificato di proprieta decoy",
+  "name": "Agenti traffico"
+ },
+ "6|15": {
+  "r": 2,
+  "why": "uniform and red and white paletta",
+  "name": "Addetti polizia postale",
+  "r2": 2
+ },
+ "6|16": {
+  "r": 4,
+  "why": "officer facing us with arms out equals red; mixed up with profile",
+  "name": "Vigile luce rossa"
+ },
+ "6|17": {
+  "r": 4,
+  "why": "officer in profile equals green; turning rules attached",
+  "name": "Vigile verde"
+ },
+ "6|18": {
+  "r": 4,
+  "why": "raised arm equals fixed yellow; clear the crossing, do not always stop",
+  "name": "Vigile luce gialla"
+ },
+ "6|19": {
+  "r": 5,
+  "why": "arms at right angle: who may turn left, known exam killer",
+  "name": "Vigile angolo retto"
+ },
+ "6|20": {
+  "r": 4,
+  "why": "long whistle versus short whistle",
+  "name": "Fischeitto"
+ },
+ "6|21": {
+  "r": 2,
+  "why": "red lights on, barrier still up: stop",
+  "name": "Vicinanze passaggio livello"
+ },
+ "7|0": {
+  "r": 3,
+  "why": "confirmation sign: places and km, colour says motorway",
+  "name": "Conferma autostradale"
+ },
+ "7|1": {
+  "r": 3,
+  "why": "green E number, mixed up with motorway or exit numbers",
+  "name": "Itinerario internazionale"
+ },
+ "7|2": {
+  "r": 3,
+  "why": "SS number sign, where it appears",
+  "name": "Strada statale"
+ },
+ "7|3": {
+  "r": 3,
+  "why": "SC sign, placement details",
+  "name": "Strada comunale",
+  "r2": 2
+ },
+ "7|4": {
+  "r": 2,
+  "why": "campsite symbol, plain",
+  "name": "Area campeggio"
+ },
+ "7|5": {
+  "r": 2,
+  "why": "police command address and phone, not a checkpoint",
+  "name": "Comando polizia"
+ },
+ "7|6": {
+  "r": 4,
+  "why": "senso unico frontale mixed up with obbligo diritto",
+  "name": "Senso unico frontale"
+ },
+ "7|7": {
+  "r": 3,
+  "why": "parallel one-way sign, figure A turning case",
+  "name": "Senso unico"
+ },
+ "7|8": {
+  "r": 4,
+  "why": "km to exit versus km travelled or motorway number",
+  "name": "Progressiva autostradale",
+  "r2": 4
+ },
+ "7|9": {
+  "r": 2,
+  "why": "taxi rank, plain",
+  "name": "Sosta taxi"
+ },
+ "7|10": {
+  "r": 1,
+  "why": "phone symbol, common sense",
+  "name": "Telefono pubblico",
+  "r2": 1
+ },
+ "7|11": {
+  "r": 1,
+  "why": "fuel pump symbol, common sense",
+  "name": "Rifornimento carburante"
+ },
+ "7|12": {
+  "r": 3,
+  "why": "temporary detour notice with distance",
+  "name": "Preavviso deviazione temporanea",
+  "r2": 3
+ },
+ "7|13": {
+  "r": 3,
+  "why": "urban junction notice; urban versus extraurban colour",
+  "name": "Preavviso incrocio",
+  "r2": 3
+ },
+ "7|14": {
+  "r": 4,
+  "why": "two close junctions, which turn is not allowed at the first",
+  "name": "Incroci ravvicinati urbani"
+ },
+ "7|15": {
+  "r": 3,
+  "why": "roundabout notice, counting exits",
+  "name": "Incrocio circolazione rotatoria"
+ },
+ "7|16": {
+  "r": 4,
+  "why": "lorry mass limit inside a junction notice; buses not included",
+  "name": "Incrocio limitazione traffico autocarri",
+  "r2": 3
+ },
+ "7|17": {
+  "r": 3,
+  "why": "extraurban junction notice with symbols",
+  "name": "Incrocio extraurbano"
+ },
+ "7|18": {
+  "r": 4,
+  "why": "lane preselection, extraurban, mixed up with urban twin",
+  "name": "Preselezione extraurbana"
+ },
+ "7|19": {
+  "r": 4,
+  "why": "lane preselection, urban, mixed up with extraurban twin",
+  "name": "Preselezione urbana"
+ },
+ "7|20": {
+  "r": 2,
+  "why": "hospital sign, no noise",
+  "name": "Ospedale"
+ },
+ "7|21": {
+  "r": 4,
+  "why": "motorway fork, mixed up with urban and extraurban twins",
+  "name": "Diramazione autostradale"
+ },
+ "7|22": {
+  "r": 4,
+  "why": "urban fork, mixed up with motorway twin",
+  "name": "Diramazione urbana"
+ },
+ "7|23": {
+  "r": 4,
+  "why": "exit at 500 m, not the town at 500 m",
+  "name": "Itinerario extraurbano"
+ },
+ "7|24": {
+  "r": 3,
+  "why": "end of town plus next town on the blue panel",
+  "name": "Fine centro abitato"
+ },
+ "7|25": {
+  "r": 2,
+  "why": "pedestrian area start, panel lists exceptions",
+  "name": "Inizio area pedonale"
+ },
+ "7|26": {
+  "r": 3,
+  "why": "ZTL: limited to some categories, not closed to all",
+  "name": "Inizio traffico limitato"
+ },
+ "7|27": {
+  "r": 4,
+  "why": "pass open with chains required, obliges versus advises",
+  "name": "Transitabilita",
+  "r2": 4
+ },
+ "7|28": {
+  "r": 4,
+  "why": "pass closed, mixed up with the open-with-chains panel",
+  "name": "Intransitabilita"
+ },
+ "7|29": {
+  "r": 3,
+  "why": "start of main extraurban road, barred version means end",
+  "name": "Inizio strada extraurbana"
+ },
+ "7|30": {
+  "r": 3,
+  "why": "general limits at the border, three numbers",
+  "name": "Limiti generali"
+ },
+ "7|31": {
+  "r": 3,
+  "why": "motorway number sign, mixed up with other numbers",
+  "name": "Identificazione autostrada"
+ },
+ "7|32": {
+  "r": 3,
+  "why": "town start, with the implied 50 limit and horn ban",
+  "name": "Inizio centro abitato"
+ },
+ "7|33": {
+  "r": 2,
+  "why": "emergency room sign, plain",
+  "name": "Pronto soccorso",
+  "r2": 2
+ },
+ "7|34": {
+  "r": 2,
+  "why": "river name sign, plain",
+  "name": "Localizzazione territoriale",
+  "r2": 2
+ },
+ "7|35": {
+  "r": 2,
+  "why": "tourist information, plain",
+  "name": "Info turistiche"
+ },
+ "7|36": {
+  "r": 3,
+  "why": "crossing sign placed at the stripes, not 150 m before",
+  "name": "Attraversamento pedonale non regolato"
+ },
+ "7|37": {
+  "r": 3,
+  "why": "school bus: two uses, stop or on the vehicle",
+  "name": "Scuolabus"
+ },
+ "7|38": {
+  "r": 2,
+  "why": "SOS point, not a public phone",
+  "name": "Segnale sos"
+ },
+ "7|39": {
+  "r": 2,
+  "why": "dead end, plain",
+  "name": "Strada senza uscita"
+ },
+ "7|40": {
+  "r": 3,
+  "why": "dead-end notice on the side road, turn still allowed",
+  "name": "Preavviso strada senza uscita"
+ },
+ "7|41": {
+  "r": 4,
+  "why": "advised speed mixed up with minimum and maximum limit",
+  "name": "Velocita consigliata"
+ },
+ "7|42": {
+  "r": 3,
+  "why": "motor vehicles only, who is excluded",
+  "name": "Strada veicoli motore",
+  "r2": 3
+ },
+ "7|43": {
+  "r": 3,
+  "why": "tunnel start with the linked duties",
+  "name": "Inizio galleria"
+ },
+ "7|44": {
+  "r": 2,
+  "why": "bridge sign, plain",
+  "name": "Presenza ponte"
+ },
+ "7|45": {
+  "r": 3,
+  "why": "cycle crossing sign placed at the crossing",
+  "name": "Cartello attraversamento ciclabile"
+ },
+ "7|46": {
+  "r": 3,
+  "why": "indirect left turn route",
+  "name": "Svolta sinistra"
+ },
+ "7|47": {
+  "r": 3,
+  "why": "U-turn by overpass or underpass on split carriageways",
+  "name": "Inversione marcia"
+ },
+ "7|48": {
+  "r": 3,
+  "why": "lay-by for a stop, sosta versus fermata",
+  "name": "Piazzola sosta"
+ },
+ "7|49": {
+  "r": 4,
+  "why": "lane use by vehicle class and mass",
+  "name": "Utilizzo corsie",
+  "r2": 4
+ },
+ "7|50": {
+  "r": 4,
+  "why": "minimum speed per lane, mixed up with advised or maximum",
+  "name": "Velocita minima corsie",
+  "r2": 4
+ },
+ "7|51": {
+  "r": 3,
+  "why": "bus lane, taxis not included",
+  "name": "Corsia autobus",
+  "r2": 3
+ },
+ "7|52": {
+  "r": 2,
+  "why": "lanes increase, plain",
+  "name": "Aumento corsie"
+ },
+ "7|53": {
+  "r": 2,
+  "why": "lanes decrease, plain",
+  "name": "Diminuzione corsie"
+ },
+ "7|54": {
+  "r": 3,
+  "why": "advised lorry detour, advises versus obliges",
+  "name": "Deviazione autocarri"
+ },
+ "7|55": {
+  "r": 2,
+  "why": "extraurban bus stop, plain",
+  "name": "Cartello autobus"
+ },
+ "7|56": {
+  "r": 3,
+  "why": "park and ride, not a bus lay-by",
+  "name": "Scambio autobus",
+  "r2": 3
+ },
+ "7|57": {
+  "r": 3,
+  "why": "car on train, unusual symbol",
+  "name": "Auto seguito"
+ },
+ "7|58": {
+  "r": 3,
+  "why": "camper waste point, not toilets",
+  "name": "Impianti scarico",
+  "r2": 2
+ },
+ "7|59": {
+  "r": 1,
+  "why": "workshop symbol, common sense",
+  "name": "Officina meccanica"
+ },
+ "7|60": {
+  "r": 2,
+  "why": "EU border sign, plain",
+  "name": "Confine stato ue"
+ },
+ "7|61": {
+  "r": 2,
+  "why": "border notice, plain",
+  "name": "Preavviso confine"
+ },
+ "7|62": {
+  "r": 3,
+  "why": "compulsory direction for articulated lorries at works, mixed up with advised",
+  "name": "Direzione obbligatoria",
+  "r2": 4
+ },
+ "8|0": {
+  "r": 3,
+  "why": "numbered hairpin panel",
+  "name": "Tornante"
+ },
+ "8|1": {
+  "r": 3,
+  "why": "advised direction for lorries by mass",
+  "name": "Direzione autocarri"
+ },
+ "8|2": {
+  "r": 2,
+  "why": "works ahead, plain",
+  "name": "Lavori corso"
+ },
+ "8|3": {
+  "r": 2,
+  "why": "works barrier, plain",
+  "name": "Barriera normale"
+ },
+ "8|4": {
+  "r": 3,
+  "why": "cone: short works only",
+  "name": "Cono delimitazione"
+ },
+ "8|5": {
+  "r": 4,
+  "why": "arrow on works vehicle: which side to pass",
+  "name": "Passaggio veicoli"
+ },
+ "8|6": {
+  "r": 3,
+  "why": "mobile works with narrowing side",
+  "name": "Cantiere mobile"
+ },
+ "8|7": {
+  "r": 4,
+  "why": "detour by actual mass over 7 t, lighter vehicles go on",
+  "name": "Deviazione mezzi pesanti",
+  "r2": 4
+ },
+ "8|8": {
+  "r": 3,
+  "why": "which lane is closed",
+  "name": "Corsia chiusa",
+  "r2": 3
+ },
+ "8|9": {
+  "r": 3,
+  "why": "lane use at works by vehicle class",
+  "name": "Corsie disponibili",
+  "r2": 4
+ },
+ "8|10": {
+  "r": 4,
+  "why": "one-way delineators, mixed up with edge delineators",
+  "name": "Delineatori senso unico"
+ },
+ "8|11": {
+  "r": 4,
+  "why": "edge delineators, colours and spacing",
+  "name": "Delineatori margine"
+ },
+ "8|12": {
+  "r": 4,
+  "why": "tunnel delineator, mixed up with other delineators",
+  "name": "Delineatori gallerie",
+  "r2": 3
+ },
+ "8|13": {
+  "r": 3,
+  "why": "snow pole for mountain roads",
+  "name": "Delineatore montagna"
+ },
+ "8|14": {
+  "r": 3,
+  "why": "tight bend delineator, placed after the bend sign",
+  "name": "Delinatore curva stretta"
+ },
+ "8|15": {
+  "r": 3,
+  "why": "T junction delineator",
+  "name": "Delineatore incrocio t"
+ },
+ "8|16": {
+  "r": 4,
+  "why": "modular bend delineator, mixed up with the single bend panel",
+  "name": "Delinatore modulare"
+ },
+ "8|17": {
+  "r": 3,
+  "why": "signal ahead at works, not at movable bridges",
+  "name": "Preavviso semaforo"
+ },
+ "8|18": {
+  "r": 3,
+  "why": "obstacle delineator inside the carriageway",
+  "name": "Delineatore ostacolo"
+ },
+ "9|0": {
+  "r": 5,
+  "why": "distance to the danger, mixed up with length of stretch",
+  "name": "Pannelli distanza",
+  "r2": 5
+ },
+ "9|1": {
+  "r": 5,
+  "why": "length of stretch, mixed up with distance",
+  "name": "Pannelli estensione"
+ },
+ "9|2": {
+  "r": 3,
+  "why": "time band read with the sign above",
+  "name": "Fascia oraria"
+ },
+ "9|3": {
+  "r": 4,
+  "why": "holiday symbol with hours",
+  "name": "Fascia oraria giorni festivi"
+ },
+ "9|4": {
+  "r": 4,
+  "why": "working days symbol with hours",
+  "name": "Fascia oraria giorni lavorativi"
+ },
+ "9|5": {
+  "r": 4,
+  "why": "sign applies only to the vehicles shown",
+  "name": "Pannelli limitazione"
+ },
+ "9|6": {
+  "r": 5,
+  "why": "start arrow, mixed up with continues and ends",
+  "name": "Inizio prescrizione"
+ },
+ "9|7": {
+  "r": 5,
+  "why": "continuation arrows, mixed up with start and end",
+  "name": "Continuazione prescrizione"
+ },
+ "9|8": {
+  "r": 5,
+  "why": "end arrow, mixed up with start and continues",
+  "name": "Termine prescrizione"
+ },
+ "9|9": {
+  "r": 3,
+  "why": "road markings being redone",
+  "name": "Segni in rifacimento",
+  "r2": 3
+ },
+ "9|10": {
+  "r": 2,
+  "why": "accident symbol, plain",
+  "name": "Presenza incidente"
+ },
+ "9|11": {
+  "r": 3,
+  "why": "shunting tracks",
+  "name": "Attraversamento binari"
+ },
+ "9|12": {
+  "r": 2,
+  "why": "snowplough symbol, plain",
+  "name": "Sgombraneve"
+ },
+ "9|13": {
+  "r": 2,
+  "why": "flood symbol, plain",
+  "name": "Zona allagamento"
+ },
+ "9|14": {
+  "r": 2,
+  "why": "queue symbol, plain",
+  "name": "Presenza code"
+ },
+ "9|15": {
+  "r": 2,
+  "why": "works machines symbol, plain",
+  "name": "Mezzi lavoro"
+ },
+ "9|16": {
+  "r": 2,
+  "why": "ice symbol, plain",
+  "name": "Strada ghiacciata"
+ },
+ "9|17": {
+  "r": 2,
+  "why": "rain symbol, plain",
+  "name": "Strada pioggia"
+ },
+ "9|18": {
+  "r": 3,
+  "why": "slow lorries on a climb, not a ban on overtaking",
+  "name": "Autocarri rallentamento"
+ },
+ "9|19": {
+  "r": 3,
+  "why": "tow-away zone",
+  "name": "Zona rimozione"
+ },
+ "9|20": {
+  "r": 4,
+  "why": "overhead lane arrow panel",
+  "name": "Segnale corsia"
+ },
+ "9|21": {
+  "r": 3,
+  "why": "hairpin panels A and B",
+  "name": "Presenza tornanti"
+ },
+ "9|22": {
+  "r": 3,
+  "why": "street cleaning days and hours",
+  "name": "Pulizia strade"
+ },
+ "9|23": {
+  "r": 5,
+  "why": "course of the priority road at a junction, known exam killer",
+  "name": "Andamento strada"
+ },
+ "9|24": {
+  "r": 4,
+  "why": "eccetto panel turns the ban into an allowance for one class",
+  "name": "Pannelli eccezione"
+ },
+ "10|0": {
+  "r": 2,
+  "why": "adapt speed to vehicle, road, load",
+  "name": "Regolazione conducente velocita"
+ },
+ "10|1": {
+  "r": 3,
+  "why": "long mixed list with absolute-word decoys",
+  "name": "Obbligo regolazione",
+  "r2": 2
+ },
+ "10|2": {
+  "r": 3,
+  "why": "list of places where slowing is a duty, plausible decoys",
+  "name": "Riduzione velocita"
+ },
+ "10|3": {
+  "r": 4,
+  "why": "130, 110, 90, 50 by road type",
+  "name": "Limite velocita generali"
+ },
+ "10|4": {
+  "r": 4,
+  "why": "new drivers: 100 and 90 for three years",
+  "name": "Limiti velocita eta"
+ },
+ "10|5": {
+  "r": 4,
+  "why": "motorway limits by vehicle type, trailer 80",
+  "name": "Limiti strade extraurbane velocita"
+ },
+ "10|6": {
+  "r": 2,
+  "why": "do not hinder traffic, plain",
+  "name": "Regolazione velocita"
+ },
+ "10|7": {
+  "r": 2,
+  "why": "moderate speed where view is limited",
+  "name": "Doveri velocita"
+ },
+ "10|8": {
+  "r": 4,
+  "why": "general limits with 150 exception and quadricycles",
+  "name": "Norme velocita"
+ },
+ "10|9": {
+  "r": 4,
+  "why": "secondary extraurban limits by vehicle type",
+  "name": "Strade extraurbane secondarie"
+ },
+ "10|10": {
+  "r": 4,
+  "why": "speed discs on the rear of heavy vehicles",
+  "name": "Contrassegni velocita"
+ },
+ "10|11": {
+  "r": 3,
+  "why": "where speed must be especially low, before versus after",
+  "name": "Moderazione velocita"
+ },
+ "10|12": {
+  "r": 3,
+  "why": "reduce speed by conditions, with limit numbers mixed in",
+  "name": "Diminuzione velocita"
+ },
+ "10|13": {
+  "r": 4,
+  "why": "trailer and special limits, 80 and 70",
+  "name": "Limiti particolari"
+ },
+ "10|14": {
+  "r": 3,
+  "why": "fault can be shared even with right of way",
+  "name": "Velocita incroci",
+  "r2": 3
+ },
+ "10|15": {
+  "r": 3,
+  "why": "mixed dangers: level crossing breakdown, neutral downhill",
+  "name": "Pericolo velocita"
+ },
+ "10|16": {
+  "r": 1,
+  "why": "ball on the road, common sense",
+  "name": "Pallone carreggiata",
+  "r2": 1
+ },
+ "10|17": {
+  "r": 2,
+  "why": "parked cars, common sense with a wording trap",
+  "name": "Macchine parcheggiate"
+ },
+ "10|18": {
+  "r": 3,
+  "why": "stuck on the level crossing, what to do",
+  "name": "Comportamenti passaggio livello"
+ }
+}

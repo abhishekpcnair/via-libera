@@ -1,0 +1,536 @@
+{
+ "11|0": {
+  "r": 2,
+  "why": "list of plain factors, few odd distractors"
+ },
+ "11|1": {
+  "r": 3,
+  "why": "precede vs segue, fixed-distance and speed-threshold traps"
+ },
+ "11|2": {
+  "r": 3,
+  "why": "false 100 m figures, parking brake distractor",
+  "r2": 3
+ },
+ "11|3": {
+  "r": 4,
+  "why": "reaction space vs safety distance, maggiore/inferiore wording"
+ },
+ "11|4": {
+  "r": 5,
+  "why": "metres per speed, numbers must be known",
+  "r2": 5
+ },
+ "11|5": {
+  "r": 1,
+  "why": "common sense on distraction",
+  "r2": 1
+ },
+ "11|6": {
+  "r": 4,
+  "why": "metres per second by speed, same table as minimum distance"
+ },
+ "11|7": {
+  "r": 5,
+  "why": "braking distance grows with square of speed"
+ },
+ "11|8": {
+  "r": 4,
+  "why": "salita/discesa and reflexes do not change braking space"
+ },
+ "11|9": {
+  "r": 3,
+  "why": "reaction plus braking, independent/non dipende negations"
+ },
+ "11|10": {
+  "r": 2,
+  "why": "plain increase factors"
+ },
+ "11|11": {
+  "r": 2,
+  "why": "plain factors, odd distractors"
+ },
+ "11|12": {
+  "r": 3,
+  "why": "service brake vs hand brake, negated true statement"
+ },
+ "11|13": {
+  "r": 4,
+  "why": "at least reaction distance vs equal to braking space"
+ },
+ "11|14": {
+  "r": 2,
+  "why": "plain rule, false 100 m figure"
+ },
+ "12|0": {
+  "r": 2,
+  "why": "reverse out with figure, hazard lights distractor"
+ },
+ "12|1": {
+  "r": 3,
+  "why": "vietato frame with harmless actions as false items"
+ },
+ "12|2": {
+  "r": 2,
+  "why": "plain conduct rules"
+ },
+ "12|3": {
+  "r": 4,
+  "why": "three tenths rear vs lateral, 50 cm, 10% height"
+ },
+ "12|4": {
+  "r": 3,
+  "why": "yellow light and sempre arrestarsi traps"
+ },
+ "12|5": {
+  "r": 2,
+  "why": "wrong lane, follow the arrow"
+ },
+ "12|6": {
+  "r": 3,
+  "why": "warn with horn vs keep going, long sentences"
+ },
+ "12|7": {
+  "r": 2,
+  "why": "procession, patience"
+ },
+ "12|8": {
+  "r": 2,
+  "why": "no horn at green, plain"
+ },
+ "12|9": {
+  "r": 2,
+  "why": "dazzled at night, plain"
+ },
+ "12|10": {
+  "r": 2,
+  "why": "plain, limitarsi and sempre distractors",
+  "r2": 2
+ },
+ "12|11": {
+  "r": 2,
+  "why": "heavy traffic, plain"
+ },
+ "12|12": {
+  "r": 2,
+  "why": "keep right to turn right",
+  "r2": 1
+ },
+ "12|13": {
+  "r": 4,
+  "why": "corsia vs carreggiata with figures"
+ },
+ "12|14": {
+  "r": 2,
+  "why": "mirror, signal, plain"
+ },
+ "12|15": {
+  "r": 4,
+  "why": "left turn position, centre of junction left or right"
+ },
+ "12|16": {
+  "r": 4,
+  "why": "carreggiata vs corsia, file parallele cases with figures"
+ },
+ "12|17": {
+  "r": 2,
+  "why": "lane change, plain; dashed line item"
+ },
+ "12|18": {
+  "r": 4,
+  "why": "leave centre on the right vs go round it, one-way left margin"
+ },
+ "12|19": {
+  "r": 3,
+  "why": "left turn on two-way road, mezzeria and stop distractors",
+  "r2": 3
+ },
+ "12|20": {
+  "r": 4,
+  "why": "file parallele: when allowed, sempre and obbligatorio traps",
+  "r2": 4
+ },
+ "12|21": {
+  "r": 4,
+  "why": "right and left vs all vehicles, roundabout and flashing yellow",
+  "r2": 4
+ },
+ "12|22": {
+  "r": 2,
+  "why": "approach to junction, plain"
+ },
+ "12|23": {
+  "r": 3,
+  "why": "negated frame, fermata at rural junctions, false 60 km/h"
+ },
+ "12|24": {
+  "r": 2,
+  "why": "private exit, plain"
+ },
+ "12|25": {
+  "r": 2,
+  "why": "lorry turning right, plain",
+  "r2": 2
+ },
+ "12|26": {
+  "r": 3,
+  "why": "U-turn, hazard lights and curve distractors"
+ },
+ "12|27": {
+  "r": 3,
+  "why": "non consentito frame, false bans outside town"
+ },
+ "12|28": {
+  "r": 4,
+  "why": "roundabout: right rule unless signed, sempre trap"
+ },
+ "12|29": {
+  "r": 4,
+  "why": "uphill vs downhill who stops, give way vs stop"
+ },
+ "12|30": {
+  "r": 3,
+  "why": "police display messages"
+ },
+ "12|31": {
+  "r": 2,
+  "why": "joining traffic, plain"
+ },
+ "12|32": {
+  "r": 2,
+  "why": "belt and helmet before moving off"
+ },
+ "12|33": {
+  "r": 2,
+  "why": "reverse out with figure, plain"
+ },
+ "12|34": {
+  "r": 2,
+  "why": "stopping at right edge, hazard lights distractor"
+ },
+ "12|35": {
+  "r": 4,
+  "why": "licence points for manoeuvre offences"
+ },
+ "12|36": {
+  "r": 3,
+  "why": "mirror details, antiriflesso, many technical false items",
+  "r2": 3
+ },
+ "12|37": {
+  "r": 4,
+  "why": "left mirror setup, blind spot, terzo di destra"
+ },
+ "13|0": {
+  "r": 5,
+  "why": "tram plus left turn waiting at centre"
+ },
+ "13|1": {
+  "r": 4,
+  "why": "three vehicles, bus has no priority"
+ },
+ "13|2": {
+  "r": 4,
+  "why": "three vehicles, police alarm variant"
+ },
+ "13|3": {
+  "r": 4,
+  "why": "three vehicles, full orders"
+ },
+ "13|4": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|5": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|6": {
+  "r": 4,
+  "why": "three vehicles, contemporaneamente distractor"
+ },
+ "13|7": {
+  "r": 5,
+  "why": "four vehicles, full orders"
+ },
+ "13|8": {
+  "r": 5,
+  "why": "four vehicles, destra occupata"
+ },
+ "13|9": {
+  "r": 5,
+  "why": "four vehicles, two pass together"
+ },
+ "13|10": {
+  "r": 5,
+  "why": "four vehicles"
+ },
+ "13|11": {
+  "r": 5,
+  "why": "four vehicles, left turn stops at centre, pair together"
+ },
+ "13|12": {
+  "r": 4,
+  "why": "three vehicles, destra libera distractor"
+ },
+ "13|13": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|14": {
+  "r": 4,
+  "why": "tram first, two pass together; only two statements",
+  "r2": 5
+ },
+ "13|15": {
+  "r": 5,
+  "why": "five vehicles"
+ },
+ "13|16": {
+  "r": 5,
+  "why": "five vehicles"
+ },
+ "13|17": {
+  "r": 5,
+  "why": "four vehicles, pair passes first together"
+ },
+ "13|18": {
+  "r": 5,
+  "why": "four vehicles, centre-stop distractor"
+ },
+ "13|19": {
+  "r": 5,
+  "why": "four vehicles",
+  "r2": 5
+ },
+ "13|20": {
+  "r": 4,
+  "why": "tram and two vehicles",
+  "r2": 4
+ },
+ "13|21": {
+  "r": 5,
+  "why": "tram and three vehicles, centre-stop distractors",
+  "r2": 5
+ },
+ "13|22": {
+  "r": 5,
+  "why": "four vehicles, trolleybus has no priority"
+ },
+ "13|23": {
+  "r": 5,
+  "why": "four vehicles",
+  "r2": 5
+ },
+ "13|24": {
+  "r": 5,
+  "why": "left turn waits at centre, enters before it finishes"
+ },
+ "13|25": {
+  "r": 5,
+  "why": "tram and car together, four vehicles",
+  "r2": 5
+ },
+ "13|26": {
+  "r": 5,
+  "why": "four vehicles"
+ },
+ "13|27": {
+  "r": 5,
+  "why": "tram passes last"
+ },
+ "13|28": {
+  "r": 5,
+  "why": "four vehicles, contemporaneamente distractors",
+  "r2": 5
+ },
+ "13|29": {
+  "r": 4,
+  "why": "three vehicles, trolleybus trap"
+ },
+ "13|30": {
+  "r": 5,
+  "why": "four vehicles, tram last"
+ },
+ "13|31": {
+  "r": 4,
+  "why": "three vehicles, two must stop if needed",
+  "r2": 4
+ },
+ "13|32": {
+  "r": 4,
+  "why": "tram and public service trap"
+ },
+ "13|33": {
+  "r": 4,
+  "why": "three vehicles",
+  "r2": 4
+ },
+ "13|34": {
+  "r": 4,
+  "why": "tram and two vehicles"
+ },
+ "13|35": {
+  "r": 4,
+  "why": "three vehicles, destra occupata, centre-stop distractor"
+ },
+ "13|36": {
+  "r": 4,
+  "why": "three vehicles, T not first"
+ },
+ "13|37": {
+  "r": 4,
+  "why": "three vehicles",
+  "r2": 4
+ },
+ "13|38": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|39": {
+  "r": 5,
+  "why": "four vehicles",
+  "r2": 5
+ },
+ "13|40": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|41": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "13|42": {
+  "r": 4,
+  "why": "three vehicles"
+ },
+ "14|0": {
+  "r": 2,
+  "why": "checks before overtaking, plain"
+ },
+ "14|1": {
+  "r": 2,
+  "why": "overtake on the left, horn distractor"
+ },
+ "14|2": {
+  "r": 4,
+  "why": "overtaking on the right, tram and salvagente"
+ },
+ "14|3": {
+  "r": 4,
+  "why": "where overtaking is banned, depends on lanes and carriageways"
+ },
+ "14|4": {
+  "r": 3,
+  "why": "false bans (bus, snow), rientrare immediatamente"
+ },
+ "14|5": {
+  "r": 4,
+  "why": "dosso: allowed on one-way or two lanes per direction",
+  "r2": 4
+ },
+ "14|6": {
+  "r": 2,
+  "why": "risks of overtaking, plain"
+ },
+ "14|7": {
+  "r": 3,
+  "why": "slow vehicle must stop to let pass, sempre and mai"
+ },
+ "14|8": {
+  "r": 3,
+  "why": "police car not on emergency may be overtaken"
+ },
+ "14|9": {
+  "r": 2,
+  "why": "motorway overtaking risks, plain"
+ },
+ "15|0": {
+  "r": 3,
+  "why": "arrival time on disc, short sosta still pays"
+ },
+ "15|1": {
+  "r": 2,
+  "why": "opening the door, plain"
+ },
+ "15|2": {
+  "r": 1,
+  "why": "before driving, common sense"
+ },
+ "15|3": {
+  "r": 4,
+  "why": "arresto vs fermata vs sosta definitions"
+ },
+ "15|4": {
+  "r": 3,
+  "why": "driver stays present, sempre consentita trap"
+ },
+ "15|5": {
+  "r": 3,
+  "why": "one metre for pedestrians, off carriageway not on cycle path"
+ },
+ "15|6": {
+  "r": 4,
+  "why": "fermata bans, in prossimita only outside town"
+ },
+ "15|7": {
+  "r": 4,
+  "why": "5 m from junction, petrol station is sosta not fermata"
+ },
+ "15|8": {
+  "r": 4,
+  "why": "fermata allowed at passo carrabile and bins, sosta not"
+ },
+ "15|9": {
+  "r": 2,
+  "why": "cautions when parked, in ogni caso trap"
+ },
+ "15|10": {
+  "r": 3,
+  "why": "banchine, off carriageway outside town"
+ },
+ "15|11": {
+  "r": 3,
+  "why": "left side on one-way, 3 m rule, sempre trap"
+ },
+ "15|12": {
+  "r": 3,
+  "why": "sosta bans, prossimita and ma non la fermata variants",
+  "r2": 4
+ },
+ "15|13": {
+  "r": 4,
+  "why": "sosta and fermata together, split-half false statements"
+ },
+ "15|14": {
+  "r": 4,
+  "why": "15 m from bus stop, double parking except two wheels"
+ },
+ "15|15": {
+  "r": 3,
+  "why": "reserved spaces, breve durata distractors"
+ },
+ "15|16": {
+  "r": 4,
+  "why": "bins and emergency spaces: sosta banned, fermata not",
+  "r2": 4
+ },
+ "15|17": {
+  "r": 4,
+  "why": "petrol station 5 m only in opening hours, ban without sign",
+  "r2": 3
+ },
+ "15|18": {
+  "r": 4,
+  "why": "which parking offences cost points",
+  "r2": 4
+ },
+ "15|19": {
+  "r": 3,
+  "why": "sosta di emergenza vs arresto vs fermata"
+ },
+ "15|20": {
+  "r": 2,
+  "why": "getting out, engine off"
+ }
+}

@@ -1,0 +1,389 @@
+{
+ "21|Causa probabile incidenti": {
+  "r": 2,
+  "why": "Road defects vs normal road layout; false items are plain"
+ },
+ "21|Caso pioggia": {
+  "r": 2,
+  "why": "Common sense, one catch: hazard lights while moving"
+ },
+ "21|Aquaplanning": {
+  "r": 3,
+  "why": "Physics with exceptions: lighter vehicles, worn tyres, low speed"
+ },
+ "21|Strade coperte neve": {
+  "r": 2,
+  "why": "Gentle driving; one rule on winter tyres or chains"
+ },
+ "21|Tratti strada ghiacciati": {
+  "r": 3,
+  "why": "Odd true items: four-wheel drive, keep away from oncoming path, shade"
+ },
+ "21|Nebbia fitta": {
+  "r": 3,
+  "why": "Which lights to use and where to stop; position lights only is false"
+ },
+ "21|Obblighi dopo incidente stradale": {
+  "r": 4,
+  "why": "Triangle rules (night only, built-up areas) confused; mixed stray items on reaction distance and tuning",
+  "r2": 4
+ },
+ "21|Salita discesa passeggero": {
+  "r": 1,
+  "why": "Common sense",
+  "r2": 1
+ },
+ "21|Infossamento": {
+  "r": 3,
+  "why": "Counter-intuitive: start in a higher gear; snow vs ice grip",
+  "r2": 4
+ },
+ "21|Tamponamenti stradali": {
+  "r": 2,
+  "why": "Plain causes; principalmente wording"
+ },
+ "21|Pannelli galleria": {
+  "r": 3,
+  "why": "Tunnel panels with figures; signs vs staff orders"
+ },
+ "22|Segni stanchezza": {
+  "r": 1,
+  "why": "Common sense"
+ },
+ "22|Eccesso bevande alcoliche": {
+  "r": 2,
+  "why": "One rule: only time restores fitness"
+ },
+ "22|Idoneita alla guida": {
+  "r": 2,
+  "why": "Drugs and medicines vs harmless drinks"
+ },
+ "22|Assunzione droghe": {
+  "r": 1,
+  "why": "Common sense, only a negation to read"
+ },
+ "22|Guida alimentazione": {
+  "r": 1,
+  "why": "Common sense"
+ },
+ "22|Guida stato ebbrezza": {
+  "r": 3,
+  "why": "Arrest risk and non-motor vehicles also sanctioned"
+ },
+ "22|Soccorso ferito": {
+  "r": 2,
+  "why": "One rule: help is a legal duty for everyone"
+ },
+ "22|Primo soccorso": {
+  "r": 2,
+  "why": "Aim of first aid; absolutes in false items",
+  "r2": 2
+ },
+ "22|Infortunato ferita sanguinante": {
+  "r": 3,
+  "why": "Wash dirty wound yes, remove stuck objects no"
+ },
+ "22|Emorragia esterna": {
+  "r": 3,
+  "why": "Press and call help; drinking-water absolute is false"
+ },
+ "22|Corpo estraneo occhio": {
+  "r": 3,
+  "why": "Bandage and do not touch; mai bendare trap"
+ },
+ "22|Stato shock": {
+  "r": 3,
+  "why": "Symptom list: pale, cold sweat, fast pulse vs red skin, fever"
+ },
+ "22|Ferito stato shock": {
+  "r": 3,
+  "why": "Lying with legs raised, confused with seated positions",
+  "r2": 4
+ },
+ "22|Ferito stato incoscienza": {
+  "r": 4,
+  "why": "Position and moving rules confused with shock and chest trauma"
+ },
+ "22|Infortunato della strada": {
+  "r": 4,
+  "why": "Chest trauma is semi-seated, opposite of shock position"
+ },
+ "22|Infortunato fratture agli arti": {
+  "r": 2,
+  "why": "One rule: immobilise, do not move",
+  "r2": 2
+ },
+ "22|Ferito ustionato": {
+  "r": 3,
+  "why": "Cold water yes, do not remove stuck clothes, no alcohol"
+ },
+ "22|Attivita soccorritore": {
+  "r": 2,
+  "why": "Assess, protect, assist within own ability"
+ },
+ "22|Cause shock": {
+  "r": 3,
+  "why": "Strong emotion including joy is a true cause; double negations",
+  "r2": 3
+ },
+ "22|Assunzione alcool": {
+  "r": 1,
+  "why": "Common sense"
+ },
+ "22|Occhiali lenti contatto": {
+  "r": 2,
+  "why": "One rule: when written on the licence (code 01)"
+ },
+ "23|Risarcimento danni": {
+  "r": 3,
+  "why": "Paying damages does not clear criminal liability"
+ },
+ "23|Responsabile sinistro stradale": {
+  "r": 4,
+  "why": "Suspension, revocation, revision possible but never automatic"
+ },
+ "23|Responsabilita penale": {
+  "r": 4,
+  "why": "When criminal liability is excluded; compensation and help do not exclude it"
+ },
+ "23|Casi responsabilita penale": {
+  "r": 4,
+  "why": "Arises for injuries and Penal Code breaches, not every CdS breach"
+ },
+ "23|Responsabilita civile": {
+  "r": 4,
+  "why": "Civil vs penal vs administrative; owner and driver"
+ },
+ "23|Assicurazione": {
+  "r": 5,
+  "why": "RCA cover and direct compensation rules, known exam killer"
+ },
+ "23|Responsabilita danni": {
+  "r": 4,
+  "why": "Owner liable civilly, never penally; against-his-will exception"
+ },
+ "23|Assicurazione scaduta": {
+  "r": 3,
+  "why": "No use or parking on public roads; confiscation possible"
+ },
+ "23|Fondo garanzia vittime strada": {
+  "r": 5,
+  "why": "Fondo vittime: uninsured and unidentified vehicles only, known exam killer",
+  "r2": 5
+ },
+ "23|Furto incendio": {
+  "r": 4,
+  "why": "Optional policies; value limit, repeat report in Italy, no alarm needed"
+ },
+ "23|Massimali della polizza": {
+  "r": 4,
+  "why": "Massimale confused with premio"
+ },
+ "23|Formula bonus malus": {
+  "r": 3,
+  "why": "Yearly premium change; applies to motorcycles too",
+  "r2": 3
+ },
+ "23|Coperture assicurazione": {
+  "r": 5,
+  "why": "What RCA covers: not penal, not fines, not above the massimale"
+ },
+ "23|Imprese assicuratrici": {
+  "r": 4,
+  "why": "Certificate on board; cover does not depend on who drives"
+ },
+ "23|Psicologia traffico": {
+  "r": 2,
+  "why": "Attention and distraction, mostly plain; hands-free and stress items catch some"
+ },
+ "24|Consumi carburante": {
+  "r": 2,
+  "why": "Plain rules: weight, speed, roof load, climate control"
+ },
+ "24|Rumori fastidiosi": {
+  "r": 2,
+  "why": "Horn only for safety; plain false items"
+ },
+ "24|Rumore veicoli motore": {
+  "r": 1,
+  "why": "Common sense"
+ },
+ "24|Diminuire rumore": {
+  "r": 2,
+  "why": "Approved silencer in good state"
+ },
+ "24|Rimorchi pneumatici": {
+  "r": 2,
+  "why": "Two true technical facts"
+ },
+ "24|Inquinamento aria": {
+  "r": 3,
+  "why": "Catalytic converter works worse cold; unrelated parts as distractors"
+ },
+ "24|Inquinamento atmosferico": {
+  "r": 2,
+  "why": "Engine in good state; Euro 0 absolute is false"
+ },
+ "24|Iniettori fumi scarico": {
+  "r": 2,
+  "why": "Dark smoke and faulty injectors mean more pollution"
+ },
+ "24|Accorgimenti ridurre inquinamento": {
+  "r": 3,
+  "why": "Sanction with withdrawal of registration document; gear and load items"
+ },
+ "24|Sostituzione filtri": {
+  "r": 3,
+  "why": "Air filter yes, pollen and oil filter no"
+ },
+ "24|Salvaguardare ambiente": {
+  "r": 2,
+  "why": "Do not rev a cold engine"
+ },
+ "24|Aumento limitazione consumi": {
+  "r": 3,
+  "why": "Euro classes, air recirculation in tunnel, long sentences"
+ },
+ "24|Veicoli modificati": {
+  "r": 2,
+  "why": "One rule: no free changes to engine and exhaust"
+ },
+ "24|Scarico smaltimento": {
+  "r": 2,
+  "why": "Disposal duties; authorised scrap centre, not only the dealer",
+  "r2": 3
+ },
+ "24|Divieti generici": {
+  "r": 2,
+  "why": "Plain bans vs invented bans on all roads",
+  "r2": 2
+ },
+ "25|Forza aderente": {
+  "r": 3,
+  "why": "Grip allows motion and resists side slip, also from wind",
+  "r2": 3
+ },
+ "25|Aumento della forza aderente": {
+  "r": 2,
+  "why": "Rough dry asphalt more grip, wet or covered less"
+ },
+ "25|Coefficiente aderenza": {
+  "r": 3,
+  "why": "Lower grip means longer braking, slow down everywhere"
+ },
+ "25|Coefficiente basso aderenza": {
+  "r": 3,
+  "why": "Direction of effect on braking distance and bends"
+ },
+ "25|Conduzione motociclo": {
+  "r": 3,
+  "why": "Rails and road markings in rain; passenger item is false",
+  "r2": 3
+ },
+ "25|Asfalto forza aderente": {
+  "r": 2,
+  "why": "Oil, ice, mud reduce grip; tyre pressure matters"
+ },
+ "25|Percorrenza curva": {
+  "r": 3,
+  "why": "Force pushes outward, not inward"
+ },
+ "25|Ribaltamento curva": {
+  "r": 4,
+  "why": "Narrow vs wide track, tight vs wide bend, high vs low load swapped"
+ },
+ "25|Forza ribaltante": {
+  "r": 2,
+  "why": "One rule: grows with speed"
+ },
+ "25|Funzioni": {
+  "r": 4,
+  "why": "ABS: keeps steering and maximum grip; often thought to shorten or block"
+ },
+ "25|Pressione gonfiaggio": {
+  "r": 3,
+  "why": "Check when cold, adjust to load; raise before long trip is false"
+ },
+ "25|Pneumatici tubeless": {
+  "r": 4,
+  "why": "1.6 mm cars, 1.0 mm motorcycles; tubeless vs inner tube deflation"
+ },
+ "25|Pneumatici neve": {
+  "r": 4,
+  "why": "Studded tyres, chains on 4x4, speed limits with winter tyres"
+ },
+ "25|Sostituzione ruota": {
+  "r": 3,
+  "why": "Order of steps: loosen before lifting; space-saver wheel limits",
+  "r2": 3
+ },
+ "25|Frenate emergenza": {
+  "r": 3,
+  "why": "Keep pressing with ABS; engine braking; parking brake use"
+ },
+ "25|Rischio incendio veicolo": {
+  "r": 3,
+  "why": "Inertia switch lowers risk; sand or wet blanket"
+ },
+ "25|Varie manutenzione": {
+  "r": 2,
+  "why": "Phone and navigator rules; variable message panels can prescribe"
+ },
+ "25|Pulizia cristalli": {
+  "r": 1,
+  "why": "Common sense",
+  "r2": 1
+ },
+ "25|Condizioni pneumatici": {
+  "r": 3,
+  "why": "Same tyres on an axle, edge wear with low pressure, rotation allowed"
+ },
+ "25|Frenata freno stazionamento": {
+  "r": 3,
+  "why": "Vacuum servo needs engine running; parking vs service brake"
+ },
+ "25|Frenatura poco efficiente": {
+  "r": 3,
+  "why": "Long list of real vs invented causes of uneven braking"
+ },
+ "25|Sospensioni veicolo motore": {
+  "r": 2,
+  "why": "What suspensions do; plain false items"
+ },
+ "25|Cause sospensioni inefficienti": {
+  "r": 2,
+  "why": "Overload and wear damage suspensions",
+  "r2": 3
+ },
+ "25|Ammortizzatori sovraccarico": {
+  "r": 2,
+  "why": "Dampers cut oscillation; overload wears them",
+  "r2": 2
+ },
+ "25|Ammortizzatori veicoli motore": {
+  "r": 3,
+  "why": "Effects of worn dampers; dampers vs suspensions",
+  "r2": 3
+ },
+ "25|Sterzo servosterzo": {
+  "r": 4,
+  "why": "Pulls toward the flat tyre; front not rear balancing; hydraulic servo needs engine"
+ },
+ "25|Impianto scarico": {
+  "r": 3,
+  "why": "Lowers toxicity, pressure, temperature and noise; approved parts only"
+ },
+ "25|Interruttore emergenza": {
+  "r": 3,
+  "why": "Motorcycle part unknown to car learners; where it is and what it does",
+  "r2": 3
+ },
+ "25|Catena trasmissione": {
+  "r": 2,
+  "why": "Check wear, tension and lubrication"
+ },
+ "25|Livello olio liquidi": {
+  "r": 3,
+  "why": "Check level upright on wheels, engine off, not on the stand"
+ }
+}

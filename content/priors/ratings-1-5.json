@@ -1,0 +1,716 @@
+{
+ "1|Carreggiata doppio senso": {
+  "r": 4,
+  "why": "corsie and carreggiata mixed up; overtaking on a bend is true here"
+ },
+ "1|Strada sei corsie": {
+  "r": 4,
+  "why": "counting corsie against carreggiate from the picture"
+ },
+ "1|Strada tre carreggiate": {
+  "r": 4,
+  "why": "corsia centrale against carreggiata centrale"
+ },
+ "1|Attraversamento pedonale": {
+  "r": 2,
+  "why": "one plain definition",
+  "r2": 3
+ },
+ "1|Strade extraurbane principali": {
+  "r": 4,
+  "why": "confused with autostrada, blue against green signs"
+ },
+ "1|Isola traffico": {
+  "r": 3,
+  "why": "definition with zebra marking detail"
+ },
+ "1|Intersezione livelli sfalsati": {
+  "r": 2,
+  "why": "plain definition",
+  "r2": 2
+ },
+ "1|Intersezione raso": {
+  "r": 2,
+  "why": "plain definition, opposite of sfalsati"
+ },
+ "1|Zona traffico limitato": {
+  "r": 3,
+  "why": "limited is not forbidden, sempre and solo wording"
+ },
+ "1|Passaggio livello": {
+  "r": 2,
+  "why": "list of things found at a level crossing"
+ },
+ "1|Aree pedonali": {
+  "r": 3,
+  "why": "exceptions for bikes and disabled service vehicles"
+ },
+ "1|Strada definizione": {
+  "r": 3,
+  "why": "what the strada includes, negated wording"
+ },
+ "1|Autostrada": {
+  "r": 3,
+  "why": "150 cm3 rule and required features"
+ },
+ "1|Carreggiata": {
+  "r": 4,
+  "why": "carreggiata against corsia, banchina and piazzola"
+ },
+ "1|Parti carreggiata": {
+  "r": 4,
+  "why": "emergency lane is out, pedestrian crossing is in"
+ },
+ "1|Corsia": {
+  "r": 4,
+  "why": "many lane types and uses, easily mixed"
+ },
+ "1|Corsia accelerazione": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "1|Corsia decelerazione": {
+  "r": 2,
+  "why": "one plain rule, opposite of accelerazione"
+ },
+ "1|Banchina": {
+  "r": 3,
+  "why": "not part of the carreggiata, di norma exception",
+  "r2": 3
+ },
+ "1|Marciapiede": {
+  "r": 3,
+  "why": "parking only with marked spaces"
+ },
+ "1|Salvagente": {
+  "r": 3,
+  "why": "confused with isola di traffico and spartitraffico"
+ },
+ "1|Passo carrabile": {
+  "r": 2,
+  "why": "plain definition, absurd distractors"
+ },
+ "1|Ciclomotori": {
+  "r": 3,
+  "why": "numbers: 50 cm3, 45 km/h, wheels",
+  "r2": 3
+ },
+ "1|Tricicli motore": {
+  "r": 4,
+  "why": "numbers mirror the ciclomotore ones"
+ },
+ "1|Quadricicli": {
+  "r": 3,
+  "why": "light quadricycle limits and tampering",
+  "r2": 4
+ },
+ "1|Macchine agricole": {
+  "r": 3,
+  "why": "licence and passenger details"
+ },
+ "1|Caravan": {
+  "r": 3,
+  "why": "caravan is a trailer, not an autocaravan"
+ },
+ "1|Autocaravan camper": {
+  "r": 3,
+  "why": "autocaravan against caravan, revision"
+ },
+ "1|Strisce pannelli retroriflettenti": {
+  "r": 4,
+  "why": "3.5 t thresholds on a rarely studied topic"
+ },
+ "1|Motocicli": {
+  "r": 3,
+  "why": "qualunque wording, revision 4 then 2 years"
+ },
+ "1|Autoveicoli": {
+  "r": 4,
+  "why": "vehicle classes: triciclo is not an autoveicolo"
+ },
+ "1|Autovetture": {
+  "r": 3,
+  "why": "nine seats and revision periods",
+  "r2": 2
+ },
+ "1|Rimorchi": {
+  "r": 4,
+  "why": "negated classification: caravan, autocaravan, autosnodato"
+ },
+ "1|Traffico intenso": {
+  "r": 3,
+  "why": "which places must stay free, solo trap",
+  "r2": 3
+ },
+ "1|File veicoli": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Centro abitato": {
+  "r": 2,
+  "why": "plain caution rules, sempre gives away the false ones"
+ },
+ "1|Segnaletica stradale": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Gare velocita": {
+  "r": 2,
+  "why": "one plain rule, reclusione detail"
+ },
+ "1|Inquinamento strade": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Comportamento conducente": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Attenzion conducente": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Prudenza conducente": {
+  "r": 2,
+  "why": "which road users need more care",
+  "r2": 2
+ },
+ "1|Persone anziane": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "1|Conducente precedenze": {
+  "r": 1,
+  "why": "common sense, blind pedestrian",
+  "r2": 2
+ },
+ "1|Vicinanza pedonale": {
+  "r": 2,
+  "why": "caution rules with one white-red stick trap"
+ },
+ "1|Bambini semaforo": {
+  "r": 1,
+  "why": "common sense",
+  "r2": 1
+ },
+ "1|Piazzole": {
+  "r": 2,
+  "why": "slow down near school bus bay, solo trap"
+ },
+ "1|Taxi conducente": {
+  "r": 2,
+  "why": "plain rule with an hours distractor"
+ },
+ "1|Ciclisti pedoni": {
+  "r": 2,
+  "why": "caution rules, one invented 30 km/h"
+ },
+ "1|Gravidanza carrozzine": {
+  "r": 1,
+  "why": "common sense"
+ },
+ "2|Strada dissestata": {
+  "r": 3,
+  "why": "confused with dosso, yellow background for works"
+ },
+ "2|Dosso": {
+  "r": 4,
+  "why": "dosso against cunetta, limited visibility"
+ },
+ "2|Cunetta": {
+  "r": 4,
+  "why": "cunetta against dosso, order of slope"
+ },
+ "2|Curva pericolosa destra": {
+  "r": 3,
+  "why": "overtaking ban depends on lanes, tornante panel"
+ },
+ "2|Curva pericolosa sinistra": {
+  "r": 3,
+  "why": "overtaking ban depends on lanes"
+ },
+ "2|Doppia curva destra": {
+  "r": 3,
+  "why": "first bend direction, overtaking conditions"
+ },
+ "2|Doppia curva sinistra": {
+  "r": 3,
+  "why": "first bend direction, keep right rule"
+ },
+ "2|Passaggio livello barriere": {
+  "r": 3,
+  "why": "barriers and semibarriere, acoustic device",
+  "r2": 3
+ },
+ "2|Ferrovia senza barriere": {
+  "r": 4,
+  "why": "confused with the barrier sign, stop duty",
+  "r2": 4
+ },
+ "2|Croce sant andrea": {
+  "r": 4,
+  "why": "sign class and position, single against double",
+  "r2": 4
+ },
+ "2|Doppia croce sant andrea": {
+  "r": 4,
+  "why": "more than one track, sign order A and B",
+  "r2": 4
+ },
+ "2|Pannelli passaggio livello": {
+  "r": 5,
+  "why": "distance panels: order, bars and combination with signs"
+ },
+ "2|Attraversamento tram": {
+  "r": 3,
+  "why": "tram overtaking rules attached to the sign"
+ },
+ "2|Attraversamento pedoni": {
+  "r": 3,
+  "why": "danger sign announces, it is not at the crossing",
+  "r2": 3
+ },
+ "2|Attraversamento ciclabile": {
+  "r": 3,
+  "why": "announces against is placed at"
+ },
+ "2|Discesa pericolosa": {
+  "r": 3,
+  "why": "descent against climb, engine braking",
+  "r2": 2
+ },
+ "2|Salita ripida": {
+  "r": 3,
+  "why": "climb against descent, percentage"
+ },
+ "2|Restringimento carreggiata": {
+  "r": 3,
+  "why": "three narrowing signs, no priority duty"
+ },
+ "2|Restringimento sinistra": {
+  "r": 3,
+  "why": "side of narrowing, sign class"
+ },
+ "2|Restringimento destra": {
+  "r": 3,
+  "why": "side of narrowing, no priority duty"
+ },
+ "2|Ponte mobile": {
+  "r": 3,
+  "why": "danger not stop, three-bar panel"
+ },
+ "2|Strada sdrucciolevole": {
+  "r": 3,
+  "why": "panel combinations for ice and rain"
+ },
+ "2|Attenzione bambini": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "2|Animali domestici": {
+  "r": 2,
+  "why": "one plain rule, horn distractor"
+ },
+ "2|Animali selvatici": {
+  "r": 2,
+  "why": "one plain rule",
+  "r2": 2
+ },
+ "2|Doppio senso circolazione": {
+  "r": 4,
+  "why": "confused with alternate one-way and priority signs",
+  "r2": 3
+ },
+ "2|Banchina portuale": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "2|Pietrisco": {
+  "r": 3,
+  "why": "confused with caduta massi, yellow background"
+ },
+ "2|Caduta massi sinistra": {
+  "r": 3,
+  "why": "side of the fall, stones on the road",
+  "r2": 2
+ },
+ "2|Caduta massi destra": {
+  "r": 3,
+  "why": "side of the fall"
+ },
+ "2|Semaforo verticale": {
+  "r": 3,
+  "why": "mandatory outside towns is true and surprising"
+ },
+ "2|Aeroplani": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "2|Raffiche vento": {
+  "r": 2,
+  "why": "one plain rule, vehicle types at risk"
+ },
+ "2|Pericolo incendio": {
+  "r": 2,
+  "why": "one plain rule, length panel"
+ },
+ "2|Circolazione rotatoria": {
+  "r": 3,
+  "why": "danger sign against the round obligation sign"
+ },
+ "2|Pericolo generico": {
+  "r": 4,
+  "why": "meaning depends on the panel below"
+ },
+ "2|Banchina cedevole": {
+  "r": 3,
+  "why": "confused with cunetta and pietrisco"
+ },
+ "2|Semaforo orizzontale": {
+  "r": 3,
+  "why": "horizontal lights, flashing yellow disc"
+ },
+ "3|Divieto transito": {
+  "r": 4,
+  "why": "confused with senso vietato, both directions"
+ },
+ "3|Senso vietato": {
+  "r": 4,
+  "why": "confused with divieto di transito"
+ },
+ "3|Divieto sorpasso": {
+  "r": 4,
+  "why": "which vehicles can still be overtaken",
+  "r2": 4
+ },
+ "3|Obbligo distanza": {
+  "r": 3,
+  "why": "minimum distance number, at least logic"
+ },
+ "3|Limite 80": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "3|Divieto clacson": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "3|Divieto sorpasso camion": {
+  "r": 5,
+  "why": "3.5 t threshold and who may overtake whom"
+ },
+ "3|Veicoli trazione animale": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "3|Divieto transito pedoni": {
+  "r": 2,
+  "why": "one plain rule, bikes allowed"
+ },
+ "3|Transito biciclette": {
+  "r": 3,
+  "why": "mopeds and pedestrians still allowed"
+ },
+ "3|Divieto transito motocicli": {
+  "r": 3,
+  "why": "which other vehicles pass"
+ },
+ "3|Veicoli braccia": {
+  "r": 3,
+  "why": "rare sign, pushed motorcycle detail",
+  "r2": 3
+ },
+ "3|Divieto transito autoveicoli": {
+  "r": 4,
+  "why": "vehicle classes: tricycles and quadricycles banned, mopeds not"
+ },
+ "3|Divieto transito autobus": {
+  "r": 3,
+  "why": "which other vehicles pass"
+ },
+ "3|Transito mezzi pesanti": {
+  "r": 4,
+  "why": "3.5 t goods only, buses and camper pass"
+ },
+ "3|Mezzi molto pesanti": {
+  "r": 4,
+  "why": "mass number, equal or less passes"
+ },
+ "3|Transito veicoli rimorchio": {
+  "r": 3,
+  "why": "car with trailer counts too"
+ },
+ "3|Transito macchine agricole": {
+  "r": 3,
+  "why": "macchine operatrici and quadricycles pass"
+ },
+ "3|Merci pericolose": {
+  "r": 3,
+  "why": "confused with explosives and water signs"
+ },
+ "3|Trasporto esplosivi": {
+  "r": 4,
+  "why": "explosives or flammable, neighbour signs"
+ },
+ "3|Veicoli acqua": {
+  "r": 3,
+  "why": "water pollutants, neighbour signs"
+ },
+ "3|Divieto veicoli larghi": {
+  "r": 3,
+  "why": "width number, applies without motor too"
+ },
+ "3|Transito veicoli alti": {
+  "r": 3,
+  "why": "height number with load"
+ },
+ "3|Veicoli superiori 10metri": {
+  "r": 3,
+  "why": "exactly 10 m passes, combinations count"
+ },
+ "3|Sette tonnellate": {
+  "r": 4,
+  "why": "actual mass against full-load mass"
+ },
+ "3|Massa per asse": {
+  "r": 4,
+  "why": "per axle against total mass"
+ },
+ "3|Fine prescrizione": {
+  "r": 3,
+  "why": "ends bans, not dangers"
+ },
+ "3|Fine prescrizione velocita": {
+  "r": 3,
+  "why": "end of maximum, not minimum or advised"
+ },
+ "3|Fine divieto sorpasso": {
+  "r": 3,
+  "why": "continuous line still forbids"
+ },
+ "3|Fine divieto sorpasso mezzi pesanti": {
+  "r": 4,
+  "why": "mass cases of who may overtake again"
+ },
+ "3|Divieto sosta": {
+  "r": 5,
+  "why": "8 to 20 in towns, before and after, panels"
+ },
+ "3|Divieto fermata": {
+  "r": 4,
+  "why": "24 hours, removal, panels, against sosta"
+ },
+ "3|Segnale parcheggio": {
+  "r": 3,
+  "why": "which panels may be added"
+ },
+ "3|Preannuncio area parcheggio": {
+  "r": 2,
+  "why": "one plain rule",
+  "r2": 2
+ },
+ "3|Segnale passo carrabile": {
+  "r": 3,
+  "why": "validity data on the sign"
+ },
+ "3|Divieto sosta contrassegno persone invalide": {
+  "r": 3,
+  "why": "exception to a ban, sign class"
+ },
+ "3|Regolazione sosta": {
+  "r": 3,
+  "why": "reading the hours on the sign",
+  "r2": 3
+ },
+ "3|Divieto sosta temporaneo": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "3|Autotreni autoarticolati": {
+  "r": 3,
+  "why": "bans only the classes shown"
+ },
+ "4|Preavviso direzione sinistra": {
+  "r": 3,
+  "why": "advance notice against the order itself"
+ },
+ "4|Direzione dritto": {
+  "r": 3,
+  "why": "sign class and what it excludes"
+ },
+ "4|Direzione sinistra": {
+  "r": 3,
+  "why": "direction order against one-way indication"
+ },
+ "4|Direzione destra": {
+  "r": 3,
+  "why": "direction order against one-way indication"
+ },
+ "4|Preavviso direzione destra": {
+  "r": 3,
+  "why": "advance notice, sign class"
+ },
+ "4|Obbligo destra sinistra": {
+  "r": 4,
+  "why": "allowed directions against allowed passages"
+ },
+ "4|Dritto destra": {
+  "r": 3,
+  "why": "two allowed directions, what is excluded"
+ },
+ "4|Dritto sinistra": {
+  "r": 3,
+  "why": "two allowed directions, not a passage"
+ },
+ "4|Passaggio sinistra": {
+  "r": 4,
+  "why": "mandatory passage against mandatory direction"
+ },
+ "4|Passaggio destra": {
+  "r": 4,
+  "why": "mandatory passage against turn right"
+ },
+ "4|Passaggio destra sinistra": {
+  "r": 4,
+  "why": "passages against directions at a junction",
+  "r2": 4
+ },
+ "4|Rotatoria": {
+  "r": 2,
+  "why": "one plain rule",
+  "r2": 3
+ },
+ "4|Limite minimo velocita": {
+  "r": 3,
+  "why": "minimum speed logic, who cannot enter"
+ },
+ "4|Fine limite minimo velocita": {
+  "r": 3,
+  "why": "end of minimum, not maximum",
+  "r2": 3
+ },
+ "4|Obbligo catene": {
+  "r": 2,
+  "why": "one plain rule, winter tyres count"
+ },
+ "4|Percorso pedonale": {
+  "r": 2,
+  "why": "one plain rule",
+  "r2": 2
+ },
+ "4|Fine percorso pedonale": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "4|Percorso biciclette": {
+  "r": 3,
+  "why": "bikes only, not shared",
+  "r2": 3
+ },
+ "4|Fine percorso biciclette": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "4|Pista ciclabile marciapiede": {
+  "r": 4,
+  "why": "side-by-side against shared path",
+  "r2": 4
+ },
+ "4|Pedoni ciclisti": {
+  "r": 4,
+  "why": "shared against side-by-side path"
+ },
+ "4|Fine pista marciapiede": {
+  "r": 4,
+  "why": "end of side-by-side against shared",
+  "r2": 3
+ },
+ "4|Fine percorso ciclisti pedoni": {
+  "r": 4,
+  "why": "end of shared against single paths"
+ },
+ "4|Animali sella soma": {
+  "r": 3,
+  "why": "obligation read as a ban"
+ },
+ "4|Fine percorso sella soma": {
+  "r": 3,
+  "why": "end of a reserved path, not of a ban"
+ },
+ "4|Alt dogana": {
+  "r": 2,
+  "why": "one plain rule"
+ },
+ "4|Alt polizia": {
+  "r": 2,
+  "why": "one plain rule",
+  "r2": 2
+ },
+ "4|Alt stazione": {
+  "r": 2,
+  "why": "one plain rule, toll station",
+  "r2": 2
+ },
+ "4|Svolta veicoli pesanti": {
+  "r": 3,
+  "why": "3.5 t and advance notice",
+  "r2": 3
+ },
+ "5|Dare precedenza": {
+  "r": 3,
+  "why": "give way both sides, no stop duty"
+ },
+ "5|Segnale stop": {
+  "r": 3,
+  "why": "stop at the line always, placement"
+ },
+ "5|Preavviso precedenza": {
+  "r": 3,
+  "why": "advance notice with distance, against stop notice"
+ },
+ "5|Preavviso stop": {
+  "r": 3,
+  "why": "advance notice, sign class"
+ },
+ "5|Incrocio precedenza destra": {
+  "r": 4,
+  "why": "confused with incrocio con precedenza"
+ },
+ "5|Sensi unici alternati": {
+  "r": 5,
+  "why": "priority combined with traffic light and police cases"
+ },
+ "5|Fine diritto precedenza": {
+  "r": 4,
+  "why": "end of priority is not stop or give way"
+ },
+ "5|Incrocio con precedenza": {
+  "r": 4,
+  "why": "confused with right-priority crossroads sign"
+ },
+ "5|Intersezione t destra": {
+  "r": 3,
+  "why": "side of the minor road"
+ },
+ "5|Intersezione t sinistra": {
+  "r": 3,
+  "why": "side of the minor road"
+ },
+ "5|Confluenza destra": {
+  "r": 4,
+  "why": "confluenza against T junction, motorway use"
+ },
+ "5|Confluenza sinistra": {
+  "r": 4,
+  "why": "confluenza against T junction, side"
+ },
+ "5|Strada diritto precedenza": {
+  "r": 3,
+  "why": "start against end, small repeat with panel"
+ },
+ "5|Diritto precedenza sensi unici": {
+  "r": 5,
+  "why": "priority combined with traffic light and police cases",
+  "r2": 5
+ }
+}

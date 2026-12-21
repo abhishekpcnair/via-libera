@@ -1,0 +1,326 @@
+// Bayesian IRT with hierarchical shrinkage (TECH-DESIGN-BE 4.1).
+// theta = g + ch[c] + sub[c:s]; logit P = theta − (b0_i + δ_i) + trap_i · read.
+// One extended-Kalman (Laplace) step per answer over diagonal Gaussians: means and variances both move.
+// replay() over the answer log is the only definition of engine state; applyEvent() is its single step.
+import { FSRS5_DEFAULT, grade, refit, retrievability, review, type FsrsParams, type Mem, type ReviewLog } from './fsrs';
+import type { EngineBank } from './priors';
+import {
+  clamp, clampP, dayOf, daysFrom, KNOWN_MODES, normal, REVIEW_MODES_V2, sigmoid, sigmoidMean,
+  type Clock, type Ev, type Gauss, type Qid, type Rng,
+} from './types';
+
+export interface Ability {
+  g: Gauss;
+  ch: Gauss[];
+  sub: Record<string, Gauss>;
+  read: Gauss;
+  day: string;
+}
+export const PRIOR = { g: 1.0, ch: 0.49, sub: 0.25, read: 0.16, delta: 0.25 } as const;
+/** Variance added per idle day (capped at the prior). */
+export const DRIFT = { g: 0.002, ch: 0.003, sub: 0.006, read: 0.002 } as const;
+const V_FLOOR = 0.004;
+/** Process noise per practice answer: learning moves the subtopic (and a little the chapter), so recent change
+ *  is credited there and not to the overall skill. */
+/** Modes whose answers also move the overall and chapter skill. */
+export const LEVEL_MODES = new Set(['c', 'x', 'd']);
+export const LEARN_NOISE = { sub: 0.04, ch: 0.01 } as const;
+/** Mean P(wrong) of a new learner over the bank (D-19 baseline, re-set at v0.2). */
+export const NEW_LEARNER_PWRONG = 0.2;
+
+export interface EngineOpts {
+  itemDelta: boolean;
+  readSkill: boolean;
+  decay: boolean;
+  refit: boolean;
+  /** How item recall (FSRS) joins skill on tracked items. */
+  recall: 'mix' | 'max' | 'none';
+  /** Let repeat answers of an item move skill too. Off: a repeat measures memory of that item, so it moves δ and FSRS only. */
+  skillFromRepeats: boolean;
+  /** expected gain of the subtopic skill per practice answer with feedback, scaled by P(wrong) */
+  learnStep: number;
+  /** "Non lo so" as the outcome of a blind guess (0.5, and never above the prediction) and not as a wrong answer.
+   *  P(correct) and E are on the scale of forced answers (a guess is right half the time, D-06), so a wrong-answer
+   *  update reads a learner who uses "Non lo so" as weaker than one who guesses. Default: off (see engine-audit.md). */
+  dkAsGuess?: boolean;
+  /** mean P(wrong) of a new learner over the bank; default NEW_LEARNER_PWRONG */
+  baseline?: number;
+}
+export const DEFAULT_OPTS: EngineOpts = { itemDelta: true, readSkill: true, decay: true, refit: false, recall: 'max', skillFromRepeats: false, learnStep: 0.2 };
+
+export interface ItemState {
+  delta: Gauss;
+  mem: Mem | null;
+  tracked: boolean;
+  newToYou: boolean;
+  closed: boolean;
+  rightDays: string[];
+  sibOk: boolean;
+  last: number;
+  n: number;
+}
+export const newItem = (): ItemState => ({
+  delta: { mu: 0, v: PRIOR.delta }, mem: null, tracked: false, newToYou: false, closed: false, rightDays: [], sibOk: false, last: 0, n: 0,
+});
+
+const subG = (a: Ability, k: string): Gauss => a.sub[k] || { mu: 0, v: PRIOR.sub };
+
+/** Logit mean and variance of an item for the learner. */
+export function itemLogit(a: Ability, eb: EngineBank, i: number, delta?: Gauss, opts: EngineOpts = DEFAULT_OPTS): { m: number; v: number } {
+  const c = eb.ch[i]!,
+    ch = a.ch[c]!,
+    sb = subG(a, eb.key[i]!),
+    t = opts.readSkill ? eb.trap[i]! : 0,
+    d = opts.itemDelta && delta ? delta : { mu: 0, v: 0 };
+  return {
+    m: a.g.mu + ch.mu + sb.mu - eb.b0[i]! - d.mu + t * a.read.mu,
+    v: a.g.v + ch.v + sb.v + d.v + t * a.read.v,
+  };
+}
+
+/** Posterior-mean P(correct) from skill alone, clamped to [0.02, 0.98]. */
+export function pSkill(a: Ability, eb: EngineBank, i: number, delta?: Gauss, opts: EngineOpts = DEFAULT_OPTS): number {
+  const { m, v } = itemLogit(a, eb, i, delta, opts);
+  return clampP(sigmoidMean(m, v));
+}
+
+/** P(correct) with item memory joined on tracked items (D-06 formula choice in opts.recall). */
+export function pCorrect(a: Ability, eb: EngineBank, i: number, it: ItemState | undefined, clock: Pick<Clock, 'now'>, opts: EngineOpts = DEFAULT_OPTS): number {
+  const ps = pSkill(a, eb, i, it && it.delta, opts);
+  return joinRecall(ps, it, clock.now, opts);
+}
+/** Join item memory (FSRS recall R) to a skill-based P(correct) for an item seen before. */
+export function joinRecall(ps: number, it: ItemState | undefined, now: number, opts: EngineOpts): number {
+  if (!it || !it.mem || opts.recall === 'none') return ps;
+  const R = retrievability(it.mem, { now });
+  return clampP(opts.recall === 'mix' ? R + (1 - R) * ps : Math.max(ps, 0.5 + 0.5 * R));
+}
+
+/** A fresh ability whose mean P(wrong) over the bank is NEW_LEARNER_PWRONG. */
+export function initAbility(eb: EngineBank, opts: EngineOpts = DEFAULT_OPTS, target = NEW_LEARNER_PWRONG): Ability {
+  const a: Ability = {
+    g: { mu: 0, v: PRIOR.g },
+    ch: Array.from({ length: eb.chapters }, () => ({ mu: 0, v: PRIOR.ch })),
+    sub: {},
+    read: { mu: 0, v: PRIOR.read },
+    day: '',
+  };
+  let lo = -4,
+    hi = 6;
+  for (let k = 0; k < 40; k++) {
+    a.g.mu = (lo + hi) / 2;
+    let w = 0;
+    for (let i = 0; i < eb.n; i++) w += 1 - pSkill(a, eb, i, undefined, opts);
+    if (w / eb.n > target) lo = a.g.mu;
+    else hi = a.g.mu;
+  }
+  a.g.mu = (lo + hi) / 2;
+  return a;
+}
+
+function cloneAbility(a: Ability): Ability {
+  return { g: { ...a.g }, ch: a.ch.map((x) => ({ ...x })), sub: { ...a.sub }, read: { ...a.read }, day: a.day };
+}
+
+/** One EKF step on the components listed. J: Jacobian of the logit by each component. Mutates the Gauss objects. */
+function ekf(parts: { x: Gauss; J: number }[], m: number, y: number, weight = 1, cap = false): void {
+  let S = 0;
+  for (const p of parts) S += p.J * p.J * p.x.v;
+  const p0 = sigmoid(m),
+    pp = sigmoidMean(m, S),
+    info = Math.max(1e-4, p0 * (1 - p0)) * weight,
+    den = info * S + 1,
+    yy = cap ? Math.min(y, pp) : y;
+  for (const p of parts) {
+    const k = (p.x.v * p.J) / den;
+    p.x.mu += k * (yy - pp) * weight;
+    p.x.v = Math.max(V_FLOOR, p.x.v - (p.x.v * p.x.v * p.J * p.J * info) / den);
+  }
+}
+
+/** Update skill and item difficulty after one answer. Review answers (r, s) move δ only; "Non lo so" counts as
+ *  "does not know" and never as a reading slip; a change from right to wrong counts double for reading. */
+export function update(
+  a0: Ability, item0: Gauss, eb: EngineBank, i: number, ev: Pick<Ev, 'ok' | 'mode' | 'changed' | 'dk'>, opts: EngineOpts = DEFAULT_OPTS, first = true,
+): { a: Ability; item: Gauss } {
+  const a = cloneAbility(a0),
+    item = { ...item0 },
+    k = eb.key[i]!,
+    c = eb.ch[i]!,
+    guess = !!ev.dk && !!opts.dkAsGuess,
+    y = guess ? 0.5 : ev.ok && !ev.dk ? 1 : 0,
+    trap = opts.readSkill && !ev.dk ? eb.trap[i]! : 0;
+  const sb = { ...subG(a, k) },
+    ch = { ...a.ch[c]! };
+  const learns = !REVIEW_MODES_V2.has(ev.mode as string) && ev.mode !== 'c';
+  if (learns) {
+    sb.v = Math.min(PRIOR.sub, sb.v + LEARN_NOISE.sub);
+    ch.v = Math.min(PRIOR.ch, ch.v + LEARN_NOISE.ch);
+  }
+  const m = itemLogit(a, eb, i, item, opts).m;
+  const parts: { x: Gauss; J: number }[] = [],
+    skill = !REVIEW_MODES_V2.has(ev.mode as string) && (first || opts.skillFromRepeats);
+  if (skill) {
+    // the overall and chapter levels learn only from unbiased samples (check, mocks, baseline); targeted practice
+    // changes the learner while it measures, so it moves the subtopic only
+    const level = LEVEL_MODES.has(ev.mode as string) || opts.skillFromRepeats;
+    if (level) parts.push({ x: a.g, J: 1 });
+    parts.push({ x: ch, J: 1 }, { x: sb, J: 1 });
+    if (trap && level) parts.push({ x: a.read, J: 1 });
+  }
+  if (opts.itemDelta || !skill) parts.push({ x: item, J: -1 });
+  if (parts.length) ekf(parts, m, y, 1, guess);
+  // feedback teaches: the expected learning step is added after the answer, and later answers correct it
+  if (learns && opts.learnStep > 0) sb.mu += opts.learnStep * (1 - sigmoid(itemLogit({ ...a, sub: { ...a.sub, [k]: sb }, ch: a.ch.map((x, j) => (j === c ? ch : x)) }, eb, i, item, opts).m));
+  a.ch[c] = ch;
+  a.sub[k] = sb;
+  if (skill && trap && !y && ev.changed === 1 && LEVEL_MODES.has(ev.mode as string)) ekf([{ x: a.read, J: 1 }], itemLogit(a, eb, i, item, opts).m, 0);
+  return { a, item };
+}
+
+/** Widen variances for idle days, capped at the prior. Means stay. */
+export function decay(a0: Ability, days: number): Ability {
+  if (days <= 0) return a0;
+  const a = cloneAbility(a0),
+    w = (x: Gauss, q: number, cap: number): Gauss => ({ mu: x.mu, v: Math.min(cap, x.v + q * days) });
+  a.g = w(a.g, DRIFT.g, PRIOR.g);
+  a.ch = a.ch.map((x) => w(x, DRIFT.ch, PRIOR.ch));
+  for (const k in a.sub) a.sub[k] = w(a.sub[k]!, DRIFT.sub, PRIOR.sub);
+  a.read = w(a.read, DRIFT.read, PRIOR.read);
+  return a;
+}
+
+/** One joint draw of every component (variances set to 0), for Thompson sampling and the E range. */
+export function sampleTheta(a: Ability, eb: EngineBank, rng: Rng): Ability {
+  const d = (x: Gauss): Gauss => ({ mu: x.mu + Math.sqrt(x.v) * normal(rng), v: 0 });
+  const sub: Record<string, Gauss> = {};
+  for (const k of eb.bySub.keys()) sub[k] = d(subG(a, k));
+  return { g: d(a.g), ch: a.ch.map(d), sub, read: d(a.read), day: a.day };
+}
+
+// ---------- engine state and replay ----------
+export interface DayStat {
+  ms: number;
+  n: number;
+}
+export interface MockStat {
+  day: string;
+  n: number;
+  errors: number;
+}
+export interface EngineState {
+  a: Ability;
+  items: Map<Qid, ItemState>;
+  opts: EngineOpts;
+  w: FsrsParams;
+  /** answers applied (known qid and mode) */
+  n: number;
+  checkN: number;
+  days: Record<string, DayStat>;
+  mocks: Record<string, MockStat>;
+  pace: number[];
+  reviews: ReviewLog[];
+  /** [answers so far, E at the end of the previous study day] for the learning curve */
+  series: [number, number][];
+  lastTs: number;
+}
+export function initState(eb: EngineBank, opts: EngineOpts = DEFAULT_OPTS): EngineState {
+  return {
+    a: initAbility(eb, opts, opts.baseline ?? NEW_LEARNER_PWRONG), items: new Map(), opts, w: FSRS5_DEFAULT.slice(), n: 0, checkN: 0, days: {}, mocks: {}, pace: [], reviews: [],
+    series: [], lastTs: 0,
+  };
+}
+export const evOrder = (x: Ev, y: Ev): number => x.ts - y.ts || (x.sid < y.sid ? -1 : x.sid > y.sid ? 1 : 0) || x.seq - y.seq;
+
+/** Median ms per character over the last 200 answers; null before 100 answers (D-06). */
+const paceMemo = new WeakMap<EngineState, { n: number; v: number | null }>();
+export function paceOf(st: EngineState): number | null {
+  const m = paceMemo.get(st);
+  if (m && m.n === st.n) return m.v;
+  let v: number | null = null;
+  if (st.n >= 100 && st.pace.length >= 20) {
+    const s = st.pace.slice().sort((a, b) => a - b);
+    v = s[Math.floor(s.length / 2)]!;
+  }
+  paceMemo.set(st, { n: st.n, v });
+  return v;
+}
+
+/** Hook used by replay to record E at day boundaries (expected.ts provides it; kept injectable to avoid a cycle). */
+export type EHook = (st: EngineState, now: number) => number;
+
+/** Apply one answer. Mutates and returns st. Unknown qid or mode, or a timestamp that is not a finite number
+ *  (a damaged backup or import): ignored, so one bad row cannot stop replay. */
+export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<Clock, 'tzOffsetMin'>, eHook?: EHook): EngineState {
+  const i = eb.idx.get(ev.qid);
+  if (i === undefined || !KNOWN_MODES.has(ev.mode as string)) return st;
+  if (typeof ev.ts !== 'number' || !Number.isFinite(ev.ts)) return st;
+  // a missing or broken answer time counts as 0 ms: it must not turn the day total or the pace into NaN
+  const ms = typeof ev.ms === 'number' && Number.isFinite(ev.ms) ? Math.max(0, ev.ms) : ev.ms === Infinity ? 120000 : 0;
+  const ts = Math.max(ev.ts, st.lastTs),
+    day = dayOf(ts, clock);
+  if (st.a.day && day !== st.a.day) {
+    if (eHook) st.series.push([st.n, eHook(st, ts)]);
+    if (st.opts.decay) st.a = decay(st.a, daysFrom(st.a.day, day));
+  }
+  const it = st.items.get(ev.qid) || newItem();
+  const up = update(st.a, it.delta, eb, i, ev, st.opts, it.n === 0);
+  st.a = up.a;
+  st.a.day = day;
+  const ok = ev.ok && !ev.dk ? 1 : 0;
+  // memory: tracked items are every item answered wrong at least once, plus "new to you" (check "Non lo so")
+  const was = it.tracked;
+  const nx: ItemState = { ...it, delta: up.item, last: ts, n: it.n + 1, rightDays: it.rightDays };
+  const pace = paceOf(st);
+  if (!ok) {
+    if (!was) {
+      nx.tracked = true;
+      nx.newToYou = ev.mode === 'c' && !!ev.dk;
+    }
+    nx.closed = false;
+    nx.rightDays = [];
+    nx.sibOk = false;
+  }
+  // every answered item has a memory (it predicts repeats); only tracked items are scheduled for review
+  {
+    const g = grade({ ok: ev.ok, changed: ev.changed, dk: ev.dk, ms }, { msPerChar: pace }, eb.len[i]!);
+    nx.mem = review(it.mem, g, { now: ts }, st.w);
+    st.reviews.push({ qid: ev.qid, ts, g });
+    if (nx.tracked && ok && was) {
+      if (!nx.rightDays.includes(day)) nx.rightDays = nx.rightDays.concat([day]);
+      const n = nx.rightDays.length;
+      if (nx.mem.s >= 21 && (n >= 3 || (n >= 2 && nx.sibOk))) nx.closed = true;
+    }
+    if (st.opts.refit && st.reviews.length >= 300 && st.reviews.length % 100 === 0) st.w = refit(st.reviews);
+  }
+  st.items.set(ev.qid, nx);
+  // a right answer on a sibling with the opposite answer helps close open mistakes of the same subtopic
+  if (ok) {
+    for (const j of eb.bySub.get(eb.key[i]!) || []) {
+      if (eb.ans[j] === eb.ans[i]) continue;
+      const o = st.items.get(eb.qid[j]!);
+      if (o && o.tracked && !o.closed && !o.sibOk) st.items.set(eb.qid[j]!, { ...o, sibOk: true });
+    }
+  }
+  st.n++;
+  if (ev.mode === 'c') st.checkN++;
+  const ds = st.days[day] || (st.days[day] = { ms: 0, n: 0 });
+  ds.ms += clamp(ms, 0, 120000);
+  ds.n++;
+  if (ev.mode === 'x') {
+    const m = st.mocks[ev.sid] || (st.mocks[ev.sid] = { day, n: 0, errors: 0 });
+    m.n++;
+    if (!ok) m.errors++;
+  }
+  st.pace.push(ms / Math.max(20, eb.len[i]!));
+  if (st.pace.length > 200) st.pace.shift();
+  st.lastTs = ts;
+  return st;
+}
+
+/** The engine state from the log alone. Events are sorted by (ts, sid, seq). */
+export function replay(eb: EngineBank, evs: Ev[], clock: Pick<Clock, 'tzOffsetMin'>, opts: EngineOpts = DEFAULT_OPTS, eHook?: EHook): EngineState {
+  const st = initState(eb, opts);
+  for (const ev of evs.slice().sort(evOrder)) applyEvent(st, eb, ev, clock, eHook);
+  return st;
+}

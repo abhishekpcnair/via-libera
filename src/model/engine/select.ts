@@ -1,0 +1,268 @@
+// Selection policy (TECH-DESIGN-BE 4.5): score = expected drop in E per minute.
+//   new item:   quota_c × share_sub × P(wrong) × gain(p) per minute  +  β · quota_c × share_sub × sd(θ_sub) per minute
+//   due review: quota_c × (1 − R) / n_c per minute
+// Thompson sampling: one sampleTheta draw per block. Caps: 10 items per block, reviews ≤ REVIEW_SHARE of the slots
+// (15%, set on the simulator; the design allows up to 40%), new items
+// from at most 2 subtopics, one true contrast item per false one (≤ 20% of a block), no figure twice in a block
+// (in sign chapters the block's own sign may repeat),
+// no qid again within 3 days unless due. The model returns codes; the UI words them through the i18n keys below.
+import { joinRecall, paceOf, sampleTheta, type Ability, type EngineState } from './ability';
+import { retrievability } from './fsrs';
+import { chapterPWrong } from './expected';
+import { SIGN_CHAPTERS, type EngineBank } from './priors';
+import { clampP, dayOf, DAY_MS, hash32, seededRng, sigmoid, type Clock, type Mode, type Qid, type Rng } from './types';
+
+export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check';
+/** i18n key per reason (src/i18n/{en,it}.json, param {topic} = chapter). */
+export const REASON_KEY: Record<Reason, string> = {
+  share: 'reason.share',
+  due: 'reason.due',
+  explore: 'reason.explore',
+  contrast: 'reason.contrast',
+  mock: 'reason.mock',
+  rules: 'reason.rules',
+  check: 'reason.check',
+};
+export interface Block {
+  id: string;
+  mode: Mode;
+  items: Qid[];
+  minutes: number;
+  reason: Reason;
+  /** i18n key of the one-line reason; `reason.shareTop` for the top chapter when it has 2 exam questions */
+  reasonKey: string;
+  chapter?: number;
+  rank?: number;
+  exam?: true;
+}
+export interface Plan {
+  day: string;
+  seed: number;
+  slots: number;
+  minutes: number;
+  blocks: Block[];
+}
+export interface PlanCtx {
+  minutes: number;
+  checkState?: 'none' | 'partial' | 'done';
+  /** days between mocks at the learner's stage: 7 until M2, 3 after M2, 2 from M4 */
+  mockGap?: number;
+  available?: (q: Qid) => boolean;
+  /** fitted learning-rate scale (goals.ts); 1 by default */
+  rate?: number;
+}
+export const BLOCK_MAX = 10;
+export const REVIEW_SHARE = 0.15;
+export const CONTRAST_SHARE = 0.2;
+export const AVOID_DAYS = 3;
+export const BETA = 0.15;
+/** Share of a subtopic's learning that carries over to the rest of its chapter (the chapter level moves too). */
+export const TRANSFER = 0.1;
+export const CHECK_N = 60;
+export const DEFAULT_SECS = 25;
+
+/** Learning gain of practising an item answered right with probability p, scaled by the learner's learning rate.
+ *  It is the engine's own learning step: skill rises by about learnStep × P(wrong), and P(wrong) falls by
+ *  p(1 − p) per unit of skill. So P(wrong) × gain(p) is the expected drop in P(wrong) on the subtopic. */
+export const gain = (p: number, rate = 1): number => rate * p * (1 - p) * 4;
+
+/** Seconds an item is expected to take: the learner's median time per character, adjusted for figures. */
+export function secondsFor(eb: EngineBank, st: EngineState, i: number): number {
+  const mpc = paceOf(st);
+  const base = mpc !== null ? (mpc * Math.max(20, eb.len[i]!)) / 1000 : DEFAULT_SECS * (0.6 + (0.4 * eb.len[i]!) / eb.lenMedian);
+  return Math.min(90, Math.max(5, base + (eb.fig[i] ? 3 : 0)));
+}
+export function meanSeconds(eb: EngineBank, st: EngineState): number {
+  const mpc = paceOf(st);
+  return mpc !== null ? Math.min(90, Math.max(6, (mpc * eb.lenMedian) / 1000 + 1.5)) : DEFAULT_SECS;
+}
+
+function pPoint(s: Ability, eb: EngineBank, st: EngineState, i: number, now: number): number {
+  const it = st.items.get(eb.qid[i]!),
+    d = st.opts.itemDelta && it ? it.delta.mu : 0,
+    t = st.opts.readSkill ? eb.trap[i]! : 0;
+  return joinRecall(clampP(sigmoid(s.g.mu + s.ch[eb.ch[i]!]!.mu + s.sub[eb.key[i]!]!.mu - eb.b0[i]! - d + t * s.read.mu)), it, now, st.opts);
+}
+
+/** The chapters ranked by their share of E (1 = largest). */
+export function chapterRanks(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>): { rank: number[]; pw: number[] } {
+  const pw = chapterPWrong(eb, st.a, st.items, clock, st),
+    order = pw.map((p, c) => ({ c, v: eb.quota[c]! * p })).sort((x, y) => y.v - x.v || x.c - y.c),
+    rank = new Array(eb.chapters).fill(0);
+  order.forEach((o, k) => (rank[o.c] = k + 1));
+  return { rank, pw };
+}
+
+export function reasonKeyOf(reason: Reason, rank: number | undefined, quota: number | undefined): string {
+  return reason === 'share' && rank === 1 && quota === 2 ? 'reason.shareTop' : REASON_KEY[reason];
+}
+
+/** A mock by the quota table: a quota-2 chapter's two items come from different subtopics and figures; no figure twice. */
+export function drawExam(eb: EngineBank, rng: Rng, available?: (q: Qid) => boolean): Qid[] {
+  const out: number[] = [],
+    figs = new Set<number>();
+  for (let c = 0; c < eb.chapters; c++) {
+    const pool = eb.byCh[c]!.filter((i) => !available || available(eb.qid[i]!)),
+      subs = new Set<string>();
+    let got = 0;
+    for (let k = 0; k < 400 && got < eb.quota[c]! && pool.length; k++) {
+      const i = pool[Math.floor(rng() * pool.length)]!;
+      if (out.includes(i) || (eb.fig[i] && figs.has(eb.fig[i]!)) || (k < 300 && subs.has(eb.key[i]!))) continue;
+      out.push(i);
+      subs.add(eb.key[i]!);
+      if (eb.fig[i]) figs.add(eb.fig[i]!);
+      got++;
+    }
+  }
+  for (let k = out.length - 1; k > 0; k--) {
+    const j = Math.floor(rng() * (k + 1));
+    [out[k], out[j]] = [out[j]!, out[k]!];
+  }
+  return out.map((i) => eb.qid[i]!);
+}
+
+/** Today's plan. Built once a day with seed = hash(day, answers so far) unless an rng is passed (D-21). */
+export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: Clock, rng?: Rng): Plan {
+  const day = dayOf(clock.now, clock),
+    seed = hash32(day + ':' + st.n),
+    r = rng || seededRng(seed),
+    secs = meanSeconds(eb, st),
+    // minutes that are not a number (a damaged setting) give the smallest plan, not an empty one
+    slots = Math.max(BLOCK_MAX, Number.isFinite(ctx.minutes) ? Math.round((ctx.minutes * 60) / secs) : 0),
+    blocks: Block[] = [],
+    used = new Set<Qid>(),
+    ok = (q: Qid) => !used.has(q) && (!ctx.available || ctx.available(q));
+  let left = slots;
+  const { rank } = chapterRanks(eb, st, clock);
+  // 1. the check comes first while it is not finished
+  if (ctx.checkState !== 'done' && st.checkN < CHECK_N && ctx.checkState !== undefined) {
+    const n = CHECK_N - st.checkN;
+    blocks.push({ id: 'check', mode: 'c', items: [], minutes: Math.round((n * secs) / 60), reason: 'check', reasonKey: REASON_KEY.check });
+    left -= n;
+  }
+  // 2. a mock when the gap since the last one is reached
+  const mockDays = Object.values(st.mocks)
+    .filter((m) => m.n >= 20)
+    .map((m) => m.day)
+    .sort();
+  const lastMock = mockDays[mockDays.length - 1],
+    gap = lastMock ? Math.round((Date.parse(day) - Date.parse(lastMock)) / DAY_MS) : 99;
+  if ((ctx.checkState === undefined || ctx.checkState === 'done') && ctx.minutes >= 20 && gap >= (ctx.mockGap ?? 7) && st.n >= CHECK_N) {
+    const items = drawExam(eb, r, ctx.available);
+    items.forEach((q) => used.add(q));
+    blocks.push({ id: 'mock', mode: 'x', items, minutes: 20, reason: 'mock', reasonKey: REASON_KEY.mock, exam: true });
+    left -= Math.round((20 * 60) / secs);
+  }
+  // 3. due reviews, highest score first, at most REVIEW_SHARE of the slots
+  const now = clock.now,
+    due: { i: number; v: number }[] = [];
+  for (const [q, it] of st.items) {
+    if (!it.tracked || it.closed || !it.mem || it.mem.due > now) continue;
+    const i = eb.idx.get(q);
+    if (i === undefined || !ok(q)) continue;
+    const c = eb.ch[i]!;
+    due.push({ i, v: (eb.quota[c]! * (1 - retrievability(it.mem, clock))) / eb.byCh[c]!.length / (secondsFor(eb, st, i) / 60) });
+  }
+  due.sort((x, y) => y.v - x.v || x.i - y.i);
+  const revCap = Math.floor(Math.max(0, left) * REVIEW_SHARE),
+    revs = due.slice(0, revCap).map((d) => d.i);
+  for (let k = 0; k < revs.length; k += BLOCK_MAX) {
+    const part = revs.slice(k, k + BLOCK_MAX);
+    part.forEach((i) => used.add(eb.qid[i]!));
+    blocks.push({
+      id: 'rev' + k / BLOCK_MAX, mode: 'r', items: part.map((i) => eb.qid[i]!), reason: 'due', reasonKey: REASON_KEY.due,
+      minutes: part.reduce((a, i) => a + secondsFor(eb, st, i), 0) / 60,
+    });
+  }
+  left -= revs.length;
+  // 4. new-item blocks, one Thompson draw each
+  const recent = (q: Qid) => {
+    const it = st.items.get(q);
+    if (!it) return false;
+    if (it.tracked && !it.closed) return true; // open mistakes come back through reviews only
+    return now - it.last < AVOID_DAYS * DAY_MS;
+  };
+  const sd = (k: string, c: number) => Math.sqrt((st.a.sub[k]?.v ?? 0.25) + st.a.ch[c]!.v);
+  let bn = 0;
+  while (left >= 3 && bn < 20) {
+    const s = sampleTheta(st.a, eb, r);
+    const val = new Float64Array(eb.n),
+      bon = new Float64Array(eb.n),
+      bySub = new Map<string, number[]>();
+    for (let i = 0; i < eb.n; i++) {
+      const q = eb.qid[i]!;
+      if (!ok(q) || recent(q)) continue;
+      const c = eb.ch[i]!,
+        k = eb.key[i]!,
+        p = pPoint(s, eb, st, i, now),
+        w = eb.quota[c]! * (eb.share.get(k)! + TRANSFER),
+        perMin = 60 / secondsFor(eb, st, i);
+      val[i] = w * (1 - p) * gain(p, ctx.rate ?? 1) * perMin;
+      bon[i] = BETA * w * sd(k, c) * perMin;
+      const l = bySub.get(k);
+      if (l) l.push(i);
+      else bySub.set(k, [i]);
+    }
+    if (!bySub.size) break;
+    const subScore = (l: number[]) => {
+      const t = l.map((i) => val[i]! + bon[i]!).sort((x, y) => y - x);
+      const top = t.slice(0, 5);
+      return top.reduce((a, b) => a + b, 0) / Math.max(5, top.length);
+    };
+    const ranked = Array.from(bySub.entries())
+      .map(([k, l]) => ({ k, l, v: subScore(l) }))
+      .sort((x, y) => y.v - x.v || (x.k < y.k ? -1 : 1));
+    const first = ranked[0]!,
+      c = +first.k.split(':')[0]!,
+      second = ranked.find((x) => x !== first && +x.k.split(':')[0]! === c && x.v >= 0.5 * first.v);
+    const size = Math.min(BLOCK_MAX, left);
+    const byScore = (l: number[]) => l.slice().sort((x, y) => val[y]! + bon[y]! - (val[x]! + bon[x]!) || x - y);
+    let pool = byScore(first.l).slice(0, second ? Math.ceil(size * 0.6) : size);
+    if (second) pool = pool.concat(byScore(second.l));
+    // when the subtopics run out, fill from the same chapter
+    pool = pool.concat(byScore(eb.byCh[c]!.filter((i) => val[i]! + bon[i]! > 0 && !pool.includes(i))));
+    const pick: number[] = [],
+      figs = new Set<number>(),
+      own = new Set([first.k, second ? second.k : first.k]);
+    // in sign chapters a subtopic is one sign, so its figure may repeat inside the block's own subtopics;
+    // without this the figure cap would spread a sign block over 10 subtopics
+    const figBlocked = (j: number) => !!eb.fig[j] && figs.has(eb.fig[j]!) && !(SIGN_CHAPTERS.has(c) && own.has(eb.key[j]!));
+    for (const i of pool) {
+      if (pick.length >= size) break;
+      if (pick.includes(i) || figBlocked(i)) continue;
+      pick.push(i);
+      if (eb.fig[i]) figs.add(eb.fig[i]!);
+    }
+    if (!pick.length) break;
+    // contrast: one true sibling for each false item, up to 20% of the block
+    const maxC = Math.floor(size * CONTRAST_SHARE);
+    let nC = 0;
+    for (const i of pick.filter((j) => !eb.ans[j])) {
+      if (nC >= maxC) break;
+      const sib = (eb.bySub.get(eb.key[i]!) || []).find(
+        (j) => eb.ans[j] && !pick.includes(j) && ok(eb.qid[j]!) && !recent(eb.qid[j]!) && !figBlocked(j),
+      );
+      if (sib === undefined) continue;
+      if (pick.length >= size) {
+        const drop = pick.filter((j) => eb.ans[j] === 1).pop() ?? pick[pick.length - 1]!;
+        if (!eb.ans[drop]) continue;
+        pick.splice(pick.indexOf(drop), 1);
+      }
+      pick.push(sib);
+      if (eb.fig[sib]) figs.add(eb.fig[sib]!);
+      nC++;
+    }
+    const exploit = pick.reduce((a, i) => a + val[i]!, 0),
+      explore = pick.reduce((a, i) => a + bon[i]!, 0);
+    const reason: Reason = explore > exploit ? 'explore' : nC >= 2 && exploit < 2 * explore ? 'contrast' : 'share';
+    pick.forEach((i) => used.add(eb.qid[i]!));
+    blocks.push({
+      id: 'b' + bn, mode: reason === 'explore' ? 'f' : 'w', items: pick.map((i) => eb.qid[i]!), reason,
+      reasonKey: reasonKeyOf(reason, rank[c], eb.quota[c]), chapter: c, rank: rank[c],
+      minutes: pick.reduce((a, i) => a + secondsFor(eb, st, i), 0) / 60,
+    });
+    left -= pick.length;
+    bn++;
+  }
+  return { day, seed, slots, minutes: ctx.minutes, blocks };
+}
