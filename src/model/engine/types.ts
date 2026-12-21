@@ -31,8 +31,19 @@ export const KNOWN_MODES = new Set(['c', 'd', 'p', 'w', 'g', 'f', 'x', 'r', 's']
 export const DAY_MS = 864e5;
 
 /** Local calendar day (YYYY-MM-DD) of a timestamp. The only date function of the engine. */
+// replay asks for the day of every answer; most fall on the day before, so the last one is kept
+let lastDayN = NaN,
+  lastDay = '';
 export function dayOf(ts: number, clock: Pick<Clock, 'tzOffsetMin'>): string {
-  return new Date(ts + clock.tzOffsetMin * 60000).toISOString().slice(0, 10);
+  const local = ts + clock.tzOffsetMin * 60000,
+    n = Math.floor(local / DAY_MS);
+  if (n !== lastDayN) {
+    const s = new Date(local).toISOString().slice(0, 10);
+    if (!Number.isFinite(n)) return s; // an invalid time throws in toISOString, as before
+    lastDayN = n;
+    lastDay = s;
+  }
+  return lastDay;
 }
 /** Whole days from day a to day b (ISO dates); never negative. */
 export function daysFrom(a: string, b: string): number {
@@ -47,6 +58,16 @@ export const clamp = (x: number, lo: number, hi: number): number => Math.min(hi,
 export const clampP = (p: number): number => clamp(p, 0.02, 0.98);
 /** Probit approximation of E[sigmoid(X)] for X ~ N(m, v). */
 export const sigmoidMean = (m: number, v: number): number => sigmoid(m / Math.sqrt(1 + (Math.PI * v) / 8));
+
+/** Guessing model (D-06, DEF-08). With it on, the logit is P(the learner knows the rule), k. A forced true/false
+ *  answer is right with P = GUESS·(1 − k) + (1 − SLIP)·k: a learner who does not know is right half the time by
+ *  luck, and one who knows still slips now and then. "Non lo so" is given only by a learner who does not know. */
+export const GUESS = 0.5;
+export const SLIP = 0.02;
+/** P(correct) of a forced answer from P(knows), clamped to [0.02, 0.98]. */
+export const pFromKnow = (k: number): number => clampP(GUESS * (1 - k) + (1 - SLIP) * k);
+/** P(knows) behind a forced-answer P(correct): the inverse of pFromKnow, kept inside [0.01, 0.99]. */
+export const knowFromP = (p: number): number => clamp((p - GUESS) / (1 - SLIP - GUESS), 0.01, 0.99);
 
 /** mulberry32: a small seeded generator for tests and the simulator. */
 export function seededRng(seed: number): Rng {

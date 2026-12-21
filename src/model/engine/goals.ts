@@ -93,21 +93,31 @@ export interface GoalInput {
   effective: number;
   hours: HoursRange;
 }
+/** Far dates (DEF-07). Past FAR.start days the hours needed get a growing margin, up to FAR.max: a forecast from a
+ *  few weeks of answers cannot see a learner who stops improving (fast forgetters, very irregular study), and on the
+ *  balanced goal set nearly every date shown on track but missed was a far one. Set on the simulator (tuning seeds
+ *  1000 and 5000, goal read on days 14 and 35) for no missed date, also with the hours 8% lower. The price is many
+ *  reachable dates shown as unreachable: at that point the answers do not yet tell the two kinds of learner apart. */
+export const FAR = { start: 35, per: 40, max: 3 };
+export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Math.max(0, daysLeft - FAR.start) / FAR.per);
 const isIsoDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z'));
-/** Reachability is judged on the top of the hours range and the effective minutes. One or two options, never zero. */
+/** Reachability is judged on the top of the hours range (with the far-date margin) and the effective minutes.
+ *  One or two options, never zero. */
 export function planGoal(g: GoalInput): GoalStatus {
   const eff = Number.isFinite(g.effective) ? Math.max(1, g.effective) : 1,
     daysFor = (h: number) => Math.ceil((h * 60) / eff);
   // a date that cannot be read is no date: the status must never throw into the screen
   if (!g.examDate || !isIsoDay(g.examDate)) return { kind: 'noDate', lo: addDay(g.today, daysFor(g.hours.lo)), hi: addDay(g.today, daysFor(g.hours.hi)) };
   if (g.examDate < g.today) return { kind: 'past', date: g.examDate };
-  const left = daysFrom(g.today, g.examDate);
-  if (g.hours.hi * 60 <= left * eff) return { kind: 'onTrack', date: g.examDate };
-  const st: GoalStatus = {
-    kind: 'unreachable', date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, Math.max(left + 1, daysFor(g.hours.hi))),
-  };
+  const left = daysFrom(g.today, g.examDate),
+    fits = (L: number) => g.hours.hi * 60 * farMargin(L) <= L * eff;
+  if (fits(left)) return { kind: 'onTrack', date: g.examDate };
+  // the first later date that fits (the margin is capped, so one exists by 3 × the plain days)
+  let move = Math.max(left + 1, daysFor(g.hours.hi));
+  while (!fits(move) && move < 3 * daysFor(g.hours.hi) + 1) move++;
+  const st: GoalStatus = { kind: 'unreachable', date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, move) };
   if (left > 0) {
-    const add = Math.ceil(((g.hours.hi * 60) / left - eff) / 5) * 5;
+    const add = Math.ceil(((g.hours.hi * 60 * farMargin(left)) / left - eff) / 5) * 5;
     if (eff + add <= MAX_MINUTES) st.addMinutes = Math.max(5, add);
   }
   return st;
@@ -122,4 +132,15 @@ export function dailyTarget(dayMinutes: number[], budget: number, secs: number):
     act.length < MIN_STUDY_DAYS ? 0.8 * budget : Math.min(budget, quantile(act.slice().sort((a, b) => a - b), 0.2));
   const m = Math.max(5, Math.round(minutes));
   return { minutes: m, answers: Math.max(5, Math.round((m * 60) / Math.max(5, secs))) };
+}
+
+/** D-05 "Book the exam": E at most 1.8, the top of its range at most 3.0, and the last 3 full mocks, on 3 different
+ *  days, each with 2 errors or fewer. mocks: in the order they were taken. */
+export const BOOK_MOCK_ERRORS = 2;
+export const BOOK_E_HI = 3.0;
+export function bookTheExam(E: { mid: number; hi: number }, mocks: { day: string; n: number; errors: number }[], targetE = TARGET_E): boolean {
+  const last3 = mocks.filter((m) => m.n >= 30).slice(-3);
+  return (
+    last3.length === 3 && last3.every((m) => m.errors <= BOOK_MOCK_ERRORS) && new Set(last3.map((m) => m.day)).size === 3 && E.mid <= targetE && E.hi <= BOOK_E_HI
+  );
 }

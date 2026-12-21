@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyEvent, decay, DEFAULT_OPTS, initAbility, initState, NEW_LEARNER_PWRONG, pCorrect, PRIOR, pSkill, replay, sampleTheta,
+  applyEvent, decay, DEFAULT_OPTS, GUESS, initAbility, initState, NEW_LEARNER_PWRONG, pCorrect, PRIOR, pSkill, replay, sampleTheta,
   seededRng, update, type Ev,
 } from '../../../src/model/engine';
 import { DAY, eb, ev, T0, TZ } from './fixture';
@@ -25,7 +25,9 @@ describe('ability: start and P(correct)', () => {
     a.g = { mu: 50, v: 0 };
     expect(pSkill(a, E, plain)).toBe(0.98);
     a.g = { mu: -50, v: 0 };
-    expect(pSkill(a, E, plain)).toBe(0.02);
+    // guessing model (DEF-08): a learner who does not know still guesses right half the time
+    expect(pSkill(a, E, plain)).toBe(GUESS);
+    expect(pSkill(a, E, plain, undefined, { ...DEFAULT_OPTS, guess: false })).toBe(0.02);
   });
 });
 

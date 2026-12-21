@@ -6,11 +6,11 @@
 // from at most 2 subtopics, one true contrast item per false one (≤ 20% of a block), no figure twice in a block
 // (in sign chapters the block's own sign may repeat),
 // no qid again within 3 days unless due. The model returns codes; the UI words them through the i18n keys below.
-import { joinRecall, paceOf, sampleTheta, type Ability, type EngineState } from './ability';
+import { guessOn, joinRecall, linkP, paceOf, sampleTheta, type Ability, type EngineState } from './ability';
 import { retrievability } from './fsrs';
 import { chapterPWrong } from './expected';
 import { SIGN_CHAPTERS, type EngineBank } from './priors';
-import { clampP, dayOf, DAY_MS, hash32, seededRng, sigmoid, type Clock, type Mode, type Qid, type Rng } from './types';
+import { dayOf, DAY_MS, GUESS, hash32, knowFromP, seededRng, SLIP, type Clock, type Mode, type Qid, type Rng } from './types';
 
 export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check';
 /** i18n key per reason (src/i18n/{en,it}.json, param {topic} = chapter). */
@@ -65,6 +65,19 @@ export const DEFAULT_SECS = 25;
  *  It is the engine's own learning step: skill rises by about learnStep × P(wrong), and P(wrong) falls by
  *  p(1 − p) per unit of skill. So P(wrong) × gain(p) is the expected drop in P(wrong) on the subtopic. */
 export const gain = (p: number, rate = 1): number => rate * p * (1 - p) * 4;
+/** The engine's learning step on a subtopic from one practice answer on an item known with probability k (the update
+ *  adds learnStep × (1 − k)), scaled by the learner's rate; the factor 4 keeps it on the scale of BETA. */
+export const stepOf = (k: number, rate = 1): number => rate * (1 - k) * 4;
+/** Selection settings set on the simulator (tools/simulate.mjs --select). subGain: value a new item by its learning
+ *  step times the slope of its whole subtopic (off: the v0.2.0 per-item gain). The review share grows from
+ *  reviewLo (E at or above reviewEHi) to reviewHi (E at or below reviewELo): near the bar the errors that are left
+ *  are mostly the learner's own open mistakes. */
+export const TUNE = { subGain: true, reviewLo: REVIEW_SHARE, reviewHi: REVIEW_SHARE, reviewEHi: 4, reviewELo: 2, beta: 0.01, mistakes: true };
+/** Review share of the slots at expected errors E (see TUNE). */
+export function reviewShare(E: number): number {
+  const t = Math.min(1, Math.max(0, (TUNE.reviewEHi - E) / Math.max(1e-9, TUNE.reviewEHi - TUNE.reviewELo)));
+  return TUNE.reviewLo + t * (TUNE.reviewHi - TUNE.reviewLo);
+}
 
 /** Seconds an item is expected to take: the learner's median time per character, adjusted for figures. */
 export function secondsFor(eb: EngineBank, st: EngineState, i: number): number {
@@ -81,7 +94,7 @@ function pPoint(s: Ability, eb: EngineBank, st: EngineState, i: number, now: num
   const it = st.items.get(eb.qid[i]!),
     d = st.opts.itemDelta && it ? it.delta.mu : 0,
     t = st.opts.readSkill ? eb.trap[i]! : 0;
-  return joinRecall(clampP(sigmoid(s.g.mu + s.ch[eb.ch[i]!]!.mu + s.sub[eb.key[i]!]!.mu - eb.b0[i]! - d + t * s.read.mu)), it, now, st.opts);
+  return joinRecall(linkP(s.g.mu + s.ch[eb.ch[i]!]!.mu + s.sub[eb.key[i]!]!.mu - eb.b0[i]! - d + t * s.read.mu, 0, st.opts), it, now, st.opts);
 }
 
 /** The chapters ranked by their share of E (1 = largest). */
@@ -133,7 +146,8 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     used = new Set<Qid>(),
     ok = (q: Qid) => !used.has(q) && (!ctx.available || ctx.available(q));
   let left = slots;
-  const { rank } = chapterRanks(eb, st, clock);
+  const { rank, pw: chPw } = chapterRanks(eb, st, clock),
+    eNow = chPw.reduce((a, p, c) => a + eb.quota[c]! * p, 0);
   // 1. the check comes first while it is not finished
   if (ctx.checkState !== 'done' && st.checkN < CHECK_N && ctx.checkState !== undefined) {
     const n = CHECK_N - st.checkN;
@@ -164,7 +178,7 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     due.push({ i, v: (eb.quota[c]! * (1 - retrievability(it.mem, clock))) / eb.byCh[c]!.length / (secondsFor(eb, st, i) / 60) });
   }
   due.sort((x, y) => y.v - x.v || x.i - y.i);
-  const revCap = Math.floor(Math.max(0, left) * REVIEW_SHARE),
+  const revCap = Math.floor(Math.max(0, left) * reviewShare(eNow)),
     revs = due.slice(0, revCap).map((d) => d.i);
   for (let k = 0; k < revs.length; k += BLOCK_MAX) {
     const part = revs.slice(k, k + BLOCK_MAX);
@@ -179,26 +193,37 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
   const recent = (q: Qid) => {
     const it = st.items.get(q);
     if (!it) return false;
-    if (it.tracked && !it.closed) return true; // open mistakes come back through reviews only
+    if (it.tracked && !it.closed && !TUNE.mistakes) return true; // open mistakes come back through reviews only
     return now - it.last < AVOID_DAYS * DAY_MS;
   };
   const sd = (k: string, c: number) => Math.sqrt((st.a.sub[k]?.v ?? 0.25) + st.a.ch[c]!.v);
+  const gm = guessOn(st.opts);
   let bn = 0;
   while (left >= 3 && bn < 20) {
     const s = sampleTheta(st.a, eb, r);
     const val = new Float64Array(eb.n),
       bon = new Float64Array(eb.n),
+      pk = new Float64Array(eb.n),
+      slope = new Map<string, number>(),
       bySub = new Map<string, number[]>();
+    // the drop in the subtopic's mean P(wrong) per unit of its skill: mean of dP(wrong)/dθ over all its items
+    for (let i = 0; i < eb.n; i++) {
+      const p = pPoint(s, eb, st, i, now),
+        k = gm ? knowFromP(p) : p;
+      pk[i] = k;
+      slope.set(eb.key[i]!, (slope.get(eb.key[i]!) || 0) + (gm ? 1 - GUESS - SLIP : 1) * k * (1 - k));
+    }
+    for (const [k, v] of slope) slope.set(k, v / eb.bySub.get(k)!.length);
     for (let i = 0; i < eb.n; i++) {
       const q = eb.qid[i]!;
       if (!ok(q) || recent(q)) continue;
       const c = eb.ch[i]!,
         k = eb.key[i]!,
-        p = pPoint(s, eb, st, i, now),
         w = eb.quota[c]! * (eb.share.get(k)! + TRANSFER),
         perMin = 60 / secondsFor(eb, st, i);
-      val[i] = w * (1 - p) * gain(p, ctx.rate ?? 1) * perMin;
-      bon[i] = BETA * w * sd(k, c) * perMin;
+      // expected drop in E: the learning step of this item (larger when it is not known) times the subtopic's slope
+      val[i] = TUNE.subGain ? w * stepOf(pk[i]!, ctx.rate ?? 1) * slope.get(k)! * perMin : w * (1 - pk[i]!) * gain(pk[i]!, ctx.rate ?? 1) * perMin;
+      bon[i] = TUNE.beta * w * sd(k, c) * perMin;
       const l = bySub.get(k);
       if (l) l.push(i);
       else bySub.set(k, [i]);
@@ -237,18 +262,22 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     // contrast: one true sibling for each false item, up to 20% of the block
     const maxC = Math.floor(size * CONTRAST_SHARE);
     let nC = 0;
+    const paired = new Set<number>();
     for (const i of pick.filter((j) => !eb.ans[j])) {
       if (nC >= maxC) break;
+      if (!pick.includes(i)) continue; // dropped to make room for an earlier contrast
       const sib = (eb.bySub.get(eb.key[i]!) || []).find(
         (j) => eb.ans[j] && !pick.includes(j) && ok(eb.qid[j]!) && !recent(eb.qid[j]!) && !figBlocked(j),
       );
       if (sib === undefined) continue;
       if (pick.length >= size) {
-        const drop = pick.filter((j) => eb.ans[j] === 1).pop() ?? pick[pick.length - 1]!;
-        if (!eb.ans[drop]) continue;
+        // make room: the last true item, else the last false item that is not this one and has no contrast yet
+        const drop = pick.filter((j) => eb.ans[j] === 1 && !paired.has(j)).pop() ?? pick.filter((j) => j !== i && !eb.ans[j] && !paired.has(j)).pop();
+        if (drop === undefined) continue;
         pick.splice(pick.indexOf(drop), 1);
       }
       pick.push(sib);
+      paired.add(i).add(sib);
       if (eb.fig[sib]) figs.add(eb.fig[sib]!);
       nC++;
     }

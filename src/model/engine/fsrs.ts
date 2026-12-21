@@ -25,7 +25,7 @@ export interface Mem {
 export type Grade = 1 | 2 | 3 | 4;
 
 /** Recall probability after t days at stability s. */
-export const forgetting = (t: number, s: number): number => Math.pow(1 + (FACTOR * Math.max(0, t)) / s, DECAY);
+export const forgetting = (t: number, s: number): number => 1 / Math.sqrt(1 + (FACTOR * Math.max(0, t)) / s); // = (…)^DECAY; sqrt is much faster than pow
 /** Days until recall falls to r. */
 export const intervalFor = (s: number, r = RETENTION): number => (s / FACTOR) * (Math.pow(r, 1 / DECAY) - 1);
 const initS = (g: Grade, w: FsrsParams): number => Math.max(S_MIN, w[g - 1]!);
@@ -118,6 +118,23 @@ export function recallLoss(reviews: ReviewLog[], w: FsrsParams): { loss: number;
     }
   }
   return { loss: n ? loss / n : 0, n };
+}
+
+/** How well the learner holds on to reviewed items: mean of (remembered − predicted recall) over repeat reviews at
+ *  least a day apart. Below 0: forgets faster than the default curve. n = 0 when there is nothing to compare. */
+export function retentionGap(reviews: ReviewLog[], w: FsrsParams = FSRS5_DEFAULT): { gap: number; n: number } {
+  const mem = new Map<string, Mem>();
+  let sum = 0,
+    n = 0;
+  for (const r of reviews) {
+    const m = mem.get(r.qid) ?? null;
+    if (m && r.ts - m.last >= DAY_MS / 2) {
+      sum += (r.g > 1 ? 1 : 0) - forgetting((r.ts - m.last) / DAY_MS, m.s);
+      n++;
+    }
+    mem.set(r.qid, review(m, r.g, { now: r.ts }, w));
+  }
+  return { gap: n ? sum / n : 0, n };
 }
 
 /** On-device refit: a few finite-difference gradient steps on the recall log-loss, with each weight kept

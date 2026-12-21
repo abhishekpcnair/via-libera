@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dailyTarget, effectiveMinutes, hoursNeeded, learningCurve, MAX_MINUTES, N0_DEFAULT, planGoal, seededRng, type HoursRange,
+  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, N0_DEFAULT, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
@@ -72,12 +72,12 @@ describe('goals: plan status', () => {
         hi = r() * 80,
         date = new Date(Date.UTC(2027, 0, 10 + left)).toISOString().slice(0, 10);
       const g = planGoal({ today: '2027-01-10', examDate: date, minutes: eff, effective: eff, hours: H(hi / 3, hi / 2, hi) });
-      if (hi * 60 > left * eff) {
+      if (hi * 60 * farMargin(left) > left * eff) {
         expect(g.kind).toBe('unreachable');
         if (g.kind === 'unreachable') {
           if (g.addMinutes !== undefined) {
             expect(eff + g.addMinutes).toBeLessThanOrEqual(MAX_MINUTES);
-            expect((eff + g.addMinutes) * left).toBeGreaterThanOrEqual(hi * 60 - 1e-9);
+            expect((eff + g.addMinutes) * left).toBeGreaterThanOrEqual(hi * 60 * farMargin(left) - 1e-9);
           }
           expect(g.moveTo > date).toBe(true);
         }
