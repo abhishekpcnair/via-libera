@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" role="img">
+<title>Localizzazione territoriale: fiume Arno</title>
+<rect x="3" y="3" width="394" height="134" rx="10" fill="#6B3A1E"/>
+<rect x="10" y="10" width="380" height="120" rx="7" fill="none" stroke="#fff" stroke-width="3"/>
+<rect x="40" y="26" width="320" height="86" fill="#fff"/>
+<g fill="none" stroke="#0B4EA2" stroke-width="13">
+<path d="M48 44q26-16 52 0t52 0 52 0 52 0 52 0 44 0"/>
+<path d="M48 70q26-16 52 0t52 0 52 0 52 0 52 0 44 0"/>
+<path d="M48 96q26-16 52 0t52 0 52 0 52 0 52 0 44 0"/>
+</g>
+<rect x="3" y="145" width="394" height="132" rx="12" fill="#fff" stroke="#000" stroke-width="2"/>
+<rect x="10" y="152" width="380" height="118" rx="9" fill="none" stroke="#000" stroke-width="3"/>
+<text x="118" y="244" text-anchor="end" font-family="sans-serif" font-weight="bold" font-size="22" fill="#000">fiume</text>
+<text x="126" y="244" font-family="sans-serif" font-weight="bold" font-size="66" fill="#000">Arno</text>
+</svg>

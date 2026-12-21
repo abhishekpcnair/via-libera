@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" font-family="sans-serif" font-weight="bold">
+<title>Preavviso confine di Stato con Paese UE: FRANCE 1 km</title>
+<defs><path id="s" d="M0-10L2.35-3.24 9.51-3.09 3.8 1.24 5.88 8.09 0 4-5.88 8.09-3.8 1.24-9.51-3.09-2.35-3.24Z" fill="#F2C200"/></defs>
+<rect x="2" y="2" width="196" height="196" rx="12" fill="#0B4EA2"/>
+<rect x="7" y="7" width="186" height="186" rx="9" fill="none" stroke="#fff" stroke-width="3"/>
+<use href="#s" x="100" y="30"/><use href="#s" x="135" y="39.4"/><use href="#s" x="160.6" y="65"/>
+<use href="#s" x="170" y="100"/><use href="#s" x="160.6" y="135"/><use href="#s" x="135" y="160.6"/>
+<use href="#s" x="100" y="170"/><use href="#s" x="65" y="160.6"/><use href="#s" x="39.4" y="135"/>
+<use href="#s" x="30" y="100"/><use href="#s" x="39.4" y="65"/><use href="#s" x="65" y="39.4"/>
+<text x="100" y="108" font-size="22" fill="#fff" text-anchor="middle">FRANCE</text>
+<rect x="3" y="206" width="194" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="100" y="256" font-size="38" text-anchor="middle">1 km</text>
+</svg>

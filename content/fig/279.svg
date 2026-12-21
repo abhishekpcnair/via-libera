@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<title>Pannello per veicoli di lavoro: passaggio obbligatorio a destra</title>
+<rect x="8" y="8" width="224" height="224" fill="#fff"/>
+<path fill="#C1121F" d="M8 8 L8 26.1 L26.1 8ZM213.9 8 L232 26.1 L232 8ZM53.9 8 L8 53.9 L8 82.1 L82.1 8ZM157.9 8 L232 82.1 L232 53.9 L186.1 8ZM116 8 L109.9 8 L8 109.9 L8 138.1 L127.1 19.1ZM124 8 L112.9 19.1 L232 138.1 L232 109.9 L130.1 8ZM109.9 8 L130.1 8 L134.1 12 L120 26.1 L105.9 12ZM112.9 60.9 L8 165.9 L8 194.1 L127.1 75.1ZM112.9 75.1 L232 194.1 L232 165.9 L127.1 60.9ZM120 53.9 L134.1 68 L120 82.1 L105.9 68ZM112.9 116.9 L8 221.9 L8 232 L26.1 232 L127.1 131.1ZM112.9 131.1 L213.9 232 L232 232 L232 221.9 L127.1 116.9ZM120 109.9 L134.1 124 L120 138.1 L105.9 124ZM112.9 172.9 L53.9 232 L82.1 232 L127.1 187.1ZM112.9 187.1 L157.9 232 L186.1 232 L127.1 172.9ZM120 165.9 L134.1 180 L120 194.1 L105.9 180ZM116 232 L112.9 228.9 L109.9 232ZM124 232 L130.1 232 L127.1 228.9ZM109.9 232 L120 221.9 L130.1 232Z"/>
+<rect x="8" y="8" width="224" height="224" fill="none" stroke="#000" stroke-width="3"/>
+<circle cx="120" cy="128" r="70" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="120" cy="128" r="64" fill="#0B4EA2"/>
+<path d="M84 92 L141 149" stroke="#fff" stroke-width="16"/>
+<polygon points="162,170 156.6,133.4 125.4,164.6" fill="#fff"/>
+</svg>

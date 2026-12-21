@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 290" role="img">
+<title>Informazioni turistico-alberghiere a 150 m</title>
+<rect x="3" y="3" width="394" height="200" rx="10" fill="#6B3A1E"/>
+<rect x="10" y="10" width="380" height="186" rx="7" fill="none" stroke="#fff" stroke-width="3"/>
+<rect x="38" y="40" width="130" height="130" fill="#fff"/>
+<circle cx="117" cy="68" r="11" fill="#000"/>
+<path d="M88 100h34l-18 46q-2 6 4 4l12-6-2 10q-18 12-34 10-10-2-6-14l14-38h-8z" fill="#000"/>
+<rect x="232" y="40" width="130" height="130" fill="#fff"/>
+<g fill="#000">
+<rect x="244" y="68" width="10" height="80" rx="2"/>
+<rect x="260" y="92" width="32" height="14" rx="5"/>
+<rect x="254" y="110" width="86" height="18"/>
+<rect x="340" y="98" width="10" height="50" rx="2"/>
+</g>
+<rect x="3" y="210" width="394" height="77" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+<rect x="9" y="216" width="382" height="65" rx="7" fill="none" stroke="#000" stroke-width="3"/>
+<text x="200" y="262" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="34" fill="#000">150 m</text>
+</svg>

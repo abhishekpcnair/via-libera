@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img">
+<title>Velocità consigliata 60 km/h</title>
+<rect x="2" y="2" width="236" height="236" rx="20" fill="#0B4EA2"/>
+<rect x="8" y="8" width="224" height="224" rx="16" fill="none" stroke="#fff" stroke-width="3"/>
+<text x="120" y="164" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="124" fill="#fff">60</text>
+</svg>

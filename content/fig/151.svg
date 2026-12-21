@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 290">
+<title>Transito vietato ad autotreni e autoarticolati</title>
+<rect x="4" y="4" width="192" height="282" rx="12" fill="#fff" stroke="#000" stroke-width="3"/>
+<circle cx="100" cy="76" r="50" fill="#fff" stroke="#C1121F" stroke-width="16"/>
+<g fill="#000">
+<g transform="translate(30 148)">
+<path d="M0 34V18L8 6H22V34Z"/>
+<path d="M4 18L10 10H18V18Z" fill="#fff"/>
+<rect x="24" y="0" width="52" height="30"/>
+<rect x="0" y="30" width="78" height="5"/>
+<rect x="76" y="30" width="12" height="3"/>
+<rect x="86" y="0" width="54" height="30"/>
+<rect x="86" y="30" width="54" height="5"/>
+<g stroke="#fff" stroke-width="2">
+<circle cx="12" cy="39" r="7"/><circle cx="64" cy="39" r="7"/>
+<circle cx="100" cy="39" r="7"/><circle cx="128" cy="39" r="7"/>
+</g>
+</g>
+<g transform="translate(30 214)">
+<path d="M0 34V18L8 6H22V34Z"/>
+<path d="M4 18L10 10H18V18Z" fill="#fff"/>
+<rect x="26" y="0" width="114" height="28"/>
+<rect x="0" y="30" width="140" height="5"/>
+<g stroke="#fff" stroke-width="2">
+<circle cx="12" cy="39" r="7"/><circle cx="36" cy="39" r="7"/>
+<circle cx="110" cy="39" r="7"/><circle cx="127" cy="39" r="7"/>
+</g>
+</g>
+</g>
+</svg>

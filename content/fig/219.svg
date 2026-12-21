@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img">
+<title>Trasporto di scolari (scuolabus)</title>
+<rect x="4" y="4" width="232" height="232" rx="20" fill="#F28C00" stroke="#000" stroke-width="4"/>
+<g fill="#000">
+<circle cx="68" cy="62" r="14"/>
+<circle cx="172" cy="76" r="11"/>
+<path d="M181 82l14 8-3 5-14-8z"/>
+<path d="M22 140l26-16 16 26-26 16z"/>
+<path d="M148 126l18-8 6 18-24 4z"/>
+<path d="M190 118l16-4 4 14-16 4z"/>
+</g>
+<g fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+<path d="M84 86l-14 48"/>
+<path d="M84 86l40 10"/>
+<path d="M82 90l-30 42"/>
+<path d="M70 134l-6 52"/>
+<path d="M72 134l26 8 26-14"/>
+</g>
+<g fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M168 94l-8 40"/>
+<path d="M166 98l-22-8"/>
+<path d="M168 98l26 18"/>
+<path d="M160 134l-6 48"/>
+<path d="M162 134l16 10 20-4"/>
+</g>
+</svg>

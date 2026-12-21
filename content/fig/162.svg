@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<title>Luci rosse lampeggianti alternate di passaggio a livello</title>
+<rect x="146" y="2" width="28" height="234" fill="#fff" stroke="#000" stroke-width="2"/>
+<circle cx="80" cy="100" r="66" fill="#000"/>
+<circle cx="240" cy="100" r="66" fill="#000"/>
+<path d="M44 100A36 36 0 0 1 116 100H108A28 28 0 0 0 52 100Z" fill="#fff"/>
+<path d="M204 100A36 36 0 0 1 276 100H268A28 28 0 0 0 212 100Z" fill="#fff"/>
+<circle cx="80" cy="108" r="28" fill="#E8261C"/>
+<circle cx="240" cy="108" r="28" fill="#6B3A1E"/>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 420" font-family="sans-serif" font-weight="bold">
+<title>Inizio zona a traffico limitato con pannello dei veicoli ammessi</title>
+<rect x="3" y="3" width="214" height="196" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="110" y="38" font-size="22" text-anchor="middle">zona</text>
+<text x="110" y="66" font-size="20" text-anchor="middle">traffico limitato</text>
+<circle cx="110" cy="136" r="48" fill="#fff" stroke="#C1121F" stroke-width="14"/>
+<rect x="3" y="207" width="214" height="210" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+<g font-size="9.5" font-weight="normal">
+<text x="14" y="226">divieto di transito a:</text>
+<text x="44" y="240">- autoveicoli non autorizzati</text>
+<text x="44" y="253">- motoveicoli non autorizzati</text>
+<text x="52" y="282">- veicoli autorizzati a servizio</text>
+<text x="56" y="294">di persone invalide</text>
+<text x="52" y="324">- polizia, ambulanze,</text>
+<text x="56" y="336">vigili del fuoco (solo in servizio</text>
+<text x="56" y="348">urgente di emergenza)</text>
+<text x="52" y="376">- veicoli merci</text>
+<text x="56" y="388">orario 14.00 - 16.00</text>
+<text x="56" y="400">24.00 - 9.00</text>
+</g>
+<rect x="12" y="268" width="34" height="34" fill="#E8730C" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><circle cx="27" cy="274" r="3"/><path d="M25 279h4v8h7l3 8h-3l-2-5h-9z"/><path d="M20 286a8 8 0 1 0 12 7h-3a5 5 0 1 1-7-4z"/></g>
+<rect x="12" y="314" width="34" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><rect x="22" y="318" width="14" height="5"/><circle cx="29" cy="328" r="4"/><path d="M20 346v-10l9-4 9 4v10z"/></g>
+<rect x="12" y="364" width="34" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><circle cx="22" cy="370" r="3"/><path d="M20 375h4l3 9-3 1-2-5v14h-3z"/><rect x="29" y="378" width="11" height="12"/><circle cx="31" cy="393" r="2"/><circle cx="38" cy="393" r="2"/></g>
+</svg>

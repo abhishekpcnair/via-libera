@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<title>Pannello per carichi sporgenti</title>
+<rect x="4" y="4" width="232" height="232" fill="#C1121F"/>
+<path fill="#000" d="M4 103.7 L103.7 4 L68.3 4 L4 68.3ZM4 203.7 L203.7 4 L168.3 4 L4 168.3ZM71.7 236 L236 71.7 L236 36.3 L36.3 236ZM171.7 236 L236 171.7 L236 136.3 L136.3 236Z"/>
+<path fill="#fff" d="M4 101.6 L101.6 4 L70.4 4 L4 70.4ZM4 201.6 L201.6 4 L170.4 4 L4 170.4ZM69.6 236 L236 69.6 L236 38.4 L38.4 236ZM169.6 236 L236 169.6 L236 138.4 L138.4 236Z"/>
+<rect x="4" y="4" width="232" height="232" fill="none" stroke="#000" stroke-width="3"/>
+<g fill="#fff" stroke="#000" stroke-width="1.5">
+<circle cx="20" cy="20" r="7"/><circle cx="220" cy="20" r="7"/><circle cx="20" cy="220" r="7"/><circle cx="220" cy="220" r="7"/>
+</g>
+</svg>

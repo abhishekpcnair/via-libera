@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" font-family="sans-serif" font-weight="bold">
+<title>Confine di Stato con Paese UE: ITALIA</title>
+<defs><path id="s" d="M0-11L2.6-3.6 10.5-3.4 4.2 1.4 6.5 8.9 0 4.4-6.5 8.9-4.2 1.4-10.5-3.4-2.6-3.6Z" fill="#F2C200"/></defs>
+<rect x="2" y="2" width="236" height="236" rx="14" fill="#0B4EA2"/>
+<rect x="8" y="8" width="224" height="224" rx="10" fill="none" stroke="#fff" stroke-width="3"/>
+<use href="#s" x="120" y="34"/><use href="#s" x="163" y="45.5"/><use href="#s" x="194.5" y="77"/>
+<use href="#s" x="206" y="120"/><use href="#s" x="194.5" y="163"/><use href="#s" x="163" y="194.5"/>
+<use href="#s" x="120" y="206"/><use href="#s" x="77" y="194.5"/><use href="#s" x="45.5" y="163"/>
+<use href="#s" x="34" y="120"/><use href="#s" x="45.5" y="77"/><use href="#s" x="77" y="45.5"/>
+<text x="120" y="131" font-size="30" fill="#fff" text-anchor="middle">ITALIA</text>
+</svg>

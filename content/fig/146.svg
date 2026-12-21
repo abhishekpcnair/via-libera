@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 160" font-family="sans-serif" font-weight="bold">
+<title>Pannelli integrativi strada principale (A, B, C)</title>
+<g font-size="22" text-anchor="middle">
+<text x="65" y="30">A</text><text x="185" y="30">B</text><text x="305" y="30">C</text>
+</g>
+<g fill="#fff" stroke="#000" stroke-width="3">
+<rect x="10" y="44" width="110" height="110" rx="10"/>
+<rect x="130" y="44" width="110" height="110" rx="10"/>
+<rect x="250" y="44" width="110" height="110" rx="10"/>
+</g>
+<g stroke="#000" fill="none">
+<g transform="translate(15 49)">
+<path d="M50 10V90" stroke-width="13"/>
+<path d="M8 38H38M62 64H94" stroke-width="7"/>
+</g>
+<g transform="translate(135 49)">
+<path d="M54 92V64Q54 42 76 42H94" stroke-width="13"/>
+<path d="M48 8V32M10 46H40" stroke-width="7"/>
+</g>
+<g transform="translate(255 49)">
+<path d="M54 92V64Q54 42 76 42H94" stroke-width="13"/>
+<path d="M12 12L42 40" stroke-width="7"/>
+</g>
+</g>
+</svg>

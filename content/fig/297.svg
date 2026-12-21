@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 230">
+<title>Semaforo (segnale temporaneo di cantiere)</title>
+<polygon points="130,10 252,220 8,220" fill="#C1121F" stroke="#F2C200" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="130,54 212,198 48,198" fill="#F2C200"/>
+<g stroke="#000" stroke-width="2">
+<circle cx="130" cy="112" r="15" fill="#C1121F"/>
+<circle cx="130" cy="146" r="15" fill="#F2C200"/>
+<circle cx="130" cy="180" r="15" fill="#00703C"/>
+</g>
+</svg>

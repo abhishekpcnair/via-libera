@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360" role="img">
+<title>Ospedale (direzione a sinistra)</title>
+<rect x="4" y="4" width="232" height="352" rx="16" fill="#fff" stroke="#000" stroke-width="5"/>
+<rect x="36" y="34" width="168" height="168" rx="12" fill="#0B4EA2"/>
+<path d="M136 48h20v20h20v20h-20v20h-20v-20h-20v-20h20z" fill="#C1121F" stroke="#fff" stroke-width="3"/>
+<g fill="#fff">
+<rect x="52" y="112" width="10" height="76" rx="2"/>
+<rect x="68" y="132" width="34" height="14" rx="5"/>
+<rect x="62" y="150" width="106" height="18"/>
+<rect x="168" y="140" width="10" height="48" rx="2"/>
+</g>
+<path d="M185 263h-70v-22l-55 31 55 31v-22h70z" fill="#000"/>
+</svg>

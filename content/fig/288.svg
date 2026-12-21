@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
+<title>Uso delle corsie per lavori: autocarri oltre 3,5 t solo a destra</title>
+<rect x="4" y="4" width="192" height="292" rx="12" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<g stroke="#000" stroke-width="8"><path d="M60 128 V54"/><path d="M140 128 V54"/></g>
+<g fill="#000">
+<polygon points="44,58 60,26 76,58"/><polygon points="124,58 140,26 156,58"/>
+<path d="M36 186 V172 L42 166 L48 150 Q50 146 56 146 H64 Q70 146 72 150 L78 166 L84 172 V186 Z"/>
+<rect x="38" y="186" width="8" height="8"/><rect x="74" y="186" width="8" height="8"/>
+<path d="M116 186 V172 L122 166 L128 150 Q130 146 136 146 H144 Q150 146 152 150 L158 166 L164 172 V186 Z"/>
+<rect x="118" y="186" width="8" height="8"/><rect x="154" y="186" width="8" height="8"/>
+<rect x="108" y="208" width="64" height="58"/>
+<rect x="112" y="268" width="56" height="5"/>
+<rect x="110" y="270" width="12" height="18" rx="2"/><rect x="158" y="270" width="12" height="18" rx="2"/>
+</g>
+<g fill="#F2C200">
+<rect x="44" y="154" width="32" height="10" rx="2"/><rect x="124" y="154" width="32" height="10" rx="2"/>
+<circle cx="44" cy="176" r="3"/><circle cx="76" cy="176" r="3"/><circle cx="124" cy="176" r="3"/><circle cx="156" cy="176" r="3"/>
+</g>
+</svg>

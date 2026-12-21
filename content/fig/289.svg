@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<title>Delineatori normali di margine per strada a senso unico (catarifrangenti gialli)</title>
+<g stroke="#000" stroke-width="2" stroke-linejoin="round">
+<polygon points="58,94 86,110 86,232 58,232" fill="#E6E6E6"/>
+<polygon points="58,10 86,26 86,110 58,94" fill="#000"/>
+<polygon points="262,94 234,110 234,232 262,232" fill="#E6E6E6"/>
+<polygon points="262,10 234,26 234,110 262,94" fill="#000"/>
+</g>
+<circle cx="72" cy="40" r="7" fill="#F2C200"/>
+<circle cx="72" cy="64" r="7" fill="#F2C200"/>
+<rect x="242" y="30" width="12" height="36" fill="#F2C200"/>
+<path d="M14 234 H126 M194 234 H306" stroke="#000" stroke-width="3"/>
+</svg>

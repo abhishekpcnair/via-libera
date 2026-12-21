@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-// Content pipeline: source bank -> content/ (quiz.json, img/, lang/en/*, licence, sources, manifest).
+// Content pipeline: source bank -> content/ (quiz.json, lang/en/*, licence, sources, manifest).
+// Figures are our own drawings: content/fig/N.svg (committed, MIT) and content/fig/index.json (alt text and the SME
+// check of each figure). The source PNGs (bank/img) are copied to content/img/ only for figures whose check is not
+// 'pass', as a local fallback. content/img/ is never committed and never listed in the manifest, so public builds
+// work with the SVGs alone; a figure with no SVG shows a text placeholder in the app.
 // No dependencies. Usage:  node tools/build-content.mjs          (bank = $VIA_LIBERA_BANK or ~/patente-src/bank)
 //                          node tools/build-content.mjs --strict (exit 1 on any gap)
-// priors.json and lang/it/* come from later steps; this script keeps them if present.
+// priors.json, priors/, lang/ and fig/ are owned by other steps; this script keeps them.
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -15,7 +19,9 @@ const OUT = resolve(process.env.VIA_LIBERA_CONTENT ?? join(ROOT, 'content'));
 const STRICT = process.argv.includes('--strict');
 const EDITION = '2021 ministry list via Ed0ardo/QuizPatenteB';
 // Top-level entries in content/ owned by other steps; never deleted here.
-const KEEP = new Set(['priors.json', 'lang']);
+const KEEP = new Set(['priors.json', 'priors', 'lang', 'fig']);
+const FIG = join(OUT, 'fig');
+const FIG_INDEX = join(FIG, 'index.json');
 
 // Row layout of quiz.json "q": [chapter, text, answer(1/0), figure, sub, qid, checked(1/0)]
 const COL = { chapter: 0, text: 1, answer: 2, figure: 3, sub: 4, qid: 5, checked: 6 };
@@ -36,6 +42,34 @@ const walk = (dir) => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 const posix = (p) => p.split(sep).join('/');
+const byId = (a, b) => Number(a) - Number(b);
+
+// ---- figures: index.json, merged once from the drawing batches (_batch-NN.json) and SME checks (_check-NN.json)
+// check: 'pass' (passed as drawn), 'fixed' (failed, redrawn and passed), 'fail' (open: the PNG fallback is used)
+function figureIndex() {
+  const idx = existsSync(FIG_INDEX) ? JSON.parse(readFileSync(FIG_INDEX, 'utf8')) : { version: 1, figures: {} };
+  const parts = existsSync(FIG) ? readdirSync(FIG).filter((n) => /^_(batch|check)-\d+\.json$/.test(n)).sort() : [];
+  if (!parts.length) return idx;
+  for (const n of parts.filter((x) => x.startsWith('_batch'))) {
+    for (const [id, v] of Object.entries(JSON.parse(readFileSync(join(FIG, n), 'utf8')))) {
+      idx.figures[id] = { ...idx.figures[id], it: v.it, en: v.en, mustShow: v.mustShow ?? [] };
+    }
+  }
+  for (const n of parts.filter((x) => x.startsWith('_check'))) {
+    for (const [id, v] of Object.entries(JSON.parse(readFileSync(join(FIG, n), 'utf8')))) {
+      const note = String(v.note ?? '');
+      // a failed figure that the checker redrew and passed in the same round
+      const fixed = /\bfixed\b/i.test(note) && /\bpass(es|ed)\b/i.test(note);
+      idx.figures[id] = { ...idx.figures[id], check: v.pass ? (/^fixed\b/i.test(note) ? 'fixed' : 'pass') : fixed ? 'fixed' : 'fail', note };
+    }
+  }
+  idx.figures = Object.fromEntries(Object.entries(idx.figures).sort(([a], [b]) => byId(a, b)));
+  mkdirSync(FIG, { recursive: true });
+  writeFileSync(FIG_INDEX, JSON.stringify(idx, null, 1) + '\n');
+  for (const n of parts) rmSync(join(FIG, n));
+  console.log(`build-content: merged ${parts.length} figure batch and check files into fig/index.json`);
+  return idx;
+}
 
 if (!existsSync(BANK)) fail(`bank not found at ${BANK} (set VIA_LIBERA_BANK)`);
 
@@ -46,10 +80,14 @@ const why = readJson('why.json');
 const gloss = readJson('gloss.json');
 const notes = readJson('notes.json');
 if (!Array.isArray(quiz.q) || !Array.isArray(quiz.chapters)) fail('quiz.json: expected {chapters[], q[]}');
+const figs = figureIndex();
+const svgs = new Set(existsSync(FIG) ? readdirSync(FIG).filter((n) => /^\d+\.svg$/.test(n)).map((n) => n.slice(0, -4)) : []);
+const passed = (id) => ['pass', 'fixed'].includes(figs.figures[id]?.check);
 
 // ---- validate
-const gaps = { noMeaning: [], noWhy: [], missingFigure: [], badChapter: [], badRow: [], duplicateId: [] };
+const gaps = { noMeaning: [], noWhy: [], missingFigure: [], noAltText: [], badChapter: [], badRow: [], duplicateId: [] };
 const seen = new Set();
+const usedFigs = new Set();
 const imgDir = join(BANK, 'img');
 const imgs = new Set(existsSync(imgDir) ? readdirSync(imgDir) : []);
 for (const [i, r] of quiz.q.entries()) {
@@ -59,12 +97,19 @@ for (const [i, r] of quiz.q.entries()) {
   }
   const id = r[COL.qid];
   if (!quiz.chapters[r[COL.chapter]]) gaps.badChapter.push(id);
-  if (r[COL.figure] && !imgs.has(`${r[COL.figure]}.png`)) gaps.missingFigure.push(`${id}:${r[COL.figure]}`);
+  if (r[COL.figure]) usedFigs.add(String(r[COL.figure]));
   if (seen.has(id)) { gaps.duplicateId.push(id); continue; }
   seen.add(id);
   if (typeof en[id] !== 'string' || !en[id].trim()) gaps.noMeaning.push(id);
   if (typeof why[id] !== 'string' || !why[id].trim()) gaps.noWhy.push(id);
 }
+for (const f of [...usedFigs].sort(byId)) {
+  if (!svgs.has(f)) gaps.missingFigure.push(f);
+  const a = figs.figures[f];
+  if (!a || !String(a.it ?? '').trim() || !String(a.en ?? '').trim()) gaps.noAltText.push(f);
+}
+// figures whose SME check is not 'pass': the source PNG is the local fallback (or the only picture with no SVG)
+const fallback = [...usedFigs].filter((f) => !svgs.has(f) || !passed(f)).sort(byId);
 const orphanMeaning = Object.keys(en).filter((k) => !seen.has(k));
 const orphanWhy = Object.keys(why).filter((k) => !seen.has(k));
 const unverified = quiz.q.filter((r) => r[COL.checked] !== 1).length;
@@ -83,13 +128,20 @@ writeJson('quiz.json', {
   chapters: quiz.chapters,
   q: quiz.q,
 });
-cpSync(imgDir, join(OUT, 'img'), { recursive: true });
+let copied = 0;
+for (const f of fallback) {
+  if (!imgs.has(`${f}.png`)) continue;
+  mkdirSync(join(OUT, 'img'), { recursive: true });
+  cpSync(join(imgDir, `${f}.png`), join(OUT, 'img', `${f}.png`));
+  copied++;
+}
 writeJson('lang/en/meaning.json', en);
 writeJson('lang/en/why.json', why);
 writeJson('lang/en/gloss.json', gloss);
 writeJson('lang/en/notes.json', notes);
 cpSync(join(BANK, 'LICENSE-QuizPatenteB'), join(OUT, 'LICENSE-QuizPatenteB'));
 
+const checkCount = (k) => [...usedFigs].filter((f) => figs.figures[f]?.check === k).length;
 const perChapter = quiz.chapters.map((c, i) => `- ${i} ${c.name}: ${quiz.q.filter((r) => r[COL.chapter] === i).length}`);
 writeFileSync(join(OUT, 'SOURCES.md'), `# Content sources
 
@@ -102,11 +154,19 @@ ${EDITION}.
 | File | What | Origin | Licence |
 |---|---|---|---|
 | \`quiz.json\` | ${quiz.q.length} true/false statements in Italian, ${quiz.chapters.length} chapters | github.com/Ed0ardo/QuizPatenteB, taken from the Ministry of Infrastructure and Transport list | MIT, see \`LICENSE-QuizPatenteB\` |
-| \`img/*.png\` | ${imgs.size} figures (signs and scenes) | Same repo; the figures come from the ministry quiz | No separate licence stated (known risk) |
+| \`fig/*.svg\` | ${svgs.size} figures (signs and scenes) | Original drawings made for this project, checked against every statement that uses them | Project licence (MIT) |
+| \`fig/index.json\` | Short Italian and English description of each figure, and its SME check | Written for this project | Project licence (MIT) |
 | \`lang/en/meaning.json\` | English meaning of each statement | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
 | \`lang/en/gloss.json\` | Italian word to English gloss, ${Object.keys(gloss).length} words | Written for this project | Project licence (MIT) |
 | \`lang/en/notes.json\` | Study notes: rules, trap words, reading tips | Written for this project | Project licence (MIT) |
+
+The ministry's own figure images are not in this repository. \`content/img/\` is a local-only fallback (git-ignored) for figures whose SME check is open; public builds use the SVGs only.
+
+## Figures
+- ${svgs.size} SVGs for ${usedFigs.size} figures used by the bank; ${gaps.missingFigure.length} without an SVG (the app shows "Figure not available").
+- SME check against every statement that uses the figure: ${checkCount('pass')} passed as drawn, ${checkCount('fixed')} fixed and passed, ${checkCount('fail')} open.
+- Local PNG fallback: ${fallback.length ? fallback.join(', ') : 'none'}.
 
 ## Verification
 - ${quiz.checked ?? 'No check note in the bank.'}
@@ -118,18 +178,18 @@ ${EDITION}.
 - Next list, not yet in use: circolare 19281 of 05/07/2024, https://www.mit.gov.it/normativa/circolare-protocollo-19281-del-05072024
 
 ## Known risks
-- Figures licence is not stated by the source repo.
 - AI-assisted explanations may contain mistakes; the app has a "This explanation looks wrong" link.
+- Figure text (for example the word STOP) is SVG text in a generic sans-serif font, so letter shapes depend on the device.
 
 ## Rows per chapter
 ${perChapter.join('\n')}
 `);
 
-// ---- manifest: every file in content/ (kept ones too), except itself
+// ---- manifest: every file in content/ (kept ones too), except itself and the local-only PNG fallback
 let bytes = 0;
 const files = walk(OUT)
   .map((p) => ({ p, rel: posix(relative(OUT, p)) }))
-  .filter(({ rel }) => rel !== 'manifest.json')
+  .filter(({ rel }) => rel !== 'manifest.json' && !rel.startsWith('img/'))
   .sort((a, b) => (a.rel < b.rel ? -1 : 1))
   .map(({ p, rel }) => {
     const buf = readFileSync(p);
@@ -143,23 +203,25 @@ const counts = {
   unverified,
   duplicateIdRows: gaps.duplicateId.length,
   chapters: quiz.chapters.length,
-  figures: imgs.size,
+  figures: usedFigs.size,
+  svg: svgs.size,
   meaning: Object.keys(en).length,
   why: Object.keys(why).length,
   gloss: Object.keys(gloss).length,
   files: files.length,
   bytes,
 };
-writeJson('manifest.json', { edition: EDITION, counts, gaps, files });
+// fallback: figure ids for which the app tries content/img/N.png first (it falls back to the SVG when absent)
+writeJson('manifest.json', { edition: EDITION, counts, figures: { fallback: fallback.map(Number) }, gaps, files });
 
 // ---- report
 console.log(`build-content: ${BANK} -> ${OUT}`);
 console.log(`  rows ${counts.rows} (unique ids ${counts.ids}, duplicate-id rows ${counts.duplicateIdRows}); verified ${counts.verified}, unverified ${counts.unverified}`);
-console.log(`  chapters ${counts.chapters}, figures ${counts.figures}, meaning ${counts.meaning}, why ${counts.why}, gloss ${counts.gloss}`);
+console.log(`  chapters ${counts.chapters}, figures ${counts.figures} (svg ${counts.svg}, png fallback ${fallback.length}, copied ${copied}), meaning ${counts.meaning}, why ${counts.why}, gloss ${counts.gloss}`);
 console.log(`  ${counts.files} files, ${(bytes / 1048576).toFixed(2)} MB`);
 const open = Object.entries(gaps).filter(([, v]) => v.length);
 for (const [k, v] of open) console.log(`  gap ${k}: ${v.length}: ${v.slice(0, 10).join(', ')}${v.length > 10 ? ', ...' : ''}`);
 if (orphanMeaning.length || orphanWhy.length) console.log(`  note: entries for unknown ids: meaning ${orphanMeaning.length}, why ${orphanWhy.length}`);
 const hard = open.filter(([k]) => k !== 'duplicateId');
-if (!hard.length) console.log('  OK: every id has an English meaning and a why; every figure exists');
+if (!hard.length) console.log('  OK: every id has an English meaning and a why; every figure has an SVG and a description');
 if (STRICT && hard.length) process.exit(1);

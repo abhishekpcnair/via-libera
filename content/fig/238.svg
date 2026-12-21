@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img">
+<title>Percorso per svoltare a sinistra (intorno all'isolato)</title>
+<rect x="3" y="3" width="314" height="234" rx="12" fill="#fff" stroke="#000" stroke-width="4"/>
+<g fill="#AAA">
+<rect x="18" y="18" width="68" height="38"/><rect x="124" y="18" width="68" height="38"/><rect x="230" y="18" width="72" height="38"/>
+<rect x="18" y="102" width="68" height="38"/><rect x="124" y="102" width="68" height="38"/><rect x="230" y="102" width="72" height="118"/>
+<rect x="18" y="184" width="68" height="36"/><rect x="124" y="184" width="68" height="36"/>
+</g>
+<path d="M104 222V92a10 10 0 0 1 10-10h88a10 10 0 0 1 10 10v58a10 10 0 0 1-10 10H40" fill="none" stroke="#000" stroke-width="5"/>
+<path d="M22 160l22-12v24z" fill="#000"/>
+</svg>

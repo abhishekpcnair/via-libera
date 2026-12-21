@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 420" font-family="sans-serif" font-weight="bold">
+<title>Inizio area pedonale con pannello dei veicoli ammessi</title>
+<rect x="3" y="3" width="214" height="196" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+<text x="110" y="40" font-size="26" text-anchor="middle">area</text>
+<text x="110" y="72" font-size="26" text-anchor="middle">pedonale</text>
+<circle cx="110" cy="138" r="50" fill="#0B4EA2" stroke="#fff" stroke-width="3"/>
+<g fill="#fff">
+<circle cx="113" cy="104" r="7"/>
+<path d="M106 114h12l8 22-5 2-5-12v14l9 26h-7l-8-22-7 22h-7l8-26v-14l-6 12-5-2z"/>
+</g>
+<rect x="3" y="207" width="214" height="210" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+<rect x="12" y="218" width="34" height="34" fill="#E8730C" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><circle cx="27" cy="224" r="3"/><path d="M25 229h4v8h7l3 8h-3l-2-5h-9z"/><path d="M20 236a8 8 0 1 0 12 7h-3a5 5 0 1 1-7-4z"/></g>
+<rect x="12" y="270" width="34" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><rect x="22" y="274" width="14" height="5"/><circle cx="29" cy="284" r="4"/><path d="M20 302v-10l9-4 9 4v10z"/></g>
+<rect x="12" y="328" width="34" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
+<g fill="#000"><circle cx="22" cy="334" r="3"/><path d="M20 339h4l3 9-3 1-2-5v14h-3z"/><rect x="29" y="342" width="11" height="12"/><circle cx="31" cy="357" r="2"/><circle cx="38" cy="357" r="2"/></g>
+<g font-size="9.5" font-weight="normal">
+<text x="52" y="228">- veicoli autorizzati a servizio</text>
+<text x="56" y="240">di persone invalide</text>
+<text x="52" y="280">- polizia, ambulanze,</text>
+<text x="56" y="292">vigili del fuoco</text>
+<text x="56" y="304">(solo in servizio urgente</text>
+<text x="56" y="316">di emergenza)</text>
+<text x="52" y="338">- veicoli merci autorizzati</text>
+<text x="56" y="350">orario 14.00 - 16.00</text>
+<text x="56" y="362">24.00 - 9.00</text>
+<text x="52" y="380">- auto e motoveicoli residenti</text>
+<text x="56" y="392">autorizzati, solo per accedere</text>
+<text x="56" y="404">a cortili ed autorimesse</text>
+</g>
+</svg>

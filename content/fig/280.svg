@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 270" font-family="sans-serif">
+<title>Preavviso di cantiere mobile con strettoia a sinistra (da tre a due corsie)</title>
+<rect x="4" y="4" width="200" height="262" rx="12" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<path d="M95 22 V60 L40 200 V250" fill="none" stroke="#000" stroke-width="17" stroke-linejoin="miter"/>
+<path d="M95 22 V60 L40 200 V250" fill="none" stroke="#C1121F" stroke-width="12" stroke-linejoin="miter"/>
+<g stroke="#000" stroke-width="8" fill="none">
+<path d="M128 250 V58"/><path d="M176 250 V58"/>
+<path d="M78 250 V190 L100 163"/>
+</g>
+<g fill="#000">
+<polygon points="112,62 128,30 144,62"/><polygon points="160,62 176,30 192,62"/>
+<polygon points="114,146 108.5,175.1 86.7,157.5"/>
+</g>
+<rect x="214" y="4" width="182" height="186" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+<circle cx="236" cy="22" r="10" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<circle cx="374" cy="22" r="10" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<polygon points="305,40 375,172 235,172" fill="#C1121F" stroke="#C1121F" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="305,68 352,158 258,158" fill="#F2C200"/>
+<g fill="#000">
+<circle cx="296" cy="98" r="6"/>
+<path d="M289 106 L303 108 L310 128 L304 130 L299 120 L297 134 L305 152 L299 154 L290 138 L283 154 L277 152 L285 128 Z"/>
+<path d="M314 154 Q327 136 342 154 Z"/>
+</g>
+<path d="M300 114 L322 146" stroke="#000" stroke-width="3"/>
+<rect x="214" y="196" width="182" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="305" y="242" font-size="30" font-weight="bold" text-anchor="middle">500 m</text>
+</svg>

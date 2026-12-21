@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" font-family="sans-serif" font-weight="bold">
+<title>Transitabilità passo dello Stelvio: aperto, catene obbligatorie</title>
+<rect x="3" y="3" width="234" height="314" rx="14" fill="#0B4EA2"/>
+<rect x="9" y="9" width="222" height="302" rx="10" fill="none" stroke="#fff" stroke-width="2.5"/>
+<text x="120" y="54" font-size="32" fill="#fff" text-anchor="middle">STELVIO</text>
+<rect x="24" y="74" width="192" height="56" fill="#00703C"/>
+<g fill="#fff" font-size="14" font-weight="normal">
+<text x="34" y="97">aperto</text><text x="206" y="97" text-anchor="end">ouvert</text>
+<text x="34" y="120">open</text><text x="206" y="120" text-anchor="end">geöffnet</text>
+</g>
+<rect x="24" y="154" width="192" height="58" fill="#fff"/>
+<circle cx="120" cy="183" r="25" fill="#0B4EA2" stroke="#fff" stroke-width="2"/>
+<rect x="110" y="163" width="20" height="40" rx="9" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M110 168l20 6M110 176l20 6M110 184l20 6M110 192l20 6M130 168l-20 6M130 176l-20 6M130 184l-20 6M130 192l-20 6" stroke="#fff" stroke-width="1.3"/>
+<rect x="24" y="236" width="192" height="58" fill="#fff"/>
+</svg>

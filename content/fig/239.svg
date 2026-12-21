@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img">
+<title>Cavalcavia o sottopassaggio per inversione di marcia</title>
+<rect x="2" y="2" width="236" height="236" rx="20" fill="#0B4EA2"/>
+<rect x="8" y="8" width="224" height="224" rx="16" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M96 22h24v196h-90z" fill="#fff"/>
+<path d="M130 22h24l60 196h-84z" fill="#fff"/>
+<path d="M210 130l-14-36h-150q-10 0-12 10l-2 10" fill="none" stroke="#0B4EA2" stroke-width="22" stroke-linejoin="round"/>
+<path d="M210 130l-14-36h-150q-10 0-12 10l-2 10" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+<path d="M16 112h40l-22 34z" fill="#fff" stroke="#0B4EA2" stroke-width="4" stroke-linejoin="round"/>
+</svg>

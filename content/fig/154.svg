@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260">
+<title>Semaforo veicolare a tre luci</title>
+<g fill="#A8A8A8" stroke="#333" stroke-width="2">
+<path d="M60 22L14 30L24 52L60 60ZM140 22L186 30L176 52L140 60Z"/>
+<path d="M60 98L14 106L24 128L60 136ZM140 98L186 106L176 128L140 136Z"/>
+<path d="M60 174L14 182L24 204L60 212ZM140 174L186 182L176 204L140 212Z"/>
+<rect x="66" y="4" width="68" height="10" rx="3"/>
+<rect x="66" y="246" width="68" height="10" rx="3"/>
+<rect x="58" y="12" width="84" height="236" rx="4"/>
+<path d="M58 92H142M58 168H142" fill="none"/>
+</g>
+<g stroke="#333" stroke-width="2">
+<circle cx="100" cy="52" r="32" fill="#E8261C"/>
+<circle cx="100" cy="130" r="32" fill="#F2C200"/>
+<circle cx="100" cy="208" r="32" fill="#22C04A"/>
+</g>
+</svg>

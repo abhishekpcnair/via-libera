@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 266" font-family="sans-serif" font-weight="bold">
+<title>Preavviso di uscita su strada extraurbana principale</title>
+<rect x="2" y="2" width="296" height="262" fill="#fff"/>
+<text x="24" y="34" font-size="22" font-weight="normal">uscita</text><text x="92" y="34" font-size="22">FROSINONE</text>
+<rect x="4" y="52" width="292" height="164" rx="10" fill="#0B4EA2"/>
+<rect x="9" y="57" width="282" height="154" rx="8" fill="none" stroke="#fff" stroke-width="2"/>
+<rect x="20" y="104" width="64" height="24" fill="#6B3A1E"/>
+<rect x="20" y="168" width="116" height="24" fill="#6B3A1E"/>
+<g fill="#fff" font-size="15">
+<text x="20" y="86">CECCANO - PRIVERNO</text>
+<text x="25" y="122">Circeo</text>
+<text x="90" y="122">- TERRACINA</text>
+<text x="20" y="154">FERENTINO - ALATRI</text>
+<text x="25" y="186">Campocatino</text>
+<text x="142" y="186">- FIUGGI</text>
+</g>
+<rect x="5" y="222" width="290" height="40" rx="8" fill="#fff" stroke="#000" stroke-width="2.5"/>
+<text x="150" y="249" font-size="17" text-anchor="middle">500 m</text>
+</svg>

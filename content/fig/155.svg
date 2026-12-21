@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+<title>Semafori di corsia a frecce</title>
+<defs>
+<path id="u" d="M0 20V-18M-13-5L0-18L13-5" fill="none" stroke-width="7"/>
+<path id="r" d="M-20 0H18M5-13L18 0L5 13" fill="none" stroke-width="7"/>
+<path id="l" d="M7 22V-17M-3-7L7-17L17-7M7 9H-15M-6 0L-15 9L-6 18" fill="none" stroke-width="6"/>
+</defs>
+<g fill="#fff" stroke="#000" stroke-width="2">
+<rect x="14" y="4" width="92" height="232"/>
+<rect x="114" y="4" width="92" height="232"/>
+<rect x="214" y="4" width="92" height="232"/>
+</g>
+<g fill="#000">
+<circle cx="60" cy="45" r="33"/><circle cx="60" cy="120" r="33"/><circle cx="60" cy="195" r="33"/>
+<circle cx="160" cy="45" r="33"/><circle cx="160" cy="120" r="33"/><circle cx="160" cy="195" r="33"/>
+<circle cx="260" cy="45" r="33"/><circle cx="260" cy="120" r="33"/><circle cx="260" cy="195" r="33"/>
+</g>
+<use href="#u" x="60" y="45" stroke="#E8261C"/>
+<use href="#u" x="60" y="120" stroke="#F2C200"/>
+<use href="#u" x="60" y="195" stroke="#22C04A"/>
+<use href="#r" x="160" y="45" stroke="#E8261C"/>
+<use href="#r" x="160" y="120" stroke="#F2C200"/>
+<use href="#r" x="160" y="195" stroke="#22C04A"/>
+<use href="#l" x="260" y="45" stroke="#E8261C"/>
+<use href="#l" x="260" y="120" stroke="#F2C200"/>
+<use href="#l" x="260" y="195" stroke="#22C04A"/>
+</svg>

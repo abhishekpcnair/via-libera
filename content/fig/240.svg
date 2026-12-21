@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280" role="img">
+<title>Piazzola</title>
+<rect x="2" y="2" width="196" height="276" rx="18" fill="#0B4EA2"/>
+<rect x="8" y="8" width="184" height="264" rx="14" fill="none" stroke="#fff" stroke-width="3"/>
+<g fill="#fff">
+<rect x="34" y="18" width="14" height="36"/><rect x="34" y="84" width="14" height="18"/><rect x="34" y="128" width="14" height="18"/><rect x="34" y="172" width="14" height="18"/><rect x="34" y="218" width="14" height="44"/>
+<rect x="64" y="18" width="12" height="36"/><rect x="64" y="218" width="12" height="44"/>
+</g>
+<path d="M70 50v14l78 38v76l-78 38v14" fill="none" stroke="#fff" stroke-width="12" stroke-linejoin="miter"/>
+</svg>

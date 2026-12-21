@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img">
+<title>Attraversamento pedonale</title>
+<rect x="2" y="2" width="236" height="236" rx="20" fill="#0B4EA2"/>
+<rect x="8" y="8" width="224" height="224" rx="16" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M120 32l100 174h-200z" fill="#fff"/>
+<g fill="#000">
+<path d="M42 196l18-36h14l-18 36zM78 196l12-36h14l-12 36zM114 196l6-36h14l-6 36zM150 196v-36h14v36zM186 196l-6-36h14l6 36z"/>
+</g>
+<circle cx="114" cy="86" r="10" fill="#000"/>
+<g fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M112 104l-6 36"/>
+<path d="M106 140l-14 46"/>
+<path d="M106 140l26 44"/>
+<path d="M112 104l-18 26"/>
+<path d="M112 104l20 8 10 20"/>
+</g>
+</svg>

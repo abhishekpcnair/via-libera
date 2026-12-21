@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 320">
+<title>Delineatore per ostacolo: passaggio obbligatorio a destra su base</title>
+<path d="M46 196 L20 282 Q80 302 140 282 L114 196 Z" fill="#9A9A9A" stroke="#000" stroke-width="2"/>
+<path d="M20 282 V292 Q80 312 140 292 V282" fill="#9A9A9A" stroke="#000" stroke-width="2"/>
+<rect x="76" y="94" width="8" height="194" fill="#fff" stroke="#000" stroke-width="2"/>
+<rect x="48" y="110" width="64" height="84" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<circle cx="80" cy="52" r="47" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="80" cy="52" r="44" fill="#0B4EA2"/>
+<path d="M56 28 L95 67" stroke="#fff" stroke-width="11"/>
+<polygon points="108,80 104.5,55.3 83.3,76.5" fill="#fff"/>
+</svg>

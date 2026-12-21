@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 260" font-family="sans-serif">
+<title>Preavviso di deviazione temporanea per lavori (Novara, 2 km)</title>
+<rect x="4" y="4" width="232" height="206" rx="12" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<g fill="none" stroke="#000" stroke-width="9" stroke-linejoin="miter">
+<path d="M44 200 V44"/>
+<path d="M44 146 L84 122 V86 L44 64"/>
+</g>
+<polygon points="30,48 44,20 58,48" fill="#000"/>
+<polygon points="44,86 66,124 22,124" fill="#C1121F" stroke="#C1121F" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="44,97 56,117 32,117" fill="#fff"/>
+<circle cx="42" cy="104" r="2.5" fill="#000"/>
+<path d="M40 108 L44 116 M42 108 L50 115" stroke="#000" stroke-width="2"/>
+<text x="152" y="52" font-size="26" font-weight="bold" text-anchor="middle">NOVARA</text>
+<rect x="4" y="216" width="232" height="40" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="120" y="244" font-size="20" font-weight="bold" text-anchor="middle">2 km</text>
+<g stroke="#000" stroke-width="3"><path d="M20 250 V230"/><path d="M220 250 V230"/></g>
+<g fill="#000"><polygon points="14,232 20,222 26,232"/><polygon points="214,232 220,222 226,232"/></g>
+</svg>

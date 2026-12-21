@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">
+<title>Chiusura della corsia di destra per lavori (da due a una corsia)</title>
+<rect x="4" y="4" width="192" height="292" rx="12" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<path d="M110 26 V90 L172 220 V282" fill="none" stroke="#000" stroke-width="16"/>
+<path d="M110 26 V90 L172 220 V282" fill="none" stroke="#C1121F" stroke-width="12"/>
+<g stroke="#000" stroke-width="8" fill="none">
+<path d="M52 282 V68"/>
+<path d="M140 282 V226 L120 198"/>
+</g>
+<g fill="#000">
+<polygon points="36,72 52,42 68,72"/>
+<polygon points="106,178 130.5,190.1 109.3,205.1"/>
+</g>
+</svg>

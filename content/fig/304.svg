@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 100">
+<title>Pannello posteriore per autocarri oltre 3,5 t (strisce gialle e rosse)</title>
+<rect x="4" y="4" width="292" height="92" fill="#F2C200"/>
+<path fill="#C1121F" stroke="#000" stroke-width="0.8" d="M4 88.6 L4 96 L50 96 L100 4 L50 4ZM100 96 L150 96 L200 4 L150 4ZM200 96 L250 96 L296 11.4 L296 4 L250 4Z"/>
+<rect x="4" y="4" width="292" height="92" fill="none" stroke="#000" stroke-width="3"/>
+</svg>

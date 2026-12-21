@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360" role="img">
+<title>Pronto soccorso (direzione a destra)</title>
+<rect x="4" y="4" width="232" height="352" rx="16" fill="#fff" stroke="#000" stroke-width="5"/>
+<rect x="34" y="32" width="172" height="172" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+<path d="M95 52h50v45h45v50h-45v45h-50v-45h-45v-50h45z" fill="#C1121F"/>
+<path d="M55 263h70v-22l55 31-55 31v-22h-70z" fill="#000"/>
+</svg>

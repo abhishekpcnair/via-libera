@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<title>Senso unico frontale</title>
+<rect x="2" y="2" width="236" height="236" rx="14" fill="#0B4EA2"/>
+<rect x="9" y="9" width="222" height="222" rx="10" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M120 46L158 114H131V192H109V114H82Z" fill="#fff"/>
+</svg>

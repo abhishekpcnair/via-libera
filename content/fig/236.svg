@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img">
+<title>Attraversamento ciclabile</title>
+<rect x="2" y="2" width="236" height="236" rx="20" fill="#0B4EA2"/>
+<rect x="8" y="8" width="224" height="224" rx="16" fill="none" stroke="#fff" stroke-width="3"/>
+<path d="M120 28l102 178h-204z" fill="#fff"/>
+<g fill="#000">
+<rect x="40" y="186" width="22" height="12"/><rect x="72" y="186" width="22" height="12"/><rect x="104" y="186" width="22" height="12"/><rect x="136" y="186" width="22" height="12"/><rect x="168" y="186" width="22" height="12"/>
+</g>
+<circle cx="126" cy="86" r="8" fill="#000"/>
+<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="84" cy="158" r="17" stroke-width="5"/>
+<circle cx="158" cy="158" r="17" stroke-width="5"/>
+<path d="M84 158l18-28h40l16 28M102 130l18 28 22-28M120 158l-22-34M92 124h12M138 120l4 10M134 120h10" stroke-width="5"/>
+<path d="M124 98l-6 28 16 18M122 102l14 14" stroke-width="8"/>
+</g>
+</svg>

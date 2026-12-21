@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 290" font-family="sans-serif" font-weight="bold">
+<title>Divieto di sosta temporaneo per pulizia strade</title>
+<rect x="4" y="4" width="192" height="282" rx="12" fill="#fff" stroke="#000" stroke-width="3"/>
+<circle cx="100" cy="72" r="52" fill="#C1121F"/>
+<circle cx="100" cy="72" r="40" fill="#0B4EA2"/>
+<path d="M72 44L128 100" stroke="#C1121F" stroke-width="10"/>
+<text x="100" y="160" font-size="26" text-anchor="middle">Lun - Ven</text>
+<text x="100" y="194" font-size="22" text-anchor="middle">21,00 - 4,00</text>
+<g transform="translate(50 210) scale(.85)" fill="#000">
+<rect x="30" y="0" width="10" height="7" rx="2"/>
+<rect x="48" y="8" width="66" height="40"/>
+<path d="M16 48V26L26 8H50V48Z"/>
+<path d="M22 28L29 14H44V28Z" fill="#fff"/>
+<rect x="14" y="44" width="102" height="6"/>
+<rect x="0" y="50" width="46" height="5"/>
+<path d="M3 55v9M9 55v9M15 55v9M21 55v9M27 55v9M33 55v9M39 55v9M44 55v9" stroke="#000" stroke-width="2.5"/>
+<circle cx="92" cy="54" r="12" stroke="#fff" stroke-width="2"/>
+<circle cx="92" cy="54" r="4" fill="#fff"/>
+</g>
+</svg>

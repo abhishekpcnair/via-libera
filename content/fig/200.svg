@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" font-family="sans-serif" font-weight="bold">
+<title>Numero di autostrada A25</title>
+<rect x="0" y="0" width="240" height="240" fill="#00703C"/>
+<path d="M66 14h108l40 20 14 54v64l-14 54-40 20h-108l-40-20-14-54v-64l14-54z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+<text x="120" y="148" font-size="84" fill="#fff" text-anchor="middle">A25</text>
+</svg>

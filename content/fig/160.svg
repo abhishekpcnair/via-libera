@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 280" font-family="sans-serif" font-weight="bold">
+<title>Luci gialle lampeggianti di tipo A, B e C</title>
+<g font-size="26"><text x="124" y="59">A</text><text x="124" y="149">B</text><text x="124" y="239">C</text></g>
+<circle cx="58" cy="50" r="40" fill="#F2C200" stroke="#000" stroke-width="2"/>
+<circle cx="58" cy="140" r="40" fill="#000"/>
+<circle cx="58" cy="230" r="40" fill="#000"/>
+<g transform="translate(58 140)" fill="#F2C200" stroke="#F2C200">
+<circle cx="3" cy="-24" r="6" stroke="none"/>
+<path d="M2-15L-1 5" stroke-width="9"/>
+<path d="M1-12L-11 2M3-12L13 0M-1 5L-11 28M-1 5L10 28" stroke-width="5" stroke-linecap="round" fill="none"/>
+</g>
+<g transform="translate(58 230)" fill="none" stroke="#F2C200" stroke-width="3" stroke-linejoin="round">
+<circle cx="-17" cy="8" r="12"/><circle cx="17" cy="8" r="12"/>
+<path d="M-17 8L-8-10H12M-2 8L-8-10M-2 8L12-10L17 8M-17 8H-2M-13-15H-3M12-10L9-17H16"/>
+<rect x="-4" y="5" width="12" height="5" stroke-width="2"/>
+</g>
+</svg>
