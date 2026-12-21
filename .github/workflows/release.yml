@@ -1,15 +1,53 @@
 name: Release
 
+# D-26: Pages deploys only here, after the smoke job, for tags >= v0.5.0 without '-rc'.
+# The Windows build runs only when src-tauri/ exists and the tag is >= v0.6.0.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*.*.*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  meta:
+    name: Release plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      pages: ${{ steps.plan.outputs.pages }}
+      windows: ${{ steps.plan.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        name: Decide Pages and Windows jobs
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v="${TAG#v}"
+          core="${v%%-*}"
+          # true when $1 >= $2 (dot-numeric compare)
+          ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
+          pkg=$(node -p "require('./package.json').version")
+          if [ "$pkg" != "$v" ]; then echo "::error::tag $TAG does not match package.json version $pkg"; exit 1; fi
+          pages=false; windows=false
+          if ge "$core" 0.5.0 && [[ "$v" != *-rc* ]]; then pages=true; fi
+          if [ -f src-tauri/tauri.conf.json ] && ge "$core" 0.6.0; then windows=true; fi
+          {
+            echo "version=$v"
+            echo "pages=$pages"
+            echo "windows=$windows"
+          } >> "$GITHUB_OUTPUT"
+          printf '| Tag | Pages deploy | Windows build |\n|---|---|---|\n| %s | %s | %s |\n' "$TAG" "$pages" "$windows" >> "$GITHUB_STEP_SUMMARY"
+
   web:
     name: Web build + smoke
+    needs: meta
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -25,6 +63,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.48.2
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       # TODO(tester): replace the placeholder smoke spec with the 3 release journeys (tag @smoke).
@@ -41,7 +84,8 @@ jobs:
 
   windows:
     name: Windows installer + GitHub Release
-    needs: web
+    needs: [meta, web]
+    if: needs.meta.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -59,12 +103,14 @@ jobs:
       - run: npm ci
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      # TODO(front-end): src-tauri/ (Tauri 2 config, NSIS per-user, updater endpoint, icons) must exist before the first tag.
+      - name: Tag matches tauri.conf.json version
+        shell: bash
+        run: |
+          conf=$(node -p "const c=require('./src-tauri/tauri.conf.json'); c.version.endsWith('.json') ? require('./src-tauri/' + c.version).version : c.version")
+          [ "$conf" = "${{ needs.meta.outputs.version }}" ] || { echo "::error::tauri.conf.json version $conf does not match the tag"; exit 1; }
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # TODO(back-end): generate the updater key (npx tauri signer generate) and store it as repo secrets
-          # TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD; keep a backup in the local handoff.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
@@ -72,6 +118,53 @@ jobs:
           releaseName: 'Via Libera ${{ github.ref_name }}'
           releaseBody: 'See docs/RELEASE-NOTES.md. The Windows installer is unsigned: in SmartScreen choose "More info" then "Run anyway".'
           releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') || startsWith(github.ref_name, 'v0.') }}
+          # -rc tags are pre-releases, so releases/latest (the updater endpoint) never offers them.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
           args: --bundles nsis
+      - name: Installer size check (15 MB)
+        shell: bash
+        run: |
+          exe=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe | head -n1)
+          size=$(stat -c %s "$exe")
+          echo "| Windows installer | $((size / 1024)) KB | 15360 KB |" >> "$GITHUB_STEP_SUMMARY"
+          [ "$size" -le $((15 * 1024 * 1024)) ] || { echo "::error::installer is $size bytes, over 15 MB"; exit 1; }
+
+  pages:
+    name: Deploy GitHub Pages
+    needs: [meta, web, windows]
+    if: >-
+      always() &&
+      needs.meta.outputs.pages == 'true' &&
+      needs.web.result == 'success' &&
+      (needs.windows.result == 'success' || needs.windows.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build web app for the Pages subpath
+        run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+      - name: SPA fallback
+        run: cp dist/index.html dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,28 +1,30 @@
-name: Main (check + build site artifact; Pages deploys from release tags, D-26)
+name: Main
 
-# Requires repo Settings > Pages > Source = "GitHub Actions"
-# (gh api -X POST repos/{owner}/via-libera/pages -f build_type=workflow).
-
+# Checks, builds and uploads the site as an artifact. No deploy: Pages deploys only from
+# release tags v0.5.0 and later (D-26). Pages source must be "GitHub Actions".
 on:
   push:
     branches: [main]
     paths:
       - 'src/**'
       - 'content/**'
-      - 'tests/**'
       - 'tools/**'
+      - 'tests/**'
       - 'public/**'
+      - 'src-tauri/**'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig*.json'
-      - 'vite.config.*'
+      - 'vite.config.ts'
+      - 'vite.content.ts'
+      - 'playwright.config.ts'
       - 'eslint.config.*'
-      - '.github/workflows/main.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 concurrency:
-  group: main
+  group: main-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -34,6 +36,7 @@ jobs:
     timeout-minutes: 15
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      VITE_BASE: /${{ github.event.repository.name }}/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,13 +44,49 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: No updater secret key in the tree
+        run: |
+          if git grep -l -I -E -e '(rsign|minisign) encrypted secret ke[y]' -e 'dW50cnVzdGVkIGNvbW1lbnQ6IH(JzaWdu|G1pbmlzaWdu)IGVuY3J5cHRlZCBzZWNyZXQga2V5' -- . ; then
+            echo "::error::A signing secret key is committed"; exit 1
+          fi
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - name: Build web app for the Pages subpath
         run: npm run build
-        env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+      - name: Size check (PRD section 5)
+        run: |
+          node - <<'JS'
+          const fs = require('fs'), path = require('path'), zlib = require('zlib');
+          const dist = 'dist', base = process.env.VITE_BASE || '/';
+          const KB = 1024, MB = 1024 * 1024;
+          const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+          const refs = [...new Set([...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map(m => m[1]))];
+          let initial = 0;
+          for (const r of refs) {
+            const rel = r.startsWith(base) ? r.slice(base.length) : r.replace(/^\.?\//, '');
+            initial += zlib.gzipSync(fs.readFileSync(path.join(dist, rel)), { level: 9 }).length;
+          }
+          const exts = /\.(js|css|html|woff2|svg|png|json|webmanifest)$/;
+          let cache = 0;
+          const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) walk(p); else if (exts.test(e.name) && e.name !== '404.html') cache += fs.statSync(p).size;
+          } };
+          walk(dist);
+          const rows = [
+            ['Initial JS (gzip)', initial, 300 * KB],
+            ['Offline cache', cache, 8 * MB],
+          ];
+          let fail = false, out = '| Size | Value | Limit | Pass |\n|---|---|---|---|\n';
+          for (const [name, v, lim] of rows) {
+            const ok = v <= lim; fail ||= !ok;
+            out += `| ${name} | ${(v / KB).toFixed(1)} KB | ${(lim / KB).toFixed(0)} KB | ${ok ? 'yes' : 'NO'} |\n`;
+          }
+          console.log(out);
+          if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out);
+          if (fail) { console.error('Size budget breached'); process.exit(1); }
+          JS
       - name: SPA fallback
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-artifact@v4

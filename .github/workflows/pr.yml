@@ -1,31 +1,42 @@
 name: PR checks
 
+# Runs on every PR so the `gate` job always reports; `gate` is the required status (D-26).
+# Docs-only changes pass `gate` at once; code changes need `check`.
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'content/**'
-      - 'tests/**'
-      - 'tools/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig*.json'
-      - 'vite.config.*'
-      - 'eslint.config.*'
-      - '.github/workflows/pr.yml'
 
 concurrency:
-  group: pr-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: pr-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect code paths (D-26)
+        id: filter
+        run: |
+          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}")
+          echo "$files"
+          re='^(src/|content/|tools/|tests/|public/|src-tauri/|\.github/workflows/|package(-lock)?\.json$|tsconfig[^/]*\.json$|vite\.config\.ts$|vite\.content\.ts$|playwright\.config\.ts$|eslint\.config\.[^/]+$|index\.html$)'
+          if echo "$files" | grep -Eq "$re"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code paths changed: $code" >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
@@ -35,7 +46,61 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: No updater secret key in the tree
+        run: |
+          if git grep -l -I -E -e '(rsign|minisign) encrypted secret ke[y]' -e 'dW50cnVzdGVkIGNvbW1lbnQ6IH(JzaWdu|G1pbmlzaWdu)IGVuY3J5cHRlZCBzZWNyZXQga2V5' -- . ; then
+            echo "::error::A signing secret key is committed"; exit 1
+          fi
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test:model
       - run: npm run test:store
+      - name: Vite build
+        run: npx vite build
+      - name: Size check (PRD section 5)
+        run: |
+          node - <<'JS'
+          const fs = require('fs'), path = require('path'), zlib = require('zlib');
+          const dist = 'dist', base = process.env.VITE_BASE || '/';
+          const KB = 1024, MB = 1024 * 1024;
+          const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+          const refs = [...new Set([...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map(m => m[1]))];
+          let initial = 0;
+          for (const r of refs) {
+            const rel = r.startsWith(base) ? r.slice(base.length) : r.replace(/^\.?\//, '');
+            initial += zlib.gzipSync(fs.readFileSync(path.join(dist, rel)), { level: 9 }).length;
+          }
+          const exts = /\.(js|css|html|woff2|svg|png|json|webmanifest)$/;
+          let cache = 0;
+          const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) walk(p); else if (exts.test(e.name) && e.name !== '404.html') cache += fs.statSync(p).size;
+          } };
+          walk(dist);
+          const rows = [
+            ['Initial JS (gzip)', initial, 300 * KB],
+            ['Offline cache', cache, 8 * MB],
+          ];
+          let fail = false, out = '| Size | Value | Limit | Pass |\n|---|---|---|---|\n';
+          for (const [name, v, lim] of rows) {
+            const ok = v <= lim; fail ||= !ok;
+            out += `| ${name} | ${(v / KB).toFixed(1)} KB | ${(lim / KB).toFixed(0)} KB | ${ok ? 'yes' : 'NO'} |\n`;
+          }
+          console.log(out);
+          if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out);
+          if (fail) { console.error('Size budget breached'); process.exit(1); }
+          JS
+
+  gate:
+    needs: [changes, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Gate
+        run: |
+          echo "changes=${{ needs.changes.result }} code=${{ needs.changes.outputs.code }} check=${{ needs.check.result }}"
+          if [ "${{ needs.changes.result }}" != "success" ]; then echo "::error::path detection failed"; exit 1; fi
+          if [ "${{ needs.changes.outputs.code }}" != "true" ]; then echo "Docs-only change: pass"; exit 0; fi
+          if [ "${{ needs.check.result }}" != "success" ]; then echo "::error::check did not pass"; exit 1; fi
+          echo "check passed"
