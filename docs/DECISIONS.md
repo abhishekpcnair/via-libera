@@ -397,6 +397,18 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - Debrief: unanswered statements are listed open, like the wrong ones, with "You did not answer". With errors there is one next step, "Practise these N"; the tabs lead back to Today.
 - **Why**: review blockers and issues; each fix is the one the reviewers proposed, except where noted in the table below.
 
+### D-44 Wave 2 second review round fixes (restore, one ranking, fit at Larger, counts)
+
+- Restore: the restored copy keeps its stored plan. Writing a preference rebuilds the plan only when minutes, exam date or check state really changes, and Welcome writes only what the copy lacks. "Restored: N answers." shows once above the route and in the live region; the hints wait until the next visit.
+- One ranking: on the day of the check Today starts with Result's weak topics in Result's order, "Your weakest topic" for the first. The size of the day stays the engine's. Topics without a clear weakness come after them and are not called weak.
+- Mock fit: at Large and Larger the figure is 180px beside the statement. If the text still does not fit, only the statement scrolls, in a box of whole lines with a soft edge and the cue; the page never scrolls.
+- Mock dots: the current one is a rounded square with a 3px border, so it differs from the focus ring (replaces the ring of UI-SPEC 5.7).
+- Practice: after an answer the page never scrolls past the top of the statement. The session bar shows only the first sentence of the reason, on two lines if needed.
+- Today's greeting drops the repeated "Today:" and adds "The check counts toward today." on that day.
+- Counts: a Mistakes topic says "N to review today" only for due ones, else "N mistakes". Debrief says "Show all N wrong" and "Show all N not answered".
+- Welcome has no empty bar. "Go to today's plan" sits directly under the road on Progress. The report sheet's buttons are full width and "needs a free account" is in the line below them.
+- UI-SPEC should take the greeting, the dot shape and the figure place at Large and Larger.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -436,3 +448,6 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | 3 + 2 grid for the Setup date choices (review round 3) | Reviewer | Not changed: the auto-fill grid already gives 3 + 2 tiles of equal width at both target sizes; only the hover fill was fixed |
 | Redraw figures 42 and 43 with the panel below the triangle (wave 2 review) | Reviewer | Rejected: in the source bank images the panel of 42 and 43 is above the triangle, as we draw it. Checked side by side, with the other panel figures (89, 91, 150, 164, 182, 217, 280, 282, 901-948), which match too. SME to confirm |
 | Weak-topic line and button after the review list, as in UI-SPEC 5.8 (wave 2 review) | Reviewer | Not changed: the button stays under the verdict (D-40), with the weak-topic line as its reason; UI-SPEC 5.8 should take this order |
+| Today's total does not match the step sizes, 12 against 11 + 4 (wave 2 review 2) | Reviewer | Rejected: the total is the sum of the shown minutes of the open steps. A closed step shows no size on Today, so the 4 minutes came from another screen |
+| Fold the blank answers of a Debrief to one line, "8 not answered" (wave 2 review 2) | Reviewer | Not changed: D-43 lists them, first five open. Only the "Show all" label is fixed (D-44) |
+| Mistakes button counts every row listed (wave 2 review 2) | Reviewer | Changed: a block holds 20, so a longer list says "Practise 20 of these mistakes"; up to 20 the button shows the number of rows (D-44) |
