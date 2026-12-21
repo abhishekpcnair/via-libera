@@ -71,7 +71,7 @@ Per persona (true E engine vs port, then ECE):
 
 Quick set inside `npm test` (8 learners, base 1000): ECE 0.0428, tracked 0.0633, E vs truth 0.546. All pass.
 
-No reliability plot is produced yet. The limits of the simulator are in `docs/reports/engine-audit.md`.
+No reliability plot is produced yet. The limits of the simulator are in `docs/test-reports/engine-audit.md`.
 
 ## Budgets
 

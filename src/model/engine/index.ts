@@ -46,7 +46,7 @@ export function createEngine(bank: any, priors: Priors | null, opts: EngineOpts 
     answer: (st, ev, clock) => applyEvent(st, eb, ev, clock, hook),
     // The fitted learning-rate scale (goals.rateScale) is not passed here. The gates ran on buildPlan with rate 1; with
     // the scale on, the gain over the ported planner fell from 0.41 to 0.23 errors on the held-out learners
-    // (docs/reports/engine-audit.md). A caller can still pass ctx.rate for the ablation.
+    // (docs/test-reports/engine-audit.md). A caller can still pass ctx.rate for the ablation.
     plan: (st, ctx, clock, rng) => buildPlan(eb, st, ctx, clock, rng),
     expected: (st, clock, rng, n) => expected(eb, st, clock, rng, n),
     goal: (st, prefs, clock, rng) => {

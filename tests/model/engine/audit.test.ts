@@ -1,8 +1,8 @@
-// Degenerate inputs found in the engine audit (docs/reports/engine-audit.md): a learner with no answers, all right,
+// Degenerate inputs found in the engine audit (docs/test-reports/engine-audit.md): a learner with no answers, all right,
 // all wrong, an exam tomorrow or ten years away, 5 minutes a day, and damaged rows in the answer log.
 import { describe, expect, it } from 'vitest';
 import {
-  buildPlan, createEngine, dayOf, DEFAULT_OPTS, effectiveMinutes, initAbility, pCorrect, planGoal, PRIOR, seededRng, studyDays, update,
+  buildPlan, createEngine, dayOf, DEFAULT_OPTS, effectiveMinutes, farMargin, initAbility, pCorrect, planGoal, PRIOR, seededRng, studyDays, update,
   type Engine, type EngineState, type Ev, type GoalStatus,
 } from '../../../src/model/engine';
 import { bank, DAY, priors, T0 } from './fixture';
@@ -90,10 +90,10 @@ function views(st: EngineState, now: number): void {
       expect(g.target.minutes).toBeGreaterThanOrEqual(5);
       expect(g.target.answers).toBeGreaterThanOrEqual(5);
       options(g.status, examDate, today);
-      // the status follows from the top of the hours range and the effective minutes, and nothing else
+      // the status follows from the top of the hours range (with the far-date margin) and the effective minutes, and nothing else
       if (examDate && examDate >= today) {
         const left = Math.round((Date.parse(examDate) - Date.parse(today)) / DAY);
-        expect(g.status.kind).toBe(g.hours.hi * 60 <= left * Math.max(1, g.effective) ? 'onTrack' : 'unreachable');
+        expect(g.status.kind).toBe(g.hours.hi * 60 * farMargin(left) <= left * Math.max(1, g.effective) ? 'onTrack' : 'unreachable');
       }
     }
   for (const minutes of [5, 30, 120]) {
@@ -241,13 +241,14 @@ describe('audit: the facade and the options', () => {
     expect(eng.plan(st, ctx, c)).toEqual(buildPlan(eb, st, ctx, c));
     expect(eng.plan(st, { ...ctx, rate: 0.5 }, c)).toEqual(buildPlan(eb, st, { ...ctx, rate: 0.5 }, c));
   });
-  it('dkAsGuess (off by default): "Non lo so" lowers skill less than a wrong answer and never raises it', () => {
-    const a0 = initAbility(eb),
+  it('dkAsGuess (off by default, v0.2.0 link only): "Non lo so" lowers skill less than a wrong answer and never raises it', () => {
+    const old = { ...DEFAULT_OPTS, guess: false },
+      a0 = initAbility(eb, old),
       d0 = { mu: 0, v: PRIOR.delta },
       i = 0,
-      on = { ...DEFAULT_OPTS, dkAsGuess: true },
+      on = { ...old, dkAsGuess: true },
       ev = { ok: 0 as const, mode: 'c', changed: 0 as const, dk: 1 as const };
-    const wrong = update(a0, d0, eb, i, ev),
+    const wrong = update(a0, d0, eb, i, ev, old),
       guess = update(a0, d0, eb, i, ev, on);
     expect(guess.a.g.mu).toBeLessThan(a0.g.mu);
     expect(guess.a.g.mu).toBeGreaterThan(wrong.a.g.mu);
