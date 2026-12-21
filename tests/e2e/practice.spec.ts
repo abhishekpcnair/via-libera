@@ -25,7 +25,7 @@ test('practice with wrong answers shows the verdict and Why @smoke', async ({ pa
       // a wrong answer opens Why at once
       await expect(why).toHaveAttribute('open', '');
       await expect(why.locator('p').first()).not.toBeEmpty();
-      await expect(why.getByText('Explanation written for this app. The official answer is above.')).toBeVisible();
+      await expect(page.locator('main').getByText('Explanation written for this app. The official answer is above.')).toHaveCount(1);
       withWhy++;
     } else {
       await expect(page.getByText('No explanation yet.')).toBeVisible();

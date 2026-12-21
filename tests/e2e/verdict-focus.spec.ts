@@ -1,0 +1,82 @@
+/// <reference lib="dom" />
+// After a wrong answer in practice (UI-SPEC 5.6, 11; US-18): every control of the verdict panel that takes focus is
+// clear of the pinned "Next" and its fade, so its focus ring is seen, and the open Why is read in full above the fade.
+// Both window sizes, all three text sizes.
+import { expect, test, type Page } from '@playwright/test';
+import { answerUntilWrong, EN, setup, watchErrors, welcome } from './flows';
+
+/** Height of the fade above the pinned "Next" (Session.tsx FADE). */
+const FADE = 32;
+
+/** Where the focused element sits; null when focus is outside the verdict panel. */
+async function focusPlace(page: Page) {
+  return page.evaluate(async (fade) => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const el = document.activeElement as HTMLElement | null;
+    const panel = document.querySelector('main section');
+    if (!el || !panel?.contains(el)) return null;
+    const r = el.getBoundingClientRect();
+    const next = Array.from(document.querySelectorAll('main button')).find((b) => /^(Next|Finish)$/.test(b.textContent ?? ''));
+    const floor = next ? next.parentElement!.getBoundingClientRect().top - fade : innerHeight;
+    const bar = document.querySelector('[data-session-bar]')!.getBoundingClientRect().bottom;
+    return { name: (el.textContent ?? '').trim().slice(0, 40), covered: r.bottom > floor + 1 || r.top < bar - 1 };
+  }, FADE);
+}
+
+for (const [width, height] of [[1280, 800], [1024, 640]] as const)
+  for (const size of ['Normal', 'Large', 'Larger'] as const)
+    test(`verdict panel focus and Why ${width}x${height} at ${size} @full`, async ({ page }) => {
+      const noErrors = watchErrors(page);
+      await page.setViewportSize({ width, height });
+      await welcome(page);
+      await setup(page);
+      await page.getByRole('button', { name: 'Begin' }).click();
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: 'Stop for now' }).click();
+      await page.goto('./#/settings');
+      await page.getByRole('radio', { name: size, exact: true }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-size', String(['Normal', 'Large', 'Larger'].indexOf(size)));
+
+      await page.goto('./#/practice');
+      await page.getByRole('button', { name: 'Practise this topic' }).click();
+      await expect(page).toHaveURL(/#\/session$/);
+
+      let checked = 0;
+      let focused = 0;
+      for (let round = 0; round < 3 && checked < 2; round++) {
+        if (!(await answerUntilWrong(page, EN))) break;
+        await page.waitForTimeout(400); // the smooth scroll, if any
+        const why = page.locator('details[open] [data-why-body]');
+        if ((await why.count()) > 0) {
+          // the open Why is read in full above the fade over "Next"
+          const clear = await page.evaluate((fade) => {
+            const body = document.querySelector('details[open] [data-why-body]')!.getBoundingClientRect();
+            const next = Array.from(document.querySelectorAll('main button')).find((b) => /^(Next|Finish)$/.test(b.textContent ?? ''))!;
+            return body.bottom <= next.parentElement!.getBoundingClientRect().top - fade + 1;
+          }, FADE);
+          expect(clear, 'the Why ends above the fade over Next').toBe(true);
+          checked++;
+        }
+        // walk back from "Next" through the panel: each focused control is clear of the pinned block
+        await expect(page.getByRole('button', { name: EN.next, exact: true })).toBeFocused();
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press('Shift+Tab');
+          const at = await focusPlace(page);
+          if (!at) break;
+          focused++;
+          expect(at.covered, `"${at.name}" is covered`).toBe(false);
+        }
+        // and forward again into "Next"
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press('Tab');
+          const at = await focusPlace(page);
+          if (at) expect(at.covered, `"${at.name}" is covered`).toBe(false);
+        }
+        const nextBtn = page.getByRole('button', { name: EN.next, exact: true });
+        if (!(await nextBtn.isVisible())) break;
+        await nextBtn.click();
+      }
+      expect(checked, 'wrong answers with an open Why').toBeGreaterThan(0);
+      expect(focused, 'controls of the panel reached with the keyboard').toBeGreaterThan(0);
+      noErrors();
+    });

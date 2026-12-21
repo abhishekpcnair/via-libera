@@ -224,8 +224,8 @@ describe('Mistakes', () => {
 
 describe('Words', () => {
   const words: WordView[] = [
-    { word: 'sorpasso', meaning: 'overtaking', own: null, qids: ['q1'] },
-    { word: 'banchina', meaning: null, own: null, qids: ['q2'] },
+    { word: 'sorpasso', meaning: 'overtaking', trap: null, own: null, qids: ['q1'] },
+    { word: 'banchina', meaning: null, trap: null, own: null, qids: ['q2'] },
   ];
 
   it('EN: word, meaning, source statement and Review words', async () => {
@@ -236,7 +236,7 @@ describe('Words', () => {
     const word = await screen.findByText('sorpasso');
     expect(word.getAttribute('lang')).toBe('it');
     expect(screen.getByText('overtaking')).toBeTruthy();
-    expect(screen.getByText('No note yet.')).toBeTruthy();
+    expect(screen.queryByText('Your note')).toBeNull(); // no empty note row: notes cannot be written yet
     expect(screen.getByText('Frase q1').getAttribute('lang')).toBe('it');
     expect(screen.getByText('Meanings written for this app.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Words' }).getAttribute('aria-current')).toBe('page');
@@ -250,13 +250,22 @@ describe('Words', () => {
 
   it('IT: own note, no glossary line', async () => {
     setLang('it');
-    h.getWords.mockResolvedValue([{ word: 'sorpasso', meaning: null, own: 'superare un veicolo', qids: ['q1'] }]);
+    h.getWords.mockResolvedValue([{ word: 'sorpasso', meaning: null, trap: null, own: 'superare un veicolo', qids: ['q1'] }]);
     render(<Words />);
     expect(await screen.findByText('superare un veicolo')).toBeTruthy();
     expect(screen.getByText('La tua nota')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Parole che non conosco' })).toBeTruthy();
     expect(screen.queryByText('Significati scritti per questa app.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ripassa le parole' })).toBeTruthy();
+  });
+
+  it('IT: the trap-word text when there is no own note', async () => {
+    setLang('it');
+    h.getWords.mockResolvedValue([{ word: 'sempre', meaning: null, trap: 'Ammette poche eccezioni.', own: null, qids: ['q1'] }]);
+    render(<Words />);
+    expect(await screen.findByText('Ammette poche eccezioni.')).toBeTruthy();
+    expect(screen.getByText('Parola trappola')).toBeTruthy();
+    expect(screen.queryByText('La tua nota')).toBeNull();
   });
 
   it('empty state', async () => {

@@ -34,7 +34,7 @@ test('language switch to Italian @full', async ({ page }) => {
 
   const why = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Perché?' }) });
   await expect(why).toHaveAttribute('open', '');
-  await expect(why.getByText('Spiegazione scritta per questa app. La risposta ufficiale è qui sopra.')).toBeVisible();
+  await expect(page.locator('main').getByText('Spiegazione scritta per questa app. La risposta ufficiale è qui sopra.')).toBeVisible();
   await expect(page.getByText('Nessuna spiegazione per ora.')).toHaveCount(0);
   const shown = (await why.locator('p').first().textContent())?.trim() ?? '';
   const texts = async (lang: string) => Object.values((await (await page.request.get(`content/lang/${lang}/why.json`)).json()) as Record<string, string>);
