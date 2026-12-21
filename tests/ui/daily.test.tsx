@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 // Component tests for the daily screens: Today (UI-SPEC 5.5), the practice Session with its verdict (5.6)
 // and the Debrief's next step (5.8). The facade is mocked: screens only ever talk to src/app/api.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -472,7 +472,7 @@ describe('Session (practice)', () => {
     expect(m.getSessionView).toHaveBeenCalledWith('p1');
     const text = screen.getByText('Il semaforo giallo indica di accelerare.');
     expect(text.getAttribute('lang')).toBe('it');
-    expect(screen.getByText('1 of 3')).toBeTruthy();
+    expect(screen.getByText('2 of 3')).toBeTruthy(); // the count names the statement on screen
     expect(screen.getByText('Mistakes that are due again today.')).toBeTruthy();
     const vero = screen.getByRole('button', { name: 'VERO' });
     expect(vero.getAttribute('lang')).toBe('it');
@@ -503,7 +503,7 @@ describe('Session (practice)', () => {
     expect(details?.open).toBe(true);
     expect(screen.getByText('Explanation written for this app. The official answer is above.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('1 of 3')).toBeTruthy();
+    expect(screen.getByText('1 of 3')).toBeTruthy(); // still on statement 1 until Next
   });
 
   it('a right answer folds Why; EN users also get the English meaning', async () => {

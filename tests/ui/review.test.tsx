@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 // Review screens (UI-SPEC 5.9, 5.10, 5.11): Mistakes, Words, Progress. The facade is mocked; screens never import model or store.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +31,7 @@ vi.mock('../../src/app/api', () => ({
   chaptersWithRules: h.chaptersWithRules,
   startReview: h.startReview,
   statementOf: h.statementOf,
+  REVIEW_MAX: 20,
 }));
 vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
 
@@ -142,11 +143,12 @@ describe('Mistakes', () => {
     await waitFor(() => expect(h.showSession).toHaveBeenCalledWith('p2'));
   });
 
-  it('says nothing is due and has no filled button when no mistake is due', async () => {
+  it('says nothing is due and still offers the open mistakes as practice when no mistake is due', async () => {
     h.getMistakes.mockResolvedValue(mistakes({ dueToday: 0 }));
     render(<Mistakes />);
-    expect(await screen.findByText('No mistakes are due today.')).toBeTruthy();
+    expect(await screen.findByText('Nothing is due today. You can still practise them.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Practise due mistakes/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Practise these mistakes (3)' })).toBeTruthy();
   });
 
   it('empty state', async () => {
@@ -276,7 +278,7 @@ describe('Progress', () => {
       'Book the examStill ahead',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
-    expect(within(region).getByText(/^Next: get sentences with trap words right/)).toBeTruthy();
+    expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
     expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
   });
 
@@ -364,7 +366,7 @@ describe('Progress', () => {
     const items = within(region).getAllByRole('listitem');
     expect(items[0]!.textContent).toContain('Right of way (Precedenza e incroci)');
     expect(items[0]!.textContent).toContain('6 of 10 right · about 2 questions in the exam');
-    expect(items[1]!.textContent).toContain('9 of 10 right · 1 question in the exam');
+    expect(items[1]!.textContent).toContain('9 of 10 right · usually 1 question in the exam');
     expect(items[2]!.textContent).toContain('Not practised yet');
     expect(within(items[1]!).queryByRole('button')).toBeNull();
     fireEvent.click(within(items[0]!).getByRole('button'));
@@ -406,7 +408,7 @@ describe('Progress', () => {
     expect(screen.getByText('Prenota l\'esame')).toBeTruthy();
     expect(screen.getByText('Con questo ritmo sarai pronto tra il 10 marzo e il 2 aprile.')).toBeTruthy();
     expect(screen.getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
-    expect(screen.getByText(/6 giuste su 10 · 2 domande all'esame/)).toBeTruthy();
+    expect(screen.getByText(/6 giuste su 10 · circa 2 domande all'esame/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vai al piano di oggi' })).toBeTruthy();
   });
 });

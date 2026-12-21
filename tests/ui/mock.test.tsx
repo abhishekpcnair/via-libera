@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 // Mock (UI-SPEC 5.7) and Debrief (5.8) screens against a stubbed facade.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -290,13 +290,16 @@ describe('Debrief', () => {
     expect(await screen.findByText('Passed: 2 errors.')).toBeTruthy();
     expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
     expect(screen.queryByText(/all'esame/)).toBeNull(); // IT only
-    const list = screen.getByRole('list');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).getByText('Your answer: VERO')).toBeTruthy();
-    expect(within(list).getByText('The answer is FALSO.')).toBeTruthy();
-    expect(within(list).getByText('Not answered (counts as an error)')).toBeTruthy();
+    // answered-wrong statements in one list; the blank ones grouped under a folded "1 not answered"
+    const [list, blankList] = screen.getAllByRole('list', { hidden: true });
+    expect(within(list!).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list!).getByText('Your answer: VERO')).toBeTruthy();
+    expect(within(list!).getByText('The answer is FALSO.')).toBeTruthy();
+    expect(blankList!.closest('details')?.querySelector('summary')?.textContent).toBe('1 not answered');
+    expect(within(blankList!).getAllByRole('listitem', { hidden: true })).toHaveLength(1);
+    expect(within(blankList!).getByText('Not answered (counts as an error)')).toBeTruthy();
     // Why is folded
-    const why = within(list).getByText('Why?').closest('details') as HTMLDetailsElement;
+    const why = within(list!).getByText('Why?').closest('details') as HTMLDetailsElement;
     expect(why.open).toBe(false);
     expect(screen.getByText('Most of your errors were in: Right of way (Precedenza e incroci).')).toBeTruthy();
   });

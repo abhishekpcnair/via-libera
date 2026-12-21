@@ -50,6 +50,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
+    "happy-dom": "^20.14.6",
     "jsdom": "^27.0.1",
     "typescript": "~5.9",
     "typescript-eslint": "^8.76.0",

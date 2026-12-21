@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 // First run (UI-SPEC 5.1–5.4 and the section 8 hints) against a stubbed facade.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -298,7 +298,7 @@ describe('Check', () => {
     render(<Check />);
     expect(screen.queryByRole('button', { name: 'Begin' })).toBeNull();
     expect(screen.getByText('Frase numero 13')).toBeTruthy();
-    expect(screen.getByText('12 of 60')).toBeTruthy();
+    expect(screen.getAllByText('13 of 60').length).toBeGreaterThan(0); // the count names the statement on screen
   });
 
   it('offers "See my result now" only from 25 answers', async () => {
