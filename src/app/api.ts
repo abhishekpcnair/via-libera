@@ -146,8 +146,9 @@ export interface AnswerResult {
   correct: boolean;
   /** The official answer: true = VERO. */
   answerTrue: boolean;
-  /** EN help (null for IT users, in the check and the mock, or when missing). */
+  /** The explanation in the interface language (null in the check and the mock, or when missing). */
   why: string | null;
+  /** The English meaning: EN users only. */
   meaning: string | null;
   /** Resolves when the answer is stored; rejects on a store error (show the error card). */
   saved: Promise<void>;
@@ -258,7 +259,8 @@ const DEFAULT_PREFS: Prefs = {
 
 // ---------- figures ----------
 
-let figureFiles: Set<string> = new Set();
+/** Every file of the content pack (manifest paths, relative to content/). */
+let contentFiles: Set<string> = new Set();
 /** Figures whose SME check is open: the local source PNG (content/img, never in public builds) is tried first. */
 let figureFallback: Set<number> = new Set();
 
@@ -270,16 +272,34 @@ export function figureSources(n: number): { src: string; fallback: string | null
   const png = `${BASE}content/img/${n}.png`;
   const rel = `fig/${n}.svg`; // manifest paths are relative to content/
   const svg = `${BASE}content/${rel}`;
-  if (!figureFiles.has(rel)) return { src: figureFallback.has(n) ? png : svg, fallback: null };
+  if (!contentFiles.has(rel)) return { src: figureFallback.has(n) ? png : svg, fallback: null };
   return figureFallback.has(n) ? { src: png, fallback: svg } : { src: svg, fallback: null };
 }
 
 // ---------- internal state ----------
 
+/** Rule notes of one language (content/lang/<lang>/notes.json). */
+export interface Notes {
+  rules: { title: string; html: string; ch: number[] }[];
+  words: [string, string][];
+  reading: string;
+}
+
+/** Trap-word help (content/lang/<lang>/traps.json); Italian only so far. */
+export interface Traps {
+  intro: string;
+  end: string;
+  rateText: string;
+  classes: Record<string, { title: string; words: string[]; html: string; vero: string; falso: string; end: string }>;
+}
+
+/** The help texts of one interface language. The meaning and the word help exist for English only. */
 interface Pack {
   why: Record<string, string>;
   meaning: Record<string, string>;
   gloss: Record<string, string>;
+  notes: Notes | null;
+  traps: Traps | null;
 }
 
 interface StoredBlock {
@@ -315,7 +335,9 @@ interface Live {
 
 let store: Store | null = null;
 let B: Bank = null;
-let packEn: Pack | null = null;
+const packs: Partial<Record<Lang, Pack>> = {};
+/** The help texts of the active interface language, or null while they are not loaded. Never another language's. */
+const pack = (): Pack | null => packs[getLang()] ?? null;
 /** English chapter names, one per chapter (content/lang/en/topics.json, D-18). */
 let topicsEn: string[] = [];
 let prefsDoc: PrefsDoc = { id: 'me' };
@@ -383,14 +405,26 @@ function applyLook(p: Prefs) {
   if (p.lang) setLang(p.lang);
 }
 
-async function loadPackEn(): Promise<void> {
-  if (packEn) return;
-  const [why, meaning, gloss] = await Promise.all([
-    getJson<Record<string, string>>('content/lang/en/why.json'),
-    getJson<Record<string, string>>('content/lang/en/meaning.json'),
-    getJson<Record<string, string>>('content/lang/en/gloss.json'),
+/**
+ * Load the help texts of one language once. Only files the manifest lists are asked for, and one that fails to load
+ * leaves the others usable; without the explanations the pack is not kept, so the next call tries again.
+ */
+async function loadPack(lang: Lang): Promise<void> {
+  if (packs[lang]) return;
+  const get = async <T>(name: string): Promise<T | null> => {
+    const rel = `lang/${lang}/${name}.json`;
+    // no manifest (it failed to load): ask anyway
+    if (contentFiles.size && !contentFiles.has(rel)) return null;
+    return getJson<T>(`content/${rel}`).catch(() => null);
+  };
+  const [why, meaning, gloss, notes, traps] = await Promise.all([
+    get<Record<string, string>>('why'),
+    get<Record<string, string>>('meaning'),
+    get<Record<string, string>>('gloss'),
+    get<Notes>('notes'),
+    get<Traps>('traps'),
   ]);
-  packEn = { why, meaning, gloss };
+  if (why) packs[lang] = { why, meaning: meaning ?? {}, gloss: gloss ?? {}, notes, traps };
 }
 
 async function takeLock(): Promise<'ok' | 'elsewhere'> {
@@ -869,11 +903,10 @@ function summary(l: Live): SessionSummary {
 
 export const api: Api = {
   async init() {
-    const [lock, s, bank, notes, manifest, priors] = await Promise.all([
+    const [lock, s, bank, manifest, priors] = await Promise.all([
       takeLock(),
       openStore(),
       getJson<any>('content/quiz.json'),
-      getJson<any>('content/lang/en/notes.json').catch(() => null),
       getJson<{ files?: { path: string }[]; figures?: { fallback?: number[] } }>('content/manifest.json').catch(() => ({
         files: [],
         figures: undefined,
@@ -887,11 +920,11 @@ export const api: Api = {
         .catch(() => undefined),
     ]);
     store = s;
-    B = indexBank(bank, notes);
+    B = indexBank(bank, null);
     eng = createEngine(bank, priors);
     stCache = null;
     derivedCache = null;
-    figureFiles = new Set((manifest.files ?? []).map((f) => f.path));
+    contentFiles = new Set((manifest.files ?? []).map((f) => f.path));
     figureFallback = new Set(Array.isArray(manifest.figures?.fallback) ? manifest.figures.fallback : []);
     [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
     prefs = readPrefs(prefsDoc);
@@ -901,7 +934,7 @@ export const api: Api = {
       if (l.row.kind === 'mock' && l.row.deadline && l.row.deadline <= Date.now()) await api.finishSession(l.row.id, 'leave');
     }
     applyLook(prefs);
-    if (prefs.lang === 'en') await loadPackEn().catch(() => undefined);
+    if (prefs.lang) await loadPack(prefs.lang);
     bump();
     return { prefs: { ...prefs }, lock };
   },
@@ -1012,12 +1045,12 @@ export const api: Api = {
     }
     syncMemory(l);
     bump();
-    const help = l.row.kind === 'practice' && getLang() === 'en' && packEn;
+    const help = l.row.kind === 'practice' ? pack() : null;
     return {
       correct: right === 1,
       answerTrue,
-      why: help ? (packEn?.why[qid] ?? null) : null,
-      meaning: help ? (packEn?.meaning[qid] ?? null) : null,
+      why: help?.why[qid] ?? null,
+      meaning: help?.meaning[qid] ?? null,
       saved,
     };
   },
@@ -1119,10 +1152,10 @@ export const api: Api = {
 
   async getWords() {
     const rows = await need(store).getWords();
-    const en = getLang() === 'en';
+    const gloss = pack()?.gloss;
     return rows.map((w) => ({
       word: w.word,
-      meaning: en ? (packEn?.gloss[w.word.toLowerCase()] ?? null) : null,
+      meaning: gloss?.[w.word.toLowerCase()] ?? null,
       own: typeof w.own === 'string' ? w.own : null,
       qids: w.q,
     }));
@@ -1137,7 +1170,7 @@ export const api: Api = {
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
-      if (patch.lang === 'en') await loadPackEn().catch(() => undefined);
+      if (patch.lang) await loadPack(patch.lang);
       if ('minutes' in patch || 'examDate' in patch || 'checkState' in patch) await invalidatePlan();
       bump();
       return { ...prefs };
@@ -1175,6 +1208,8 @@ export const api: Api = {
       if (keepPlan && Array.isArray(keepPlan.blocks) && keepPlan.day === dayOf(c.now, c)) await savePlan(keepPlan);
       else await invalidatePlan();
       applyLook(prefs);
+      // the copy may bring another language
+      if (prefs.lang) await loadPack(prefs.lang);
       bump();
       return report;
     },
@@ -1200,7 +1235,7 @@ export interface MockDebriefItem {
   /** The answer given, or null when left blank (a blank counts as an error). */
   choice: Choice | null;
   answerTrue: boolean;
-  /** EN users only; null for IT users or when missing. */
+  /** The explanation in the interface language; null when missing. */
   why: string | null;
 }
 
@@ -1228,7 +1263,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
   const r = rows.sort((a, b) => (b.end ?? 0) - (a.end ?? 0))[0];
   if (!r) return null;
   const given = ((r as Record<string, unknown>).mockAns as (Choice | null)[] | undefined) ?? [];
-  const en = getLang() === 'en';
+  const help = pack();
   const wrong: MockDebriefItem[] = [];
   let answered = 0;
   r.qids.forEach((qid, i) => {
@@ -1236,7 +1271,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (c) answered++;
     if (c && c !== 'N' && ok(qid, c)) return;
     const qi = qiOf(qid);
-    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: en ? (packEn?.why[qid] ?? null) : null });
+    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null });
   });
   const per = new Map<number, number>();
   for (const w of wrong) per.set(w.item.chapter, (per.get(w.item.chapter) ?? 0) + 1);
@@ -1694,17 +1729,22 @@ export async function startReview(kind: 'mistakes' | 'words'): Promise<SessionVi
   return view(await openLive('practice', qids, qids.map(() => mode), { stepId }));
 }
 
-let rulesChapters: Promise<Set<number>> | null = null;
+/** Rule notes in the interface language, or null when there are none. */
+export async function getNotes(): Promise<Notes | null> {
+  await loadPack(getLang());
+  return pack()?.notes ?? null;
+}
+
+/** Trap-word help in the interface language, or null when there is none (English has no pack yet). */
+export async function getTraps(): Promise<Traps | null> {
+  await loadPack(getLang());
+  return pack()?.traps ?? null;
+}
 
 /** Chapters that have rule notes. "Rules for this topic" is never offered for the others (UI-SPEC 5.13). */
-export function chaptersWithRules(): Promise<Set<number>> {
-  rulesChapters ??= getJson<{ rules?: { ch?: number[] }[] }>('content/lang/en/notes.json')
-    .then((n) => new Set((n.rules ?? []).flatMap((r) => r.ch ?? [])))
-    .catch(() => {
-      rulesChapters = null;
-      return new Set<number>();
-    });
-  return rulesChapters;
+export async function chaptersWithRules(): Promise<Set<number>> {
+  const notes = await getNotes();
+  return new Set((notes?.rules ?? []).flatMap((r) => r.ch ?? []));
 }
 
 /** The most recently started open session of this kind, or null (Session resumes it when no id was handed over). */
