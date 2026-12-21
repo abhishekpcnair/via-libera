@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Component tests for the daily screens: Today (UI-SPEC 5.5), the practice Session with its verdict (5.6)
 // and the Debrief's next step (5.8). The facade is mocked: screens only ever talk to src/app/api.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GoalStatus, MockDebriefView, SessionView, TodayExtras, TodayStep, TodayView } from '../../src/app/api';
 import { setLang } from '../../src/i18n/t';
@@ -9,6 +9,8 @@ import { Debrief } from '../../src/ui/screens/Debrief';
 import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
 import { Session } from '../../src/ui/screens/Session';
 import { Today } from '../../src/ui/screens/Today';
+import { clearRestored, noteRestored } from '../../src/ui/screens/restoredNote';
+import { LiveRegion } from '../../src/ui/shared/LiveRegion';
 
 const m = vi.hoisted(() => ({
   getToday: vi.fn(),
@@ -97,7 +99,7 @@ function step(over: Partial<TodayStep>): TodayStep {
 }
 
 function todayView(steps: TodayStep[], over: Partial<TodayView> = {}): TodayView {
-  return { day: '2026-12-20', steps, minutesLeft: 30, done: false, checkAnswered: 60, ...over };
+  return { day: '2026-12-20', steps, minutesLeft: 30, done: false, checkAnswered: 60, checkToday: false, ...over };
 }
 
 function sessionView(over: Partial<SessionView> = {}): SessionView {
@@ -157,6 +159,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   resetHintsForTest();
+  clearRestored();
   history.replaceState(null, '', '#/today');
 });
 
@@ -174,7 +177,7 @@ describe('Today', () => {
     );
     render(<Today />);
     await flush();
-    expect(screen.getByText('Today: 2 steps, about 30 minutes')).toBeTruthy();
+    expect(screen.getByText('2 steps, about 30 minutes')).toBeTruthy();
     const route = screen.getByRole('list', { name: "Today's steps" });
     const items = within(route).getAllByRole('listitem');
     expect(items).toHaveLength(3);
@@ -294,12 +297,47 @@ describe('Today', () => {
     expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
   });
 
+  it('after a restore: says how many answers came in, also when the note arrives late, and holds the hints', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    const view = render(
+      <>
+        <LiveRegion />
+        <Today />
+      </>,
+    );
+    await flush();
+    // the route guard opens Today before Welcome has the count
+    act(() => noteRestored(92));
+    expect(screen.getByText('Restored: 92 answers.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe('Restored: 92 answers.'));
+    // gone on the next visit; the hints start then
+    view.unmount();
+    act(() => {
+      history.replaceState(null, '', '#/practice');
+      window.dispatchEvent(new Event('hashchange'));
+      history.replaceState(null, '', '#/today');
+    });
+    render(<Today />);
+    await flush();
+    expect(screen.queryByText('Restored: 92 answers.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeTruthy();
+  });
+
+  it('says that the check counts on the day it was done', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})], { checkToday: true }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('The check counts toward today.')).toBeTruthy();
+  });
+
   it('speaks natural Italian', async () => {
     setLang('it');
     m.getToday.mockResolvedValue(todayView([step({ topic: 'Precedenza e incroci' }), step({ id: 's2', state: 'later' })]));
     render(<Today />);
     await flush();
-    expect(screen.getByText('Oggi: 2 tappe, circa 30 minuti')).toBeTruthy();
+    expect(screen.getByText('2 tappe, circa 30 minuti')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Esercizi: Precedenza e incroci' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Inizia' })).toBeTruthy();
   });
@@ -614,8 +652,8 @@ describe('Session (practice)', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
-    expect(within(sheet).getByText('This sends: the question number, the language and the app version.')).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub (needs a free account)' }));
+    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the language and the app version.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub' }));
     expect(m.openExternal).toHaveBeenCalledTimes(1);
     const url = String(m.openExternal.mock.calls[0]?.[0]);
     expect(url.startsWith('https://github.com/example/via-libera/issues/new?')).toBe(true);

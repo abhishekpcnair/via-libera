@@ -64,8 +64,8 @@ function splitLine(t: ReturnType<typeof useT>['t'], wrong: Wrong[]): string {
   return `${t('mock.wrongCount', { count: wrong.length - blank })}, ${t('mock.notAnswered', { count: blank })}.`;
 }
 
-/** Up to 5 rows, then "Show all N". */
-function Rows({ items, answerWord, onEnlarge }: { items: Wrong[]; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
+/** Up to 5 rows, then "Show all 14 wrong" (or "not answered"): the count is this list's, not all the errors. */
+function Rows({ items, blank = false, answerWord, onEnlarge }: { items: Wrong[]; blank?: boolean; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
   return (
@@ -78,7 +78,7 @@ function Rows({ items, answerWord, onEnlarge }: { items: Wrong[]; answerWord: (v
       {!all && items.length > FIRST && (
         <div>
           <Button variant="text" onClick={() => setAll(true)}>
-            {t('mock.showAll', { count: items.length })}
+            {blank ? t('mock.showAllBlank', { count: items.length }) : t('mock.showAllWrong', { count: items.length })}
           </Button>
         </div>
       )}
@@ -98,7 +98,7 @@ function ReviewList({ wrong, answerWord, onEnlarge }: { wrong: Wrong[]; answerWo
       {blank.length > 0 && (
         <>
           <h3 className={styles.blankTitle}>{t('mock.blankTitle', { count: blank.length })}</h3>
-          <Rows items={blank} answerWord={answerWord} onEnlarge={onEnlarge} />
+          <Rows items={blank} blank answerWord={answerWord} onEnlarge={onEnlarge} />
         </>
       )}
     </section>
@@ -177,14 +177,17 @@ export function Debrief() {
           {state.timeUp && <p className={styles.notice}>{t('mock.timeUp')}</p>}
           <p className={`${styles.verdict} ${state.d.passed ? styles.pass : styles.fail}`} data-testid="verdict">
             {state.d.passed ? <TickIcon size={22} /> : <CrossIcon size={22} />}
-            <span>{state.d.passed ? t('mock.passed', { count: state.d.errors }) : t('mock.failed', { count: state.d.errors })}</span>
+            <span>
+              {state.d.passed ? t('mock.passed', { count: state.d.errors }) : t('mock.failed', { count: state.d.errors })}
+              {lang === 'it' && (
+                <span className={styles.examTerm} lang="it">
+                  {' '}
+                  {state.d.passed ? t('mock.examPassed') : t('mock.examFailed')}
+                </span>
+              )}
+            </span>
           </p>
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
-          {lang === 'it' && (
-            <p className={styles.small} lang="it">
-              {state.d.passed ? t('mock.examPassed') : t('mock.examFailed')}
-            </p>
-          )}
           {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}
 
           {/* the one next step sits right under the verdict, never below the list (PRD US-10) */}

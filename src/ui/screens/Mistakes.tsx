@@ -39,7 +39,7 @@ function List({ view }: { view: MistakesView }) {
   const [limit, setLimit] = useState(MISTAKES_PAGE);
   const before = view.groups.map((_, i) => view.groups.slice(0, i).reduce((a, g) => a + g.rows.length, 0));
   const shown = view.groups
-    .map((g, i) => ({ ...g, all: g.rows.length, rows: g.rows.slice(0, Math.max(0, limit - (before[i] ?? 0))) }))
+    .map((g, i) => ({ ...g, all: g.rows.length, due: g.rows.filter((r) => r.dueToday).length, rows: g.rows.slice(0, Math.max(0, limit - (before[i] ?? 0))) }))
     .filter((g) => g.rows.length > 0);
   const total = view.groups.reduce((a, g) => a + g.rows.length, 0);
   return (
@@ -50,7 +50,7 @@ function List({ view }: { view: MistakesView }) {
           <section key={g.chapter} className={styles.group} aria-labelledby={id}>
             <h2 id={id} className={styles.topic}>
               <span>{g.name}</span>
-              <span className={styles.count}>{t('review.mistakes.open', { count: g.all })}</span>
+              <span className={styles.count}>{g.due > 0 ? t('review.mistakes.due', { count: g.due }) : t('review.mistakes.open', { count: g.all })}</span>
             </h2>
             <ul className={styles.rows}>
               {g.rows.map((r) => (
@@ -76,6 +76,8 @@ export function Mistakes() {
   const [load, retry] = useReviewData(() => api.getMistakes());
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+
+  const listed = load.state === 'ready' ? load.data.groups.reduce((a, g) => a + g.rows.length, 0) : 0;
 
   const practise = async () => {
     setBusy(true);
@@ -128,9 +130,10 @@ export function Mistakes() {
               <p className={shared.empty}>{t('review.mistakes.noneDue')}</p>
               <div className={shared.actions}>
                 <Button variant="filled" onClick={() => void practise()} disabled={busy}>
-                  {t('review.mistakes.practiseAny', {
-                    count: Math.min(REVIEW_MAX, load.data.groups.reduce((a, g) => a + g.rows.length, 0)),
-                  })}
+                  {/* one block holds REVIEW_MAX: with more mistakes listed the button says it takes a part of them */}
+                  {listed > REVIEW_MAX
+                    ? t('review.mistakes.practiseSome', { n: REVIEW_MAX })
+                    : t('review.mistakes.practiseAny', { count: listed })}
                 </Button>
               </div>
             </>

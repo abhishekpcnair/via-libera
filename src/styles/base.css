@@ -83,6 +83,11 @@ a {
   outline-offset: 2px;
 }
 
+/* a control scrolled into view clears the sticky top bar */
+main :is(a, button, input, select, summary) {
+  scroll-margin: calc(var(--bar-h) + var(--s-5)) 0 var(--s-4);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -116,6 +121,13 @@ a {
 /* sessions: no visible page heading, so the statement starts just under the session bar */
 .col.session {
   padding-top: var(--s-4);
+}
+
+/* the answer block is pinned to the window edge: room under it would only make the page scroll */
+@media (min-height: 560px) {
+  .col.session {
+    padding-bottom: 0;
+  }
 }
 
 @media (max-width: 719px) {

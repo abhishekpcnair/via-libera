@@ -37,6 +37,7 @@ import {
   serializeBackup,
 } from '../store/backup';
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
+import { dayOneBlocks } from './dayOne';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
 export { BackupError } from '../store/backup';
@@ -108,6 +109,8 @@ export interface TodayView {
   done: boolean;
   /** Answers in the check so far (check of 60). */
   checkAnswered: number;
+  /** The check was answered today, so it counts toward today's minutes. */
+  checkToday: boolean;
 }
 
 export type SessionKind = 'check' | 'practice' | 'mock';
@@ -693,7 +696,7 @@ async function currentPlan(): Promise<StoredPlan> {
         ...(rank !== undefined ? { rank } : {}),
       };
     });
-  const ordered = byRank(fresh, checkMin > 0);
+  const ordered = checkMin > 0 ? dayOneBlocks(fresh, weakInCheck().map((w) => w.chapter), (ch) => topicBlock(ch, fresh)) : byRank(fresh);
   const blocks = sameDay ? mergeBlocks(old.blocks, ordered, day) : dedupeTopics(ordered);
   const p: StoredPlan = { day, engine: ENGINE_VERSION, seed: plan.seed, blocks, secs: meanSeconds(e.eb, st) };
   await savePlan(p);
@@ -701,19 +704,31 @@ async function currentPlan(): Promise<StoredPlan> {
 }
 
 /**
- * Topic blocks in the order of the engine's chapter ranking (the one Result shows), in the slots topic blocks already
- * take; reviews and the mock keep their place. On day one the top-ranked topic block goes first (D-40).
+ * Topic blocks in the order of the engine's chapter ranking, in the slots topic blocks already take; reviews and the
+ * mock keep their place. The day of the check has its own order (dayOneBlocks).
  */
-function byRank(blocks: StoredBlock[], dayOne: boolean): StoredBlock[] {
+function byRank(blocks: StoredBlock[]): StoredBlock[] {
   const isTopic = (b: StoredBlock) => !b.exam && b.mode !== 'r' && b.ch !== null && b.rank !== undefined;
   const topics = blocks.filter(isTopic).sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99));
   let k = 0;
-  const out = blocks.map((b) => (isTopic(b) ? (topics[k++] as StoredBlock) : b));
-  if (dayOne && topics.length) {
-    const top = topics[0] as StoredBlock;
-    return [top, ...out.filter((b) => b !== top)];
-  }
-  return out;
+  return blocks.map((b) => (isTopic(b) ? (topics[k++] as StoredBlock) : b));
+}
+
+/** One block on a topic the engine's draw left out of the day, picked by the engine; none of it is in another step. */
+function topicBlock(ch: number, others: StoredBlock[]): StoredBlock | null {
+  const e = need(eng);
+  const taken = new Set(others.flatMap((b) => b.qids));
+  const available = (q: string) => {
+    const i = e.eb.idx.get(q);
+    return i !== undefined && e.eb.ch[i] === ch && !taken.has(q);
+  };
+  const c = clock();
+  const st = engState();
+  // 5 minutes: one block and no mock; seeded, so a rebuild of the same day gives the same step
+  const plan = e.plan(st, { minutes: 5, available }, c, seededRng(hash32(`${dayOf(c.now, c)}:${st.n}:${ch}`)));
+  const b = plan.blocks.find((x) => !x.exam && x.mode !== 'r' && x.items.length > 0);
+  if (!b) return null;
+  return { id: `t${ch}`, mode: b.mode, ch, exam: false, qids: b.items.slice(), modes: b.items.map(() => b.mode), reason: 'share', minutes: b.minutes };
 }
 
 /** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. */
@@ -982,7 +997,7 @@ export const api: Api = {
     const next = steps.find((s) => s.state !== 'done');
     if (next) next.state = 'next';
     const left = steps.filter((s) => s.state !== 'done');
-    return { day: today, steps, minutesLeft: left.reduce((a, s) => a + s.minutes, 0), done: left.length === 0, checkAnswered };
+    return { day: today, steps, minutesLeft: left.reduce((a, s) => a + s.minutes, 0), done: left.length === 0, checkAnswered, checkToday: checkMinutesToday(today) > 0 };
   },
 
   async startSession(req) {
@@ -1067,8 +1082,10 @@ export const api: Api = {
       // "Finish the check" and resumes at the next unanswered statement (D-03)
       const sum = summary(l);
       if (sum.answered < CHECK_N) {
-        // prefs.set rebuilds the plan from the answers so far
-        if (sum.answered >= CHECK_MIN_RESULT && how === 'done') await api.prefs.set({ checkState: 'partial' });
+        if (sum.answered >= CHECK_MIN_RESULT && how === 'done') {
+          await api.prefs.set({ checkState: 'partial' });
+          await invalidatePlan(); // the plan is rebuilt from the answers so far
+        }
         await l.writing;
         return sum;
       }
@@ -1091,8 +1108,10 @@ export const api: Api = {
       await need(store).saveTest(t);
       tests = tests.filter((x) => x.id !== id).concat([t]);
     }
-    // prefs.set rebuilds the plan, which was built before the check
-    if (l.row.kind === 'check') await api.prefs.set({ checkState: 'done' });
+    if (l.row.kind === 'check') {
+      await api.prefs.set({ checkState: 'done' });
+      await invalidatePlan(); // a plan built before the end of the check is out of date
+    }
     live.delete(id);
     bump();
     return sum;
@@ -1168,12 +1187,14 @@ export const api: Api = {
   prefs: {
     get: () => ({ ...prefs }),
     async set(patch) {
+      const old = prefs;
       const next = await need(store).savePrefs(toDoc(patch));
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
       if (patch.lang) await loadPack(patch.lang);
-      if ('minutes' in patch || 'examDate' in patch || 'checkState' in patch) await invalidatePlan();
+      // only a value that really changed rebuilds the day: a restore writes the same check state again (D-40, D-44)
+      if (prefs.minutes !== old.minutes || prefs.examDate !== old.examDate || prefs.checkState !== old.checkState) await invalidatePlan();
       bump();
       return { ...prefs };
     },
@@ -1474,12 +1495,14 @@ export function openCheckAnswered(): number | null {
   return l ? l.answers.filter((x) => x !== null).length : null;
 }
 
-/** The first Result (UI-SPEC 5.4), from the latest check and the current model. */
-export async function getCheckResult(): Promise<CheckResultView> {
+/**
+ * "Likely weak so far": the chapters of the latest check with enough wrong answers, by the engine's chapter ranking, at
+ * most 3. Result lists them and the plan of the same day starts with them, in this order (D-41, D-44).
+ */
+function weakInCheck(): { chapter: number; right: number; total: number }[] {
   const row = latestCheck();
-  const mine = row ? events.filter((e) => e.sid === row.id) : [];
   const per = new Map<number, { right: number; total: number }>();
-  for (const e of mine) {
+  for (const e of row ? events.filter((x) => x.sid === row.id) : []) {
     const qi = B.byQid[e.qid];
     if (qi === undefined) continue;
     const ch = B.q[qi][0] as number;
@@ -1488,13 +1511,19 @@ export async function getCheckResult(): Promise<CheckResultView> {
     if (e.ok === 1 && !e.dk) c.right++;
     per.set(ch, c);
   }
-  // weakest first by the engine's chapter ranking, the same order Today's plan uses (UI-SPEC 6, D-40)
   const { rank: ranks } = chapterRanks(need(eng).eb, engState(), clock());
-  const weak = [...per.entries()]
+  return [...per.entries()]
     .filter(([, c]) => c.total >= CHECK_WEAK_MIN && c.total - c.right >= CHECK_WEAK_WRONG)
     .sort(([ca, a], [cb, b]) => (ranks[ca] ?? 99) - (ranks[cb] ?? 99) || a.right / a.total - b.right / b.total)
     .slice(0, 3)
-    .map(([chapter, c]) => ({ chapter, name: topicName(chapter), ...c }));
+    .map(([chapter, c]) => ({ chapter, ...c }));
+}
+
+/** The first Result (UI-SPEC 5.4), from the latest check and the current model. */
+export async function getCheckResult(): Promise<CheckResultView> {
+  const row = latestCheck();
+  const mine = row ? events.filter((e) => e.sid === row.id) : [];
+  const weak = weakInCheck().map((w) => ({ ...w, name: topicName(w.chapter) }));
 
   // E and the error band from the engine (D-04): mid = E rounded; lo/hi = 10th/90th percentile of the error count
   const d = derived();

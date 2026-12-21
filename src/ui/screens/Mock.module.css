@@ -25,7 +25,7 @@
 .pinned {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
   padding-bottom: var(--s-4);
   background: var(--ground);
 }
@@ -38,10 +38,17 @@
     padding-top: var(--s-3);
   }
 
-  /* the statement continues under the buttons: a visible edge and a short cue (UI-SPEC 4 fit rule) */
-  .more {
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -8px 12px -8px rgb(0 0 0 / 0.25);
+  /* the statement scrolls: a soft edge in the gap under its last whole line, never over the text */
+  .more::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: var(--s-3);
+    border-bottom: 1px solid var(--line-2);
+    background: linear-gradient(to bottom, transparent, var(--sunk));
+    pointer-events: none;
   }
 }
 
@@ -50,6 +57,11 @@
   font-size: var(--fs-meta);
   color: var(--ink-2);
   text-align: center;
+}
+
+/* read to the end: the cue goes but keeps its place, so nothing moves */
+.read {
+  visibility: hidden;
 }
 
 .grid {
@@ -82,8 +94,18 @@
   color: var(--panel);
 }
 
+/* the statement on screen: a square among the round ones, so it never looks like the focus ring */
 .current {
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: var(--r-2);
+  font-weight: 600;
+}
+
+/* short layout: the dots give up height before the statement does */
+@media (max-height: 700px) {
+  .dot {
+    max-width: 36px;
+  }
 }
 
 .sheet h2 {
@@ -124,10 +146,25 @@
 
 .verdict {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s-2);
   font-size: var(--fs-title);
   font-weight: 600;
+}
+
+/* the exam's own word, small, next to the verdict (Italian only) */
+.examTerm {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  color: var(--ink-2);
+  /* moves to the next line whole */
+  display: inline-block;
+}
+
+/* the icon stays with the first line when the verdict wraps */
+.verdict > svg {
+  flex: none;
+  margin-top: 0.15em;
 }
 
 .pass {

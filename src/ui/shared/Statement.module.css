@@ -52,6 +52,16 @@
   outline: none;
 }
 
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* compact (review lists): figure as an 88px thumbnail on the left, statement at body size */
 .compact {
   display: grid;
@@ -105,5 +115,22 @@
   .compact .img {
     width: 88px;
     max-height: 88px;
+  }
+}
+
+/* mock at Large and Larger: the dot grid leaves no room for a figure above the text, so the short layout is used in a
+   tall window too */
+@media (min-height: 701px) and (min-width: 720px) {
+  :root:is([data-size='1'], [data-size='2']) .side.withFig {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    align-items: start;
+  }
+
+  :root:is([data-size='1'], [data-size='2']) .side .img {
+    height: auto;
+    width: 180px;
+    min-height: 0;
+    max-height: max(180px, var(--fig-max, 340px));
   }
 }

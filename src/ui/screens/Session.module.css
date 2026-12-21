@@ -21,6 +21,7 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
+    padding-bottom: var(--s-3);
     background: var(--ground);
   }
 
@@ -42,6 +43,7 @@
   /* after the answer only "Next" stays pinned; the buttons scroll with the page so the verdict has room */
   .answered .answers {
     position: static;
+    padding-bottom: 0;
   }
 
   /* a soft fade at the cut edge says the panel goes on below "Next" */
@@ -71,8 +73,17 @@
 .sheetActions {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--s-3);
+}
+
+/* full width of the sheet; a long label wraps and the button grows with it */
+.sheetActions > button {
+  padding-top: var(--s-2);
+  padding-bottom: var(--s-2);
+}
+
+.sheetActions > .closeSheet {
+  align-self: flex-start;
 }
 
 

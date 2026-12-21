@@ -1,6 +1,6 @@
 // UI-SPEC 5.7 Mock: confirm card, then 30 statements with a timer (D-34), a 30-dot grid and "Hand in".
 // No pause; "Leave the mock" (session bar, Esc) asks once. Answers can change until hand-in. No "I don't know", no help.
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, getOpenSession, getTimedOutMock, type Choice, type SessionView } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
@@ -126,6 +126,26 @@ export function Mock() {
   );
 }
 
+/**
+ * The height of the scrolling text box, or null when the whole statement fits above the pinned answers. Whole lines only,
+ * so no line is ever cut in half. Below 560px nothing is pinned and the page scrolls as usual.
+ */
+function textRoom(text: HTMLElement, pin: HTMLElement | null): number | null {
+  const answers = pin?.querySelector('[role="group"]');
+  if (!pin || !answers || window.innerHeight < 560) return null;
+  const css = getComputedStyle(text);
+  const line = parseFloat(css.lineHeight);
+  if (!line) return null;
+  // from the answers down, plus the pinned block's own padding and the gap above it: the same with or without the cue
+  const below = pin.getBoundingClientRect().bottom - answers.getBoundingClientRect().top + 28;
+  const room = window.innerHeight - below - (text.getBoundingClientRect().top + window.scrollY);
+  if (text.scrollHeight <= room + 1) return null;
+  const cue = 15 * 1.5 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fz')) || 1) + 12;
+  const lines = Math.floor((room - cue) / line);
+  // fewer than 2 lines of room (a narrow window): better to scroll the page than a slit
+  return lines < 2 ? null : lines * line;
+}
+
 function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: (detail: string) => void }) {
   const { t } = useT();
   const total = session.items.length;
@@ -143,29 +163,36 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
     shownAt.current = Date.now();
   }, []);
 
-  // when the statement text itself runs under the pinned buttons (the figure always fits), show a visible edge and cue (UI-SPEC 4 fit rule, D-11)
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const check = () => {
-      // measured from the answer group: the cue sits above it, so showing the cue does not change the result
-      const text = textRef.current?.getBoundingClientRect();
-      const group = pinned.current?.querySelector('[role="group"]')?.getBoundingClientRect();
-      setMore(!!text && !!group && text.bottom > group.top + 2);
-    };
-    check();
-    const raf = requestAnimationFrame(check);
-    window.addEventListener('scroll', check, { passive: true });
-    window.addEventListener('resize', check);
-    // the figure loads after the first paint and changes the height
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null;
+  // The statement must be readable to the end while the clock runs (UI-SPEC 4 fit rule). When it is longer than the room
+  // above the pinned answers, only its text scrolls, in a box that ends on a whole line; the page itself stays still.
+  const [box, setBox] = useState<number | null>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (!text) return;
+    const fit = () => setBox(textRoom(text, pinned.current));
+    fit();
+    window.addEventListener('resize', fit);
+    // the figure and the fonts load after the first paint and change the height
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
     ro?.observe(document.body);
+    if (pinned.current) ro?.observe(pinned.current);
+    void document.fonts?.ready.then(fit);
     return () => {
       ro?.disconnect();
-      cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', check);
-      window.removeEventListener('resize', check);
+      window.removeEventListener('resize', fit);
     };
   }, [index]);
+  // read to the end: the cue goes. Measured again once the box has its height
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (!text || box === null) return;
+    const onScroll = () => setAtEnd(text.scrollTop + text.clientHeight >= text.scrollHeight - 2);
+    onScroll();
+    text.addEventListener('scroll', onScroll, { passive: true });
+    return () => text.removeEventListener('scroll', onScroll);
+  }, [index, box]);
+  const more = box !== null;
 
   const item = session.items[index];
   const answered = answers.filter((a) => a !== null).length;
@@ -247,10 +274,12 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             text={item.text}
             figure={item.figure}
             onEnlarge={setFigure}
+            side
+            textHeight={box}
           />
           <div ref={pinned} className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
             {more && (
-              <p className={styles.moreCue} aria-hidden="true">
+              <p className={atEnd ? `${styles.moreCue} ${styles.read}` : styles.moreCue} aria-hidden="true">
                 {t('mock.moreBelow')}
               </p>
             )}

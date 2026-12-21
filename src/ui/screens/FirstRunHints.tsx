@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Popover } from '../shared/Popover';
+import { restoredAnswers, subscribeRestored } from './restoredNote';
 
 export type HintAt = 'next' | 'reason' | 'progress';
 export const HINT_ORDER: readonly HintAt[] = ['next', 'reason', 'progress'];
@@ -30,17 +31,21 @@ const emit = () => {
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
   const off = api.subscribe(cb);
+  const offNote = subscribeRestored(cb);
   return () => {
     listeners.delete(cb);
     off();
+    offNote();
   };
 };
-const snapshot = () => `${ver}:${api.version()}`;
+const snapshot = () => `${ver}:${api.version()}:${restoredAnswers() ?? ''}`;
 
 /** The hint on show now, or null (already seen, or the check has not been met yet). */
 export function currentHint(): HintAt | null {
   const p = api.prefs.get();
   if (p.hintsSeen || p.checkState === 'none') return null;
+  // "Restored: N answers." is read first; the hints wait for the next visit to Today
+  if (restoredAnswers() !== null) return null;
   return HINT_ORDER[step] ?? null;
 }
 

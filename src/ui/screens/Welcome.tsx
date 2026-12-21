@@ -7,8 +7,8 @@ import { go } from '../../app/router';
 import { type Lang, getLang, tIn, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Page } from '../shared/Page';
-import { noteRestored } from './Today';
 import { closeDialog, openDialog, readFileText } from './firstRunDialog';
+import { noteRestored } from './restoredNote';
 import styles from './Welcome.module.css';
 
 const ORDER: readonly Lang[] = ['it', 'en'];
@@ -72,16 +72,17 @@ export function Welcome() {
     setRestore({ state: 'busy' });
     try {
       const report = await api.backup.restore(text);
+      // Today confirms it for one visit, in the restored language (UI-SPEC 5.12)
+      noteRestored(report.answersAdded);
       const p = api.prefs.get();
-      // a restore skips setup and lands on Today; with no check in the file, "Finish the check" is step 1 (D-25)
+      // a restore skips setup and lands on Today; with no check in the file, "Finish the check" is step 1 (D-25).
+      // Only what the copy lacks is written: Today keeps the plan that was saved (US-03, D-40)
       await api.prefs.set({
-        lang: p.lang ?? getLang(),
-        setupDone: true,
-        checkState: p.checkState === 'none' ? 'partial' : p.checkState,
+        ...(p.lang ? {} : { lang: getLang() }),
+        ...(p.setupDone ? {} : { setupDone: true }),
+        ...(p.checkState === 'none' ? { checkState: 'partial' as const } : {}),
       });
       closeDialog(dialog.current);
-      // Today confirms it once, in the restored language (UI-SPEC 5.12)
-      noteRestored(report.answersAdded);
       go('/today');
     } catch (err) {
       setRestore({ state: 'error', message: restoreError(err) });

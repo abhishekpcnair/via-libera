@@ -1,14 +1,14 @@
 // UI-SPEC 5.6 Practice tab: practise outside the plan. Three cards: "What the coach suggests" (the one filled
 // button: the next step of today's plan, or a mixed block when the day is done), "Choose a topic" and "Full mock exam".
 import { useEffect, useState } from 'react';
-import { api, chapterList } from '../../app/api';
+import { api, chapterList, type TodayStep } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Page } from '../shared/Page';
-import { showSession } from './Session';
+import { reasonText, showSession } from './Session';
 import { stepSize, stepTitle } from './Today';
 import styles from './Practice.module.css';
 
@@ -39,22 +39,22 @@ export function Practice() {
   const [chapter, setChapter] = useState<number>(chapters[0]?.chapter ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // the coach card names what it will start ("Practice: Safe distance", "10 statements, about 8 minutes")
-  const [next, setNext] = useState<string | null>(null);
+  // the coach card names what it will start, as the open step on Today: title, reason, size
+  const [next, setNext] = useState<TodayStep | null>(null);
 
   useEffect(() => {
     let alive = true;
     api.getToday().then(
       (today) => {
         const s = today.steps.find((x) => x.state !== 'done');
-        if (alive) setNext(s && s.kind !== 'rules' ? `${stepTitle(t, s)}. ${stepSize(t, s)}.` : null);
+        if (alive) setNext(s && s.kind !== 'rules' ? s : null);
       },
       () => alive && setNext(null),
     );
     return () => {
       alive = false;
     };
-  }, [t]);
+  }, []);
 
   const run = async (start: () => Promise<{ id: string } | null>) => {
     setBusy(true);
@@ -76,19 +76,29 @@ export function Practice() {
       <div className={styles.stack}>
         {error && <ErrorCard message={t('practice.startError')} safe actionLabel={t('common.tryAgain')} onAction={() => setError(null)} details={error} />}
 
-        <Card aria-labelledby="practice-coach">
-          <h2 id="practice-coach">{t('practice.coach')}</h2>
-          {next ? <p className={styles.next}>{next}</p> : <p className={styles.lead}>{t('practice.coachBody')}</p>}
-          <div>
-            <Button variant="filled" disabled={busy} onClick={() => void suggested()}>
-              {t('practice.coachStart')}
-            </Button>
+        <Card aria-labelledby="practice-coach" className={styles.split}>
+          <div className={styles.text}>
+            <h2 id="practice-coach">{t('practice.coach')}</h2>
+            {next ? (
+              <>
+                <p className={styles.next}>{stepTitle(t, next)}</p>
+                <p>{reasonText(t, next.reason, next.topic, next.weight, { withTopic: !(next.topic && stepTitle(t, next).includes(next.topic)) })}</p>
+                <p className={styles.size}>{stepSize(t, next)}</p>
+              </>
+            ) : (
+              <p className={styles.lead}>{t('practice.coachBody')}</p>
+            )}
           </div>
+          <Button variant="filled" disabled={busy} onClick={() => void suggested()}>
+            {t('practice.coachStart')}
+          </Button>
         </Card>
 
         <Card aria-labelledby="practice-topic">
-          <h2 id="practice-topic">{t('practice.topic')}</h2>
-          <p className={styles.lead}>{t('practice.topicBody')}</p>
+          <div className={styles.headLine}>
+            <h2 id="practice-topic">{t('practice.topic')}</h2>
+            <p className={styles.lead}>{t('practice.topicBody')}</p>
+          </div>
           <div className={styles.row}>
             <label className="sr-only" htmlFor="practice-topic-select">
               {t('practice.topicLabel')}
@@ -111,14 +121,14 @@ export function Practice() {
           </div>
         </Card>
 
-        <Card aria-labelledby="practice-mock">
-          <h2 id="practice-mock">{t('practice.mock')}</h2>
-          <p className={styles.lead}>{t('mock.confirmBody')}</p>
-          <div>
-            <Button variant="outlined" disabled={busy} onClick={() => go('/mock')}>
-              {t('practice.mockStart')}
-            </Button>
+        <Card aria-labelledby="practice-mock" className={styles.split}>
+          <div className={styles.text}>
+            <h2 id="practice-mock">{t('practice.mock')}</h2>
+            <p className={styles.lead}>{t('mock.confirmBody')}</p>
           </div>
+          <Button variant="outlined" disabled={busy} onClick={() => go('/mock')}>
+            {t('practice.mockStart')}
+          </Button>
         </Card>
       </div>
     </Page>

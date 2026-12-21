@@ -1,34 +1,55 @@
 /* Practice tab (UI-SPEC 5.6). Tokens only. */
 
-/* 16px between the cards (UI-SPEC 4); in the short layout the cards are tighter so all three fit at 1024x640 */
+/* 16px between the cards. Text left, button right, so all three cards fit at 1024x640 (UI-SPEC 4). */
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
 }
 
-@media (max-height: 700px) {
-  .stack.stack > * {
-    padding: var(--s-4);
-  }
+.stack .split {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+}
 
-  .stack h2 {
-    margin-bottom: var(--s-1);
-  }
+.split > button {
+  flex: none;
+}
 
-  .lead,
-  .next {
-    margin-bottom: var(--s-3);
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.headLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-4);
+}
+
+@media (max-width: 719px) {
+  .stack .split {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
 .next {
-  margin: 0 0 var(--s-4);
+  margin-top: var(--s-1);
   font-weight: 600;
 }
 
 .lead {
-  margin: 0 0 var(--s-4);
+  color: var(--ink-2);
+}
+
+.size {
+  font-size: var(--fs-meta);
   color: var(--ink-2);
 }
 

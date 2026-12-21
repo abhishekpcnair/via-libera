@@ -322,13 +322,13 @@ export function Progress() {
       {load.state === 'ready' && (
         <>
           <Road stops={load.data.progress.stops} />
-          <GoalBlock goal={load.data.goal} />
-          {/* the one filled action sits above the chart and the topic list, so it is reached without scrolling */}
+          {/* the one filled action sits right under "Next:", in view with or without the goal warning */}
           <div className={shared.actions}>
             <Button variant="filled" onClick={() => go('/today')}>
               {t('review.today')}
             </Button>
           </div>
+          <GoalBlock goal={load.data.goal} />
           <MockChart mocks={load.data.progress.mocks} />
           <TopicBars topics={load.data.progress.topics} rules={load.data.rules} />
         </>

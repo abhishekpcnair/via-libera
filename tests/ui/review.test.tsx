@@ -112,7 +112,8 @@ describe('Mistakes', () => {
     expect(await screen.findByText('34 learned')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Mistakes' })).toBeTruthy();
     const g1 = screen.getByRole('region', { name: /Right of way/ });
-    expect(within(g1).getByText('2 to review')).toBeTruthy();
+    // one of its two mistakes is due: the header counts only that one
+    expect(within(g1).getByText('1 to review today')).toBeTruthy();
     expect(within(g1).getByText('Due today')).toBeTruthy();
     expect(within(g1).getByText('New to you')).toBeTruthy();
     expect(within(g1).getAllByText(`Last answered ${fmtDate('2027-03-03')}`)).toHaveLength(2);
@@ -149,6 +150,15 @@ describe('Mistakes', () => {
     expect(await screen.findByText('Nothing is due today. You can still practise them.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Practise due mistakes/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Practise these mistakes (3)' })).toBeTruthy();
+  });
+
+  it('with nothing due the topic header counts mistakes, and a long list says how many one block takes', async () => {
+    const rows = Array.from({ length: 22 }, (_, i) => row(`q${i}`, 4, {}));
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
+    render(<Mistakes />);
+    expect(await screen.findByText('22 mistakes')).toBeTruthy();
+    expect(screen.queryByText(/to review/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Practise 20 of these mistakes' })).toBeTruthy();
   });
 
   it('empty state', async () => {

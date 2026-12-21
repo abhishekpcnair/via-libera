@@ -1,6 +1,6 @@
 // App shell: the road strip and the 56px top bar (wordmark, Today · Practice · Mistakes · Progress, gear).
 // Session routes (check, session, mock) render their own SessionBar instead (src/ui/session/SessionBar).
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { type Key, useT } from '../i18n/t';
 import { GearIcon } from '../ui/shared/Icons';
 import type { RouteName } from './router';
@@ -27,9 +27,33 @@ export function RoadStrip() {
   return <div className={styles.road} aria-hidden="true" />;
 }
 
+/** A control reached with the keyboard is shown whole: browsers leave a half-hidden one at the window edge as it is. */
+function useFocusInView() {
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.closest('main') || !el.matches('a, button, input, select, summary')) return;
+      if (el.closest('dialog') || !el.matches(':focus-visible')) return;
+      const box = el.getBoundingClientRect();
+      if (box.bottom > window.innerHeight || box.top < 0) el.scrollIntoView({ block: 'nearest' });
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, []);
+}
+
 export function AppShell({ route, tabs, progressHint, children }: AppShellProps) {
   const { t } = useT();
+  useFocusInView();
   const gearOn = route === 'settings' || route === 'about' || route === 'help';
+  // Welcome: the road strip only. Its page title is the name, and it has no tabs, so a bar would be an empty band
+  if (route === 'welcome')
+    return (
+      <>
+        <RoadStrip />
+        {children}
+      </>
+    );
   return (
     <>
       {/* a button, not href="#main": the hash is the router's */}
@@ -39,12 +63,9 @@ export function AppShell({ route, tabs, progressHint, children }: AppShellProps)
       <header className={styles.header}>
         <RoadStrip />
         <div className={styles.bar}>
-          {/* Welcome has the name as its page title: the bar does not repeat it */}
-          {route !== 'welcome' && (
-            <a className={styles.wordmark} href="#/today" aria-label={t('shell.wordmark')}>
-              {t('app.name')}
-            </a>
-          )}
+          <a className={styles.wordmark} href="#/today" aria-label={t('shell.wordmark')}>
+            {t('app.name')}
+          </a>
           {tabs && (
             <nav className={styles.nav} aria-label={t('nav.label')}>
               <ul className={styles.tabs}>

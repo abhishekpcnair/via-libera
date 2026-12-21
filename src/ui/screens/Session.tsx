@@ -83,6 +83,9 @@ export function reasonText(
   return `${topic}: ${sentence.charAt(0).toLocaleLowerCase()}${sentence.slice(1)}`;
 }
 
+/** The first sentence only: the exam weight after it is already on Today, and the session bar is narrow. */
+const firstSentence = (s: string): string => s.replace(/(\.)\s.*$/, '$1');
+
 /** The topic without its Italian name in brackets, for the one-line session bar ("Right-of-way signs"). */
 export function shortTopic(topic: string | null): string | null {
   return topic ? topic.replace(/\s*\([^)]*\)\s*$/, '') : null;
@@ -185,17 +188,20 @@ export function Session() {
   useEffect(() => {
     if (!shown) return;
     nextRef.current?.focus({ preventScroll: true });
-    // When the verdict runs under the pinned "Next", scroll it up (at most until the verdict line sits just under
-    // the session bar) so the verdict, the English meaning and the start of the Why are read before "Next".
+    // When the verdict runs under the pinned "Next", scroll it up, but never the statement out of view: the learner
+    // reads the wrong statement next to its explanation. Only a statement so long that the verdict line itself is
+    // hidden may lose its first lines.
     const v = verdictRef.current;
     if (!v) return;
     const box = v.getBoundingClientRect();
     const floor = pinRef.current?.getBoundingClientRect().top ?? window.innerHeight;
     const bar = document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
-    const over = box.bottom - floor;
-    if (over > 0) {
+    const line = v.querySelector('p')?.getBoundingClientRect().bottom ?? box.top;
+    const stage = v.parentElement?.getBoundingClientRect().top ?? box.top;
+    const by = Math.max(Math.min(box.bottom - floor, stage - bar - 4), line + 8 - floor);
+    if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      window.scrollBy({ top: Math.min(over, box.top - bar - 12), behavior: smooth ? 'smooth' : 'auto' });
+      window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
     }
   }, [shown]);
   // the fade above "Next" shows only while part of the page is still below the fold
@@ -315,7 +321,7 @@ export function Session() {
 
   return (
     <>
-      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={reasonText(t, view.reason, shortTopic(view.topic), view.weight) || undefined} exit="pause" onStop={() => go('/today')} />
+      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
         <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
           <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
@@ -370,7 +376,7 @@ export function Session() {
             {t('daily.report.github')}
           </Button>
           <p className={styles.small}>{t('daily.report.sends')}</p>
-          <Button variant="text" onClick={() => report.current?.close()}>
+          <Button variant="text" className={styles.closeSheet} onClick={() => report.current?.close()}>
             {t('common.close')}
           </Button>
         </div>

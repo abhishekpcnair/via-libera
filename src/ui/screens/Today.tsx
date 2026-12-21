@@ -18,7 +18,7 @@ import {
   type TodayStep,
   type TodayView,
 } from '../../app/api';
-import { go, pathOf } from '../../app/router';
+import { go, pathOf, useRoute } from '../../app/router';
 import { type Translator, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -27,6 +27,7 @@ import { announce } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { RouteSteps, type RouteStep } from '../shared/RouteSteps';
 import { FirstRunHint, useCurrentHint } from './FirstRunHints';
+import { useRestored } from './restoredNote';
 import { Loading, reasonText, showSession } from './Session';
 import styles from './Today.module.css';
 
@@ -224,30 +225,6 @@ function NoticeSlot({ extras }: { extras: TodayExtras }) {
   return <InstallNotice onGone={hide} />;
 }
 
-// ---------- "Restored: N answers." after a restore from Welcome, shown once ----------
-
-const RESTORED_KEY = 'vl.restored';
-
-/** Welcome calls this after a restore; Today shows the confirmation once, in the restored language. */
-export function noteRestored(answers: number): void {
-  try {
-    sessionStorage.setItem(RESTORED_KEY, String(answers));
-  } catch {
-    /* private mode: no confirmation line */
-  }
-}
-
-function peekRestored(): number | null {
-  try {
-    const v = sessionStorage.getItem(RESTORED_KEY);
-    if (v === null) return null;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
 // ---------- the screen ----------
 
 export function Today() {
@@ -261,21 +238,18 @@ export function Today() {
   const hint = useCurrentHint();
   const offline = useOfflineLine();
   const errorRef = useRef<HTMLDivElement>(null);
-  const [restored] = useState(peekRestored);
+  const restored = useRestored();
+  const path = useRoute().path;
   const restoredText =
     restored === null ? null : restored > 0 ? t('settings.restore.done', { count: restored }) : t('settings.restore.unchanged');
 
+  // the live region is emptied on every route change: announce once the address is Today's
   const said = useRef(false);
   useEffect(() => {
-    if (!restoredText || said.current) return;
+    if (!restoredText || said.current || path !== '/today') return;
     said.current = true;
-    try {
-      sessionStorage.removeItem(RESTORED_KEY);
-    } catch {
-      /* ignore */
-    }
     announce(restoredText);
-  }, [restoredText]);
+  }, [restoredText, path]);
 
   useEffect(() => {
     let alive = true;
@@ -344,7 +318,12 @@ export function Today() {
       {offline === 'pending' ? t('daily.offline.pending') : t('daily.offline.ready')}
     </p>
   );
-  const welcome = extras?.welcomeBack && <p className={styles.lead}>{t('daily.welcomeBack')}</p>;
+  const welcome = (
+    <>
+      {extras?.welcomeBack && <p className={styles.lead}>{t('daily.welcomeBack')}</p>}
+      {restoredText && <p className={styles.quiet}>{restoredText}</p>}
+    </>
+  );
 
   if (view.done || left.length === 0)
     return (
@@ -387,8 +366,15 @@ export function Today() {
     <Page title="screen.today">
       <div className={styles.stack}>
         {welcome}
-        {restoredText && <p className={styles.quiet}>{restoredText}</p>}
-        <p className={styles.lead}>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</p>
+        <p className={styles.lead}>
+          <span>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</span>
+          {view.checkToday && (
+            <>
+              {'. '}
+              <span>{t('daily.today.checkCounts')}</span>
+            </>
+          )}
+        </p>
         {startError && (
           <div ref={errorRef}>
             <ErrorCard

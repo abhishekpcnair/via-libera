@@ -77,6 +77,7 @@ import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHi
 import { Result } from '../../src/ui/screens/Result';
 import { Setup, monthsAhead } from '../../src/ui/screens/Setup';
 import { Welcome } from '../../src/ui/screens/Welcome';
+import { clearRestored, restoredAnswers } from '../../src/ui/screens/restoredNote';
 
 beforeAll(() => {
   // jsdom has no modal dialogs: a minimal stand-in that toggles `open` and fires "close"
@@ -138,6 +139,7 @@ beforeEach(() => {
   h.api.finishSession.mockResolvedValue({ id: 'check-1', kind: 'check', answered: 60, correct: 40, errors: 20, passed: null, wrong: [] });
   h.getCheckResult.mockResolvedValue(result());
   resetHintsForTest();
+  clearRestored();
 });
 
 afterEach(() => cleanup());
@@ -175,7 +177,7 @@ describe('Welcome', () => {
 
   it('restores a saved copy: shows what it holds, merges, skips setup and lands on Today', async () => {
     h.api.backup.preview.mockResolvedValue({ answers: 412, lastAnswerTs: Date.UTC(2027, 2, 3, 12), problems: [] });
-    h.api.backup.restore.mockResolvedValue({ problems: [] });
+    h.api.backup.restore.mockResolvedValue({ answersAdded: 412, problems: [] });
     render(<Welcome />);
     expect(screen.getByRole('button', { name: /I have a saved copy/ }).textContent).toContain('Ho una copia salvata');
     const file = new File(['{"app":"via-libera"}'], 'via-libera-2027-03-03.json', { type: 'application/json' });
@@ -185,7 +187,22 @@ describe('Welcome', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore', hidden: true }));
     await waitFor(() => expect(location.hash).toBe('#/today'));
     expect(h.api.backup.restore).toHaveBeenCalledWith('{"app":"via-libera"}');
-    expect(h.api.prefs.set).toHaveBeenLastCalledWith({ lang: 'en', setupDone: true, checkState: 'partial' });
+    expect(h.api.prefs.set).toHaveBeenLastCalledWith({ setupDone: true, checkState: 'partial' });
+    expect(restoredAnswers()).toBe(412);
+  });
+
+  it('writes no setting the copy already has, so the saved plan is not touched', async () => {
+    h.api.backup.preview.mockResolvedValue({ answers: 60, lastAnswerTs: null, problems: [] });
+    h.api.backup.restore.mockImplementation(async () => {
+      Object.assign(h.prefs, { lang: 'it', setupDone: true, checkState: 'done' });
+      return { answersAdded: 60, problems: [] };
+    });
+    render(<Welcome />);
+    fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [new File(['{}'], 'copy.json')] } });
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Restore', hidden: true }));
+    await waitFor(() => expect(location.hash).toBe('#/today'));
+    for (const [patch] of h.api.prefs.set.mock.calls) expect(patch).toEqual({});
   });
 
   it('refuses a file that is not a copy, and changes nothing', async () => {

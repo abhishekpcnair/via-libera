@@ -63,7 +63,7 @@
   font-size: var(--fs-meta);
   font-weight: 600;
   min-width: 0;
-  align-items: baseline;
+  align-items: center;
 }
 
 .count {
@@ -71,14 +71,19 @@
   white-space: nowrap;
 }
 
-/* The reason stays on one line; the full sentence is in the title tooltip. */
+/* The reason may take two lines (D-40); the row is 39px high, so its type is one step smaller. */
 .label {
   min-width: 0;
+  align-self: center;
+  font-size: var(--fs-min);
+  line-height: 1.1;
   font-weight: 400;
   color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .timer {

@@ -306,6 +306,15 @@ describe('Debrief', () => {
     expect(screen.getByText('Most of your errors were in: Right of way (Precedenza e incroci).')).toBeTruthy();
   });
 
+  it('"Show all" counts its own list: the wrong ones and the blank ones apart', async () => {
+    const wrong = Array.from({ length: 22 }, (_, i) => ({ item: stmt(i + 1, 2), choice: i < 14 ? ('F' as const) : null, answerTrue: true, why: null }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 22, passed: false, wrong }));
+    render(<Debrief />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 14 wrong' }));
+    expect(screen.getByRole('button', { name: 'Show all 8 not answered' })).toBeTruthy();
+    expect(within(screen.getAllByRole('list')[0]!).getAllByRole('listitem')).toHaveLength(14);
+  });
+
   it('offers "Practise these N" and opens a review session', async () => {
     h.getMockDebrief.mockResolvedValue(debrief());
     h.startMockReview.mockResolvedValue({ id: 'practice-1' });

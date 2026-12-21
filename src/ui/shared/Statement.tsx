@@ -18,11 +18,15 @@ export interface StatementProps {
   /** Practice after the answer: the same text cut into words, trap words marked, each word opens its help. */
   words?: WordUnit[] | null;
   onWord?: (key: string) => void;
+  /** Mock: figure left, statement right at the two larger text sizes too, where the stacked layout has no room. */
+  side?: boolean;
+  /** Mock: the text does not fit; it scrolls in a box of this height (px), a whole number of lines. */
+  textHeight?: number | null;
 }
 
 /** The ref goes to the statement text (tabIndex -1): the check moves focus there on each new statement. */
 export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(function Statement(
-  { text, figure, onEnlarge, onFigureError, compact = false, words = null, onWord },
+  { text, figure, onEnlarge, onFigureError, compact = false, words = null, onWord, side = false, textHeight = null },
   ref,
 ) {
   const { t } = useT();
@@ -42,7 +46,7 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
   const img = src ? <img className={styles.img} src={src} alt={t('statement.figure')} onError={onError} decoding="async" /> : null;
 
   return (
-    <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : ''].filter(Boolean).join(' ')}>
+    <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : '', side ? styles.side : ''].filter(Boolean).join(' ')}>
       {figure !== null && (
         <figure className={styles.fig}>
           {img && onEnlarge ? (
@@ -54,7 +58,14 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
           )}
         </figure>
       )}
-      <p ref={ref} tabIndex={-1} lang="it" className={styles.text}>
+      <p
+        ref={ref}
+        // a box that scrolls must be reachable with the keyboard; otherwise the statement is not a tab stop
+        tabIndex={textHeight === null ? -1 : 0}
+        lang="it"
+        className={textHeight === null ? styles.text : `${styles.text} ${styles.scroll}`}
+        style={textHeight === null ? undefined : { maxHeight: textHeight }}
+      >
         {words && onWord ? <StatementWords units={words} onWord={onWord} /> : text}
       </p>
     </div>
