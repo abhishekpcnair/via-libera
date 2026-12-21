@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Via Libera app icon: a road strip seen from above. Original drawing, MIT like the rest of the repo. -->
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#1F5F4A"/>
+  <path d="M392 32 L632 32 L792 992 L232 992 Z" fill="#2E3338"/>
+  <path d="M392 32 L232 992" stroke="#F4F1E8" stroke-width="28" fill="none"/>
+  <path d="M632 32 L792 992" stroke="#F4F1E8" stroke-width="28" fill="none"/>
+  <rect x="496" y="96" width="32" height="120" rx="8" fill="#F2C230"/>
+  <rect x="490" y="300" width="44" height="150" rx="10" fill="#F2C230"/>
+  <rect x="482" y="540" width="60" height="180" rx="12" fill="#F2C230"/>
+  <rect x="472" y="810" width="80" height="182" rx="14" fill="#F2C230"/>
+</svg>
