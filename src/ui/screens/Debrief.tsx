@@ -181,7 +181,6 @@ export function Debrief() {
               {state.d.passed ? t('mock.passed', { count: state.d.errors }) : t('mock.failed', { count: state.d.errors })}
               {lang === 'it' && (
                 <span className={styles.examTerm} lang="it">
-                  {' '}
                   {state.d.passed ? t('mock.examPassed') : t('mock.examFailed')}
                 </span>
               )}

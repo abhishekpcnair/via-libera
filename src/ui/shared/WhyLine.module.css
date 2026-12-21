@@ -1,13 +1,13 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: var(--s-2);
 }
 
 .help {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  gap: var(--s-1);
   padding: var(--s-1) 0 var(--s-1) var(--s-4);
   border-left: 3px solid var(--blu);
 }
@@ -20,6 +20,13 @@
   min-height: var(--tap);
   display: flex;
   align-items: center;
+}
+
+/* "English meaning": a plain label above its text */
+.label {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--blu);
 }
 
 .body {

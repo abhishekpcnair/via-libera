@@ -41,6 +41,21 @@ function Rules({ chapter }: { chapter: number }) {
     title.current?.focus({ preventScroll: true });
   }, [index]);
 
+  // the soft fade above the pinned "Next" shows while part of the card is still below the fold, as in practice
+  const [more, setMore] = useState(false);
+  const ready = load.state === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    const check = () => setMore(window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 4);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [ready, index]);
+
   const rules = load.state === 'ready' ? load.data : [];
   const rule = rules[index];
   const last = index >= rules.length - 1;
@@ -64,12 +79,13 @@ function Rules({ chapter }: { chapter: number }) {
               <h2 ref={title} tabIndex={-1} className={styles.title}>
                 {rule.title}
               </h2>
+              {/* seen at once, not only after scrolling to the end of a long card */}
+              <p className={styles.fixed}>{t('rules.fixed')}</p>
               <div className={styles.rule}>
                 <SafeHtml html={rule.html} />
               </div>
-              <p className={styles.fixed}>{t('rules.fixed')}</p>
             </Card>
-            <div className={styles.pin}>
+            <div className={more ? `${styles.pin} ${styles.more}` : styles.pin}>
               <Button variant="filled" onClick={() => (last ? leave() : setIndex(index + 1))}>
                 {last ? t('rules.done') : t('common.next')}
               </Button>

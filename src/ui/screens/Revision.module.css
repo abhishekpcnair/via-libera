@@ -60,4 +60,16 @@
     position: sticky;
     bottom: 0;
   }
+
+  /* a soft fade at the cut edge says the card goes on below "Next" (no hard cut through a line) */
+  .more::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: var(--s-6);
+    background: linear-gradient(to bottom, transparent, var(--ground));
+    pointer-events: none;
+  }
 }

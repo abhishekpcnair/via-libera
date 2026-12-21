@@ -53,15 +53,16 @@
   color: var(--ink-2);
 }
 
+/* the topic list takes the full card width and the button goes under it, so a long name is never cut */
 .row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--s-3);
 }
 
 .select {
-  flex: 1 1 260px;
+  width: 100%;
   min-width: 0;
   min-height: var(--tap);
   padding: 0 var(--s-3);

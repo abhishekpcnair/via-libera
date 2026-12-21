@@ -309,6 +309,14 @@
   overflow: hidden;
 }
 
+/* too few answers to judge: an empty dashed track, no fill */
+.track.few {
+  height: 0;
+  border-top: 2px dashed var(--line-ctl);
+  border-radius: 0;
+  background: none;
+}
+
 .fill {
   display: block;
   height: 100%;

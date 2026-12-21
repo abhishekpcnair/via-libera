@@ -83,6 +83,27 @@ export function reasonText(
   return `${topic}: ${sentence.charAt(0).toLocaleLowerCase()}${sentence.slice(1)}`;
 }
 
+/** Height of the soft fade drawn above the pinned "Next" (--s-6), and the clear room kept above it. */
+const FADE = 32;
+const CLEAR = 16;
+
+/** The lowest point a line of text or a focused control may reach: above the pinned "Next", its fade and 16px. */
+function clearFloor(pin: HTMLElement | null): number {
+  if (!pin || getComputedStyle(pin).position !== 'fixed') return window.innerHeight;
+  return pin.getBoundingClientRect().top - FADE - CLEAR;
+}
+
+const barBottom = (): number => document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
+
+/** Scroll a focused control in the verdict panel clear of the pinned "Next" and of the session bar. */
+function keepClear(el: Element, pin: HTMLElement | null) {
+  const r = el.getBoundingClientRect();
+  const floor = clearFloor(pin);
+  const top = barBottom() + CLEAR;
+  if (r.bottom > floor) window.scrollBy({ top: r.bottom - floor, behavior: 'auto' });
+  else if (r.top < top) window.scrollBy({ top: r.top - top, behavior: 'auto' });
+}
+
 /** The first sentence only: the exam weight after it is already on Today, and the session bar is narrow. */
 const firstSentence = (s: string): string => s.replace(/(\.)\s.*$/, '$1');
 
@@ -115,6 +136,8 @@ interface Shown {
   answerTrue: boolean;
   why: string | null;
   meaning: string | null;
+  /** The statement has a figure (it may scroll up so an open Why is read in full). */
+  figure: boolean;
 }
 
 type Load =
@@ -188,21 +211,41 @@ export function Session() {
   useEffect(() => {
     if (!shown) return;
     nextRef.current?.focus({ preventScroll: true });
-    // When the verdict runs under the pinned "Next", scroll it up, but never the statement out of view: the learner
-    // reads the wrong statement next to its explanation. Only a statement so long that the verdict line itself is
-    // hidden may lose its first lines.
+    // When the verdict runs under the pinned "Next" and its fade, scroll it up, but never the statement out of view:
+    // the learner reads the wrong statement next to its explanation. Two exceptions: an open Why must be read in full,
+    // so with a figure the page may go up until the verdict line meets the session bar (D-45); and a statement so long
+    // that the verdict line itself is hidden may lose its first lines.
     const v = verdictRef.current;
     if (!v) return;
     const box = v.getBoundingClientRect();
-    const floor = pinRef.current?.getBoundingClientRect().top ?? window.innerHeight;
-    const bar = document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
+    const floor = clearFloor(pinRef.current);
+    const bar = barBottom();
     const line = v.querySelector('p')?.getBoundingClientRect().bottom ?? box.top;
     const stage = v.parentElement?.getBoundingClientRect().top ?? box.top;
-    const by = Math.max(Math.min(box.bottom - floor, stage - bar - 4), line + 8 - floor);
+    const keepTop = stage - bar - 4;
+    let by = Math.min(box.bottom - floor, keepTop);
+    const body = v.querySelector('details[open] [data-why-body]');
+    const need = body ? body.getBoundingClientRect().bottom - floor : 0;
+    if (need > by) by = shown.figure ? Math.min(need, box.top - bar - 8) : Math.max(by, Math.min(need, keepTop));
+    by = Math.max(by, line + 8 - floor);
     if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
     }
+  }, [shown]);
+  // While "Next" is pinned, a control that takes focus in the panel must sit clear of it and of its fade, so the
+  // focus ring is always seen (US-18, UI-SPEC 11). The browser's own focus scroll honours scroll-padding.
+  useEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    const pin = pinRef.current;
+    if (!pin || getComputedStyle(pin).position !== 'fixed') return;
+    root.style.scrollPaddingBottom = `${pin.offsetHeight + FADE + CLEAR}px`;
+    root.style.scrollPaddingTop = `${barBottom() + CLEAR}px`;
+    return () => {
+      root.style.scrollPaddingBottom = '';
+      root.style.scrollPaddingTop = '';
+    };
   }, [shown]);
   // the fade above "Next" shows only while part of the page is still below the fold
   useEffect(() => {
@@ -287,7 +330,7 @@ export function Session() {
     if (shown) return;
     const r = api.answer({ sessionId: view.id, index, choice, ms: Date.now() - shownAt.current });
     setChosen(choice);
-    setShown({ correct: r.correct, answerTrue: r.answerTrue, why: r.why, meaning: r.meaning });
+    setShown({ correct: r.correct, answerTrue: r.answerTrue, why: r.why, meaning: r.meaning, figure: item.figure !== null });
     r.saved.catch((e: unknown) => setLoad({ state: 'error', message: 'daily.session.saveError', detail: errText(e) }));
   };
 
@@ -326,10 +369,18 @@ export function Session() {
         <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
           <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
           <div className={styles.answers}>
-            <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} keys={keys} />
+            <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} revealed={!!shown} keys={keys} />
           </div>
           {shown && (
-            <div ref={verdictRef}>
+            <div
+              ref={verdictRef}
+              className={styles.verdict}
+              onFocus={(e) => {
+                const el = e.target;
+                // after the browser's own focus scroll, so the check measures the final place
+                requestAnimationFrame(() => keepClear(el, pinRef.current));
+              }}
+            >
             <Verdict correct={shown.correct} answerTrue={shown.answerTrue}>
               <WhyLine
                 key={item.qid}

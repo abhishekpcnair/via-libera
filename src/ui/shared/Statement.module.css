@@ -95,7 +95,7 @@
 @media (max-height: 700px) and (min-width: 720px) {
   .withFig {
     display: grid;
-    grid-template-columns: 180px 1fr;
+    grid-template-columns: 182px 1fr; /* 180px image + its 1px frame */
     align-items: start;
   }
 
@@ -123,7 +123,7 @@
 @media (min-height: 701px) and (min-width: 720px) {
   :root:is([data-size='1'], [data-size='2']) .side.withFig {
     display: grid;
-    grid-template-columns: 180px 1fr;
+    grid-template-columns: 182px 1fr; /* 180px image + its 1px frame */
     align-items: start;
   }
 

@@ -39,7 +39,8 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function stepTitle(t: Translator['t'], s: TodayStep): string {
   switch (s.kind) {
     case 'check':
-      return t('step.check', { n: s.answered, total: s.size });
+      // nothing answered yet: "finish" would be odd, so the step asks to take the check, without a count
+      return s.answered > 0 ? t('step.check', { n: s.answered, total: s.size }) : t('step.checkStart');
     case 'practice':
       return s.topic ? t('daily.step.practiceTopic', { topic: s.topic }) : t('step.practice');
     case 'due':
@@ -350,7 +351,7 @@ export function Today() {
     return {
       ...base,
       // the title already names the topic: the reason line does not say it again
-      reason: reasonText(t, s.reason, s.topic, s.weight, { withTopic: !(s.topic && base.title.includes(s.topic)) }),
+      reason: reasonText(t, s.kind === 'check' && s.answered === 0 ? 'checkStart' : s.reason, s.topic, s.weight, { withTopic: !(s.topic && base.title.includes(s.topic)) }),
       size: stepSize(t, s),
       action: (
         <Button variant="filled" onClick={() => void start(s)} disabled={busy}>

@@ -14,11 +14,13 @@ export interface AnswerButtonsProps {
   disabled?: boolean;
   /** The "Keyboard shortcuts" setting. */
   keys?: boolean;
+  /** Practice after the verdict: the chosen button says "Your answer" instead of a tick, which would read as "correct". */
+  revealed?: boolean;
   /** Ref to the VERO button (first in the tab order). */
   firstRef?: Ref<HTMLButtonElement>;
 }
 
-export function AnswerButtons({ mode, chosen, onAnswer, disabled = false, keys = true, firstRef }: AnswerButtonsProps) {
+export function AnswerButtons({ mode, chosen, onAnswer, disabled = false, keys = true, revealed = false, firstRef }: AnswerButtonsProps) {
   const { t } = useT();
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -40,8 +42,14 @@ export function AnswerButtons({ mode, chosen, onAnswer, disabled = false, keys =
       onClick={() => onAnswer(c)}
       lang={lang}
     >
-      {chosen === c && <TickIcon className={styles.tick} />}
+      {chosen === c && !revealed && <TickIcon className={styles.tick} />}
       <span>{label}</span>
+      {/* aria-pressed already says it is the chosen one; the words are for the eye */}
+      {chosen === c && revealed && (
+        <span className={styles.yours} aria-hidden="true">
+          {t('answer.group')}
+        </span>
+      )}
     </button>
   );
 

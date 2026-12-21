@@ -71,6 +71,7 @@
 }
 
 .dot {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -88,10 +89,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* the hit area is 44px (--tap) even where the dot is drawn smaller (UI-SPEC 11); the grid pitch leaves room for it */
+.dot::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--tap);
+  height: var(--tap);
+  transform: translate(-50%, -50%);
+}
+
 .filled {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--panel);
+  background: var(--btn-bg);
+  border-color: var(--btn-bg);
+  color: var(--btn-fg);
 }
 
 /* the statement on screen: a square among the round ones, so it never looks like the focus ring */
@@ -152,13 +164,13 @@
   font-weight: 600;
 }
 
-/* the exam's own word, small, next to the verdict (Italian only) */
+/* the exam's own word, small, always on its own line under the verdict (Italian only) */
 .examTerm {
+  display: block;
+  margin-top: var(--s-1);
   font-size: var(--fs-meta);
   font-weight: 400;
   color: var(--ink-2);
-  /* moves to the next line whole */
-  display: inline-block;
 }
 
 /* the icon stays with the first line when the verdict wraps */

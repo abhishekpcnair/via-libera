@@ -49,6 +49,14 @@
   border-color: var(--ink);
 }
 
+/* "Your answer" on the chosen button once the verdict is shown: plain ink, no tick (D-45) */
+.yours {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
 .tick {
   flex: none;
 }

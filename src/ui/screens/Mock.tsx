@@ -303,10 +303,13 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         <h2 id="mock-handin-title">{t('mock.handInTitle')}</h2>
         {blank > 0 && <p>{t('mock.handInBlank', { count: blank })}</p>}
         <div className={styles.sheetActions}>
-          <Button variant="filled" onClick={() => handInDialog.current?.close()} autoFocus>
+          {/* with blanks going back is the safe default; with all 30 answered, handing in is */}
+          <Button variant={blank > 0 ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.close()} autoFocus={blank > 0}>
             {t('mock.goBack')}
           </Button>
           <Button
+            variant={blank > 0 ? 'outlined' : 'filled'}
+            autoFocus={blank === 0}
             onClick={() => {
               handInDialog.current?.close();
               void finish('handIn');

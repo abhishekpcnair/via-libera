@@ -35,9 +35,10 @@
     transform: translateX(-50%);
   }
 
-  /* room to scroll the last line of the Why above the pinned "Next" */
+  /* room to scroll the last line of the panel, and the report link with its focus ring, above the pinned "Next",
+     its fade and 16px (Session.tsx keeps focus clear of them) */
   .answered {
-    padding-bottom: calc(var(--tap) + 2 * var(--s-3));
+    padding-bottom: calc(var(--tap) + 2 * var(--s-3) + var(--s-6) + var(--s-4));
   }
 
   /* after the answer only "Next" stays pinned; the buttons scroll with the page so the verdict has room */
@@ -57,6 +58,11 @@
     background: linear-gradient(to bottom, transparent, var(--ground));
     pointer-events: none;
   }
+}
+
+/* the verdict sits closer to the answer buttons than the page gap, so the Why has room in the short layout */
+.verdict {
+  margin-top: calc(var(--s-2) - var(--gap));
 }
 
 .endLine {

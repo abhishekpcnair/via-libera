@@ -257,6 +257,9 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
 
 // ---------- (4) topic bars ----------
 
+/** Fewer answers than this and a topic's bar says nothing yet (as Result needs 3 before judging a chapter). */
+const FEW = 3;
+
 function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: Set<number> }) {
   const { t } = useT();
   // practised topics weakest first (the facade order), then the ones not practised yet
@@ -266,7 +269,9 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
       <h2 id="progress-topics">{t('review.topics.title')}</h2>
       <ul className={styles.topics}>
         {sorted.map((x) => {
-          const score = x.total > 0 ? t('review.topics.right', { right: x.right, total: x.total }) : t('review.topics.none');
+          const score = x.total > 0 ? t('review.topics.right', { count: x.right, total: x.total }) : t('review.topics.none');
+          // under 3 answers the bar is drawn empty and dashed: one right answer is not a mastered topic (PRD priority 1)
+          const few = x.total > 0 && x.total < FEW;
           // one compact row (UI-SPEC 5.10): name and score on one line, a thin bar under them
           const body = (
             <>
@@ -276,10 +281,11 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
                   {score}
                   {' · '}
                   {t('review.topics.weight', { count: x.weight })}
+                  {few && ` · ${t('review.topics.few')}`}
                 </span>
               </span>
-              <span className={styles.track} aria-hidden="true">
-                <span className={styles.fill} style={{ width: `${x.total ? Math.round((x.right / x.total) * 100) : 0}%` }} />
+              <span className={few ? `${styles.track} ${styles.few}` : styles.track} aria-hidden="true">
+                {!few && <span className={styles.fill} style={{ width: `${x.total ? Math.round((x.right / x.total) * 100) : 0}%` }} />}
               </span>
             </>
           );

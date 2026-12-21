@@ -1,11 +1,12 @@
 // Mistakes (UI-SPEC 5.9, D-38): grouped by topic, topics by exam weight × open mistakes (the facade sorts),
 // rows by due date. "34 learned" at the top; one filled button "Practise due mistakes (12)".
 import { useState } from 'react';
-import { api, REVIEW_MAX, startReview, type MistakeRow, type MistakesView } from '../../app/api';
+import { api, figureSources, REVIEW_MAX, startReview, type MistakeRow, type MistakesView } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import styles from './Mistakes.module.css';
 import shared from './Review.module.css';
@@ -15,21 +16,42 @@ import { showSession } from './Session';
 /** Rows shown before "Show more" (lists over 200 rows are paged, TECH-DESIGN-FE 11). */
 export const MISTAKES_PAGE = 200;
 
-function Row({ row }: { row: MistakeRow }) {
-  const { t, fmtDate } = useT();
+/** The 88px thumbnail of a statement's figure, as on the Debrief; it opens the lightbox. Falls back once, then hides. */
+function Thumb({ figure, onEnlarge }: { figure: number; onEnlarge: (src: string) => void }) {
+  const { t } = useT();
+  const srcs = figureSources(figure);
+  const [src, setSrc] = useState<string | null>(srcs.src);
+  if (!src) return null;
   return (
-    <li className={styles.row}>
-      <p className={styles.statement} lang="it">
-        {row.item.text}
-      </p>
-      <p className={styles.meta}>
-        <span>{t('review.mistakes.last', { date: fmtDate(row.lastTs) })}</span>
-        {row.isNew ? (
-          <span className={styles.tag}>{t('review.mistakes.newTag')}</span>
-        ) : (
-          row.dueToday && <span className={styles.tag}>{t('review.mistakes.dueTag')}</span>
-        )}
-      </p>
+    <button type="button" className={styles.thumb} onClick={() => onEnlarge(src)} aria-label={t('statement.enlarge')}>
+      <img src={src} alt={t('statement.figure')} decoding="async" loading="lazy" onError={() => setSrc(src === srcs.fallback ? null : srcs.fallback)} />
+    </button>
+  );
+}
+
+function Row({ row, onEnlarge }: { row: MistakeRow; onEnlarge: (src: string) => void }) {
+  const { t, fmtDate } = useT();
+  // two lines with an ellipsis; a click or Enter on the statement shows it whole, and again folds it
+  const [open, setOpen] = useState(false);
+  const fig = row.item.figure;
+  return (
+    <li className={fig !== null ? `${styles.row} ${styles.withFig}` : styles.row}>
+      {fig !== null && <Thumb figure={fig} onEnlarge={onEnlarge} />}
+      <div className={styles.body}>
+        <button type="button" className={styles.toggle} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className={open ? styles.statement : `${styles.statement} ${styles.clamp}`} lang="it">
+            {row.item.text}
+          </span>
+        </button>
+        <p className={styles.meta}>
+          <span>{t('review.mistakes.last', { date: fmtDate(row.lastTs) })}</span>
+          {row.isNew ? (
+            <span className={styles.tag}>{t('review.mistakes.newTag')}</span>
+          ) : (
+            row.dueToday && <span className={styles.tag}>{t('review.mistakes.dueTag')}</span>
+          )}
+        </p>
+      </div>
     </li>
   );
 }
@@ -37,6 +59,7 @@ function Row({ row }: { row: MistakeRow }) {
 function List({ view }: { view: MistakesView }) {
   const { t } = useT();
   const [limit, setLimit] = useState(MISTAKES_PAGE);
+  const [figure, setFigure] = useState<string | null>(null);
   const before = view.groups.map((_, i) => view.groups.slice(0, i).reduce((a, g) => a + g.rows.length, 0));
   const shown = view.groups
     .map((g, i) => ({ ...g, all: g.rows.length, due: g.rows.filter((r) => r.dueToday).length, rows: g.rows.slice(0, Math.max(0, limit - (before[i] ?? 0))) }))
@@ -54,7 +77,7 @@ function List({ view }: { view: MistakesView }) {
             </h2>
             <ul className={styles.rows}>
               {g.rows.map((r) => (
-                <Row key={r.item.qid} row={r} />
+                <Row key={r.item.qid} row={r} onEnlarge={setFigure} />
               ))}
             </ul>
           </section>
@@ -67,6 +90,7 @@ function List({ view }: { view: MistakesView }) {
           </Button>
         </div>
       )}
+      <Lightbox src={figure} onClose={() => setFigure(null)} />
     </>
   );
 }

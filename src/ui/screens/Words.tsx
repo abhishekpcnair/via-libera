@@ -16,18 +16,23 @@ import styles from './Words.module.css';
 function WordRow({ w }: { w: WordView }) {
   const { t, lang } = useT();
   const from = w.qids.map((q) => statementOf(q)).find((s) => s !== null) ?? null;
-  const note = lang === 'en' ? (w.meaning ?? w.own) : w.own;
-  const noteLabel = lang === 'en' && w.meaning ? t('review.words.meaning') : t('review.words.note');
+  // EN: the meaning; IT: the learner's own note, else the trap-word text read in the word sheet. Notes cannot be
+  // written yet, so an empty "Your note" row is left out rather than shown with no way to fill it.
+  const meaning = lang === 'en' ? w.meaning : null;
+  const note = meaning ?? w.own ?? (lang === 'it' ? w.trap : null);
+  const noteLabel = meaning ? t('review.words.meaning') : w.own ? t('review.words.note') : t('review.words.trap');
   return (
     <li className={styles.row}>
       <p className={styles.word} lang="it">
         {w.word}
       </p>
       <dl className={styles.details}>
-        <div>
-          <dt>{noteLabel}</dt>
-          <dd className={note ? undefined : styles.none}>{note ?? t('review.words.noNote')}</dd>
-        </div>
+        {note && (
+          <div>
+            <dt>{noteLabel}</dt>
+            <dd>{note}</dd>
+          </div>
+        )}
         {from && (
           <div>
             <dt>{t('review.words.from')}</dt>

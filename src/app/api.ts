@@ -199,6 +199,8 @@ export interface WordView {
   word: string;
   /** EN meaning from the glossary (EN users), else null. */
   meaning: string | null;
+  /** IT: what the trap word does in a statement (the text of the word sheet), else null. */
+  trap: string | null;
   own: string | null;
   qids: string[];
 }
@@ -1174,9 +1176,12 @@ export const api: Api = {
 
   async getWords() {
     const rows = await need(store).getWords();
+    await loadPack(getLang()).catch(() => undefined);
+    const traps = pack()?.traps?.words ?? [];
     return rows.map((w) => ({
       word: w.word,
       meaning: glossOf(w.word),
+      trap: traps.find((e) => e.w === w.word)?.does ?? null,
       own: typeof w.own === 'string' ? w.own : null,
       qids: w.q,
     }));
