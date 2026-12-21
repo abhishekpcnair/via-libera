@@ -10,14 +10,16 @@ import { describe, expect, it } from 'vitest';
 import { MARK_CLASS, buildModel, dayState, foundLine, indexBank, markSplit, markText, markUnits, notesFor, readingCause, stems } from '../../src/model';
 
 const find = (name: string) =>
-  [join(process.cwd(), 'content', name), join(process.cwd(), 'content', 'lang', 'en', name), join(homedir(), 'patente-src', 'bank', name)].find((p) => existsSync(p));
-const quizFile = find('quiz.json'),
-  notesFile = find('notes.json');
-if (!quizFile || !notesFile) throw new Error('quiz.json / notes.json not found in content/ or ~/patente-src/bank/');
+  [join(process.cwd(), 'content', name), join(homedir(), 'patente-src', 'bank', name)].find((p) => existsSync(p));
+const quizFile = find('quiz.json');
+if (!quizFile) throw new Error('quiz.json not found in content/ or ~/patente-src/bank/');
+// The source app's notes are one learner's own (D-18), so they are never in the repo: the note checks run only on a
+// machine that has the source bank.
+const notesFile = join(homedir(), 'patente-src', 'bank', 'notes.json');
 const Q: any = JSON.parse(readFileSync(quizFile, 'utf8')),
-  N: any = JSON.parse(readFileSync(notesFile, 'utf8'));
+  N: any = existsSync(notesFile) ? JSON.parse(readFileSync(notesFile, 'utf8')) : null;
 
-describe('guidecheck: notes', () => {
+describe.skipIf(!N)('guidecheck: notes (source bank only)', () => {
   it('every note shown for a subtopic has a title about it', () => {
     // every hit shares a word with the subtopic in its title
     const bad: string[] = [];
@@ -32,7 +34,7 @@ describe('guidecheck: notes', () => {
     expect(bad.slice(0, 3)).toEqual([]);
   });
   const ds = Q.chapters.findIndex((c: any) => c.subs.indexOf('Divieto sosta') > -1);
-  const dHit: string[] = ds < 0 ? [] : notesFor(N, ds, ['Divieto sosta']).hit.map((r) => r.title);
+  const dHit: string[] = ds < 0 || !N ? [] : notesFor(N, ds, ['Divieto sosta']).hit.map((r) => r.title);
   it('"Divieto sosta" finds its note', () => {
     expect(ds > -1 && dHit.length > 0).toBe(true);
   });

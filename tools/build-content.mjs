@@ -81,7 +81,7 @@ const quiz = readJson('quiz.json');
 const en = readJson('en.json');
 const why = readJson('why.json');
 const gloss = readJson('gloss.json');
-const notes = readJson('notes.json');
+// bank/notes.json is one learner's own study notes (D-18): never read, copied or shipped.
 if (!Array.isArray(quiz.q) || !Array.isArray(quiz.chapters)) fail('quiz.json: expected {chapters[], q[]}');
 const figs = figureIndex();
 const svgs = new Set(existsSync(FIG) ? readdirSync(FIG).filter((n) => /^\d+\.svg$/.test(n)).map((n) => n.slice(0, -4)) : []);
@@ -191,7 +191,7 @@ for (const f of fallback) {
 writeJson('lang/en/meaning.json', en);
 writeJson('lang/en/why.json', why);
 writeJson('lang/en/gloss.json', gloss);
-writeJson('lang/en/notes.json', notes);
+rmSync(join(OUT, 'lang', 'en', 'notes.json'), { force: true });
 cpSync(join(BANK, 'LICENSE-QuizPatenteB'), join(OUT, 'LICENSE-QuizPatenteB'));
 
 const checkCount = (k) => [...usedFigs].filter((f) => figs.figures[f]?.check === k).length;
@@ -212,7 +212,6 @@ ${EDITION}.
 | \`lang/en/meaning.json\` | English meaning of each statement | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
 | \`lang/en/gloss.json\` | Italian word to English gloss, ${Object.keys(gloss).length} words | Written for this project | Project licence (MIT) |
-| \`lang/en/notes.json\` | Study notes: rules, trap words, reading tips | Written for this project | Project licence (MIT) |
 | \`lang/it/why.json\` | Why each statement is true or false, in Italian, ${Object.keys(itPack.why).length} statements | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/notes.json\` | Study notes in Italian: ${itPack.notes.rules.length} rules, words, reading tips | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/traps.json\` | Trap-word help in Italian | Written for this project with AI help at build time | Project licence (MIT) |

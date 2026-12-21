@@ -1829,8 +1829,7 @@ export async function setWordSaved(word: string, qid: string, on: boolean): Prom
 }
 
 /**
- * Rule notes in the interface language, or null when there are none. Italian only for now: content/lang/en/notes.json
- * still holds one learner's own notes, which D-18 keeps out of the app. English gets rules when notes.en is rebuilt.
+ * Rule notes in the interface language, or null when there are none. Italian only for now; English gets rules when notes.en is written (D-18, DEF-21).
  */
 export async function getNotes(): Promise<Notes | null> {
   if (getLang() !== 'it') return null;

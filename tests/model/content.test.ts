@@ -1,6 +1,6 @@
 // Release guards on the content pack (the same check fails the Vite build): one distinct English name per chapter
 // (D-18) and no statement that starts with a lower-case letter (a lost first word).
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,6 +31,21 @@ describe('Italian help pack (D-14)', () => {
     expect(new Set(notes.rules.flatMap((r) => r.ch)).size).toBe(quiz.chapters.length);
     const files = (read('manifest.json') as { files: { path: string }[] }).files.map((f) => f.path);
     expect(files).toEqual(expect.arrayContaining(['lang/it/why.json', 'lang/it/notes.json', 'lang/it/traps.json']));
+  });
+});
+
+describe('no learner data in the pack (D-18, DEF-18)', () => {
+  it('ships no English notes copied from the source app', () => {
+    expect(existsSync(join(process.cwd(), 'content', 'lang', 'en', 'notes.json'))).toBe(false);
+    const files = (JSON.parse(readFileSync(join(process.cwd(), 'content', 'manifest.json'), 'utf8')) as { files: { path: string }[] }).files.map((f) => f.path);
+    expect(files).not.toContain('lang/en/notes.json');
+  });
+
+  it('no content file holds a learner\'s own mock references', () => {
+    const walk = (d: string): string[] =>
+      readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.json') ? [join(d, e.name)] : []));
+    const bad = walk(join(process.cwd(), 'content')).filter((f) => /you missed this|\bin [A-Z]\d{1,2} alone\b/i.test(readFileSync(f, 'utf8')));
+    expect(bad).toEqual([]);
   });
 });
 
