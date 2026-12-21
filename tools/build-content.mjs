@@ -147,6 +147,26 @@ if (repaired.length) console.log(`build-content: restored the first word of ${re
   if (!ok) fail(`lang/en/topics.json must hold ${quiz.chapters.length} distinct English chapter names`);
 }
 
+// Italian help (D-14): written by the SME straight into content/lang/it. why.json holds exactly the v1 statements
+// (verified rows, one per id); notes.json and traps.json must be there and parse.
+const itPack = {};
+for (const n of ['why', 'notes', 'traps']) {
+  const p = join(OUT, 'lang', 'it', `${n}.json`);
+  if (!existsSync(p)) fail(`missing ${p}`);
+  itPack[n] = JSON.parse(readFileSync(p, 'utf8'));
+}
+{
+  const v1 = new Set(quiz.q.filter((r) => r[COL.checked] === 1).map((r) => r[COL.qid]));
+  const missing = [...v1].filter((id) => typeof itPack.why[id] !== 'string' || !itPack.why[id].trim());
+  const extra = Object.keys(itPack.why).filter((id) => !v1.has(id));
+  if (missing.length) fail(`lang/it/why.json: ${missing.length} statements have no Italian why: ${missing.slice(0, 10).join(', ')}`);
+  if (extra.length) fail(`lang/it/why.json: ${extra.length} ids are not v1 statements: ${extra.slice(0, 10).join(', ')}`);
+  const chapters = new Set((itPack.notes.rules ?? []).flatMap((r) => r.ch ?? []));
+  const bare = quiz.chapters.map((_, i) => i).filter((i) => !chapters.has(i));
+  if (bare.length) fail(`lang/it/notes.json: no rule note for chapters ${bare.join(', ')}`);
+  if (!Object.keys(itPack.traps.classes ?? {}).length) fail('lang/it/traps.json: no trap-word classes');
+}
+
 // ---- write
 mkdirSync(OUT, { recursive: true });
 for (const n of readdirSync(OUT)) if (!KEEP.has(n)) rmSync(join(OUT, n), { recursive: true, force: true });
@@ -193,6 +213,9 @@ ${EDITION}.
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
 | \`lang/en/gloss.json\` | Italian word to English gloss, ${Object.keys(gloss).length} words | Written for this project | Project licence (MIT) |
 | \`lang/en/notes.json\` | Study notes: rules, trap words, reading tips | Written for this project | Project licence (MIT) |
+| \`lang/it/why.json\` | Why each statement is true or false, in Italian, ${Object.keys(itPack.why).length} statements | Written for this project with AI help at build time | Project licence (MIT) |
+| \`lang/it/notes.json\` | Study notes in Italian: ${itPack.notes.rules.length} rules, words, reading tips | Written for this project with AI help at build time | Project licence (MIT) |
+| \`lang/it/traps.json\` | Trap-word help in Italian | Written for this project with AI help at build time | Project licence (MIT) |
 
 The ministry's own figure images are not in this repository. \`content/img/\` is a local-only fallback (git-ignored) for figures whose SME check is open; public builds use the SVGs only.
 
@@ -240,6 +263,7 @@ const counts = {
   svg: svgs.size,
   meaning: Object.keys(en).length,
   why: Object.keys(why).length,
+  whyIt: Object.keys(itPack.why).length,
   gloss: Object.keys(gloss).length,
   files: files.length,
   bytes,
@@ -264,7 +288,7 @@ writeJson('manifest.json', { edition: EDITION, ...(listCheck ?? {}), counts, fig
 // ---- report
 console.log(`build-content: ${BANK} -> ${OUT}`);
 console.log(`  rows ${counts.rows} (unique ids ${counts.ids}, duplicate-id rows ${counts.duplicateIdRows}); verified ${counts.verified}, unverified ${counts.unverified}`);
-console.log(`  chapters ${counts.chapters}, figures ${counts.figures} (svg ${counts.svg}, png fallback ${fallback.length}, copied ${copied}), meaning ${counts.meaning}, why ${counts.why}, gloss ${counts.gloss}`);
+console.log(`  chapters ${counts.chapters}, figures ${counts.figures} (svg ${counts.svg}, png fallback ${fallback.length}, copied ${copied}), meaning ${counts.meaning}, why ${counts.why}, why.it ${counts.whyIt}, gloss ${counts.gloss}`);
 console.log(`  ${counts.files} files, ${(bytes / 1048576).toFixed(2)} MB`);
 const open = Object.entries(gaps).filter(([, v]) => v.length);
 for (const [k, v] of open) console.log(`  gap ${k}: ${v.length}: ${v.slice(0, 10).join(', ')}${v.length > 10 ? ', ...' : ''}`);

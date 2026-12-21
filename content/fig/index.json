@@ -3680,23 +3680,23 @@
    "note": "A (north) turns left, S truck (south) straight, R truck (east) turns left, E (west) straight. Give-way signs and shark teeth only on the E and R arms, so A and S keep priority. Order S, A, E, R holds for all 11 statements."
   },
   "657": {
-   "it": "Incrocio a Y: R da destra svolta verso il braccio in basso a sinistra, A dal braccio in basso a destra va a sinistra, C dal braccio in basso a sinistra va a destra",
-   "en": "Y-junction: R from the right turns into the lower-left arm, A from the lower-right arm goes left, C from the lower-left arm goes right",
+   "it": "Incrocio con cinque bracci: R da destra e A dal braccio in basso a destra vanno nel braccio in basso a sinistra; C dal braccio in basso a sinistra va verso destra",
+   "en": "Junction with five arms: R from the right and A from the lower-right arm go into the lower-left arm; C from the lower-left arm goes right",
    "mustShow": [
-    "vehicles R, A, C",
+    "vehicles R (right arm), A (lower-right arm), C (lower-left arm)",
     "no signs (right-hand rule)",
-    "paths with arrowheads"
+    "arrowheads: R and A into the lower-left arm, C to the right"
    ],
    "check": "fixed",
    "note": "Fixed: A's path ended in the west arm; the source sends A into the lower-left arm. Redrawn to match (same path as D in 663). Answers were R, A, C in both versions; now R has a free right, A has R on its right, C has A on its right and A crosses C's path."
   },
   "659": {
-   "it": "Incrocio a Y: R da destra svolta verso il braccio in basso a sinistra, A dal braccio in basso a destra va a sinistra, C dal braccio in basso a sinistra va a destra",
-   "en": "Y-junction: R from the right turns into the lower-left arm, A from the lower-right arm goes left, C from the lower-left arm goes right",
+   "it": "Incrocio con cinque bracci: R da destra e A dal braccio in basso a destra vanno nel braccio in basso a sinistra; C dal braccio in basso a sinistra va verso destra",
+   "en": "Junction with five arms: R from the right and A from the lower-right arm go into the lower-left arm; C from the lower-left arm goes right",
    "mustShow": [
-    "vehicles R, A, C",
+    "vehicles R (right arm), A (lower-right arm), C (lower-left arm)",
     "no signs (right-hand rule)",
-    "paths with arrowheads"
+    "arrowheads: R and A into the lower-left arm, C to the right"
    ],
    "check": "fixed",
    "note": "Fixed, same change as 657 (identical source image): A now ends in the lower-left arm. Order R, A, C holds for all 8 statements."
@@ -4618,15 +4618,15 @@
    "note": "No entry sign, panel 'eccetto' with bus; 1 statement unchanged (true)."
   },
   "968": {
-   "it": "Discesa pericolosa 10% con pannello di autocarro lento in salita seguito da un'auto",
-   "en": "Steep descent 10% with panel showing a slow lorry on the slope followed by a car",
+   "it": "Salita ripida 10% con pannello: autocarro lento in salita seguito da un'auto",
+   "en": "Steep ascent 10% with a panel showing a slow lorry going uphill, followed by a car",
    "mustShow": [
-    "red-bordered triangle with black slope descending to the right",
+    "red-bordered triangle with black wedge rising to the right",
     "text 10%",
-    "panel with lorry on an incline and car close behind"
+    "panel with lorry going uphill and car close behind"
    ],
    "check": "pass",
-   "note": "Triangle with 10% wedge rising to the right, as in the source, and panel with slow lorry followed by a car; 1 statement unchanged (true). The drawing is right, but _batch-20.json describes it as 'discesa pericolosa / slope descending to the right': the source and the SVG show a steep ascent (salita ripida). The it/en text and mustShow of 968 in _batch-20.json should be corrected before they are used as alt text."
+   "note": "Triangle with 10% wedge rising to the right, as in the source, and panel with slow lorry followed by a car; 1 statement unchanged (true). Description corrected from descent to ascent to match the drawing."
   },
   "970": {
    "it": "Lavori stradali (triangolo a fondo giallo) con pannello verticale a freccia verso il basso (fine)",
