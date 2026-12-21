@@ -1,11 +1,24 @@
 // Journey 4: backup. Save a copy from Settings, delete all progress, restore the copy from Welcome.
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { CHECK_SIZE, firstRun, hint, tab, todaySummary, watchErrors } from './flows';
+import { CHECK_SIZE, firstRun, hint, planOf, startFirstStep, tab, watchErrors } from './flows';
 
 test('backup: export, clear, import @full', async ({ page }, info) => {
   const noErrors = watchErrors(page);
   await firstRun(page);
+
+  // one step done, so the plan holds a done step, an open one and the closed ones
+  await startFirstStep(page);
+  const go = page.getByRole('button', { name: /^(Next|Finish)$/ });
+  while (!(await page.getByRole('button', { name: 'Back to today' }).isVisible())) {
+    await page.getByRole('button', { name: 'VERO', exact: true }).click();
+    const last = (await go.textContent()) === 'Finish';
+    await go.click();
+    if (last) await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  const before = await planOf(page);
+  expect(before.length).toBeGreaterThan(2);
 
   // export
   await tab(page, 'Settings');
@@ -46,12 +59,14 @@ test('backup: export, clear, import @full', async ({ page }, info) => {
   await restore.getByRole('button', { name: 'Restore' }).click();
 
   await expect(page).toHaveURL(/#\/today$/);
-  await expect(page.getByText(todaySummary)).toBeVisible();
-  // Known defect: "Restored: N answers." does not show. Welcome saves setupDone before noteRestored(), so the route
-  // guard mounts Today before the note is written. Turn this into a plain assertion once Welcome is fixed.
-  if (!(await page.getByText(`Restored: ${answers} answers.`).isVisible())) {
-    test.info().annotations.push({ type: 'known defect', description: 'Restored: N answers. is not shown after a restore from Welcome' });
-  }
+  // the learner is told, on screen and in the live region
+  await expect(page.getByText(`Restored: ${answers} answers.`).first()).toBeVisible();
+  await expect(page.getByTestId('live-region')).toHaveText(`Restored: ${answers} answers.`);
+  // US-03, D-40: the same greeting and the same steps as before the copy was saved, also after a reload
+  expect(await planOf(page)).toEqual(before);
+  await page.reload();
+  expect(await planOf(page)).toEqual(before);
+  await expect(page.getByText(`Restored: ${answers} answers.`)).toHaveCount(0);
   // the copy carried the settings too: the tour was already done
   await expect(hint(page)).toHaveCount(0);
 

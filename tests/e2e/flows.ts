@@ -78,7 +78,14 @@ export async function result(page: Page): Promise<void> {
   await expect(page.getByText('Every number here is an estimate.')).toBeVisible();
 }
 
-export const todaySummary = /^Today: \d+ steps?, about \d+ minutes$/;
+export const todaySummary = /^\d+ steps?, about \d+ minutes$/;
+
+/** Today as the learner sees the route: the greeting line and every step with its state, reason and size. */
+export async function planOf(page: Page): Promise<string[]> {
+  await expect(page.getByText(todaySummary)).toBeVisible();
+  const steps = page.getByRole('list', { name: "Today's steps" }).getByRole('listitem');
+  return [(await page.getByText(todaySummary).textContent()) ?? '', ...(await steps.allTextContents())];
+}
 
 export async function toToday(page: Page): Promise<void> {
   await page.getByRole('button', { name: "See today's plan" }).click();
@@ -133,7 +140,7 @@ export const EN: SessionWords = { wrong: /^Not right\. The answer is FALSO\.$/, 
 export const IT: SessionWords = { wrong: /^Non è giusto\. La risposta è FALSO\.$/, next: 'Avanti' };
 
 /** The verdict line under the answer buttons, after an answer in practice. */
-export const verdict = (page: Page): Locator => page.getByText(/^(Correct\.|Not right\.|Giusto\.|Non è giusto\.) /);
+export const verdict = (page: Page): Locator => page.locator('main').getByText(/^(Correct\.|Not right\.|Giusto\.|Non è giusto\.) /);
 
 /**
  * In a practice session, answer VERO until a statement turns out to be false (a wrong answer).

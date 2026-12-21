@@ -13,7 +13,7 @@ test('practice with wrong answers shows the verdict and Why @smoke', async ({ pa
   while (withWhy < 2) {
     expect(await answerUntilWrong(page, EN), 'the block ended before two wrong answers with a Why').toBe(true);
     wrong++;
-    await expect(page.getByText(EN.wrong)).toBeVisible();
+    await expect(page.locator('main').getByText(EN.wrong)).toBeVisible();
     // VERO stays pressed and the answers are locked
     const vero = page.getByRole('button', { name: 'VERO', exact: true });
     await expect(vero).toHaveAttribute('aria-pressed', 'true');
@@ -41,7 +41,7 @@ test('practice with wrong answers shows the verdict and Why @smoke', async ({ pa
   await tab(page, 'Mistakes');
   await expect(page).toHaveURL(/#\/mistakes$/);
   await expect(page.getByText('No mistakes yet. They appear here after your first practice.')).toHaveCount(0);
-  const toReview = page.getByText(/^\d+ to review$/).first();
+  const toReview = page.getByText(/^\d+ (to review today|mistakes?)$/).first();
   await expect(toReview).toBeVisible();
   const n = Number((await toReview.textContent())?.match(/^\d+/)?.[0]);
   expect(n).toBeGreaterThanOrEqual(1);

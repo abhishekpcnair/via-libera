@@ -9,7 +9,7 @@ test('language switch to Italian @full', async ({ page }) => {
 
   await tab(page, 'Settings');
   const lang = page.getByRole('group', { name: 'Language' });
-  await lang.getByRole('radio', { name: 'Italiano' }).check();
+  await lang.getByRole('radio', { name: 'Italiano' }).click(); // not check(): the radio follows once the choice is saved
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await expect(page.getByRole('group', { name: 'Lingua' }).getByRole('radio', { name: 'Italiano' })).toBeChecked();
@@ -22,7 +22,7 @@ test('language switch to Italian @full', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
 
   await tab(page, 'Oggi');
-  await expect(page.getByText(/^Oggi: \d+ (tappa|tappe), circa \d+ minuti$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ (tappa|tappe), circa \d+ minuti$/)).toBeVisible();
   await startFirstStep(page);
   await expect(page.getByRole('button', { name: 'VERO', exact: true })).toBeVisible();
   expect(await answerUntilWrong(page, IT), 'no wrong answer in the block').toBe(true);
