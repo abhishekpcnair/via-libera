@@ -1,0 +1,308 @@
+[English](../UI-SPEC.md) · **Italiano**
+
+# Via Libera: specifica dell'interfaccia (concordata nel round 1)
+
+Responsabile: UX. Fonte: `PLAN.md`, sezione "UI redesign". Fonte dei token: il blocco `:root` di `patente-web.html` (righe 8–75). Le domande aperte sono state chiuse in `DECISIONS.md` (D-nn qui sotto); la sezione 13 riporta le risposte.
+
+Nota sulla traduzione: le stringhe dell'interfaccia tra virgolette restano come nell'originale. Dove l'originale dà la coppia EN / IT, sono riportate entrambe; le stringhe solo in inglese sono il testo dell'interfaccia inglese e non sono tradotte qui.
+
+## 1. Direzione
+
+- Un istruttore di guida calmo seduto accanto a te. Carta calda, inchiostro scuro, parole semplici.
+- Nessun aspetto istituzionale: niente blu ministeriale, stemmi, tricolore o forme da timbro.
+- La striscia di strada è l'unico segno del marchio: una banda d'asfalto di 6px con la linea di mezzeria tratteggiata lungo il bordo superiore della finestra, e la stessa strada disegnata in grande in Progressi.
+- Una cosa per schermata. Una colonna da 720px. Un solo pulsante pieno.
+
+## 2. Token
+
+### Invariati (chiaro / scuro)
+
+| Gruppo | Token |
+|---|---|
+| Superfici | `--ground` #F4F1EA / #1B2126 · `--panel` #FCFAF6 / #252D34 · `--panel-2` #F7F4EE / #2A333B · `--sunk` #EAE5DA / #303A43 |
+| Testo | `--ink` #23282C / #E2E6E8 · `--ink-2` #4A5257 / #B4BCC1 · `--ink-3` #656C70 / #9AA4AA (mai su `--sunk`) |
+| Linee | `--line` #E0DACD / #36404A · `--line-2` #C9C1B1 / #46525D · `--line-ctl` #8F8778 / #6F7B84 |
+| Significato | `--rosso` #B23A42 / #F0908F · `--rosso-w` #F8E8E6 / #3B2A2D · `--verde` #155239 / #95E6C1 · `--verde-w` #E3F0E7 / #22392F · `--verde-half` #86B9A0 / #3F7F63 · `--blu` #2F5F93 / #93B8EA · `--blu-w` #E7EEF6 / #25323F · `--giallo` #7E5E12 / #E5C26E · `--giallo-w` #F6EBD0 / #3A3322 |
+| Strada | `--asphalt` #3C4247 / #12171B · `--dash` #EDEFEC / #3A444D · `--road-verde` #2F7D5B / #6FC9A0 |
+| Evidenziazioni | `--mark-neg` #F9DC8C / #5A4A17 · `--mark-neg-ink` ink / #F3E9C8 · `--mark-abs` = `--blu` |
+| Pulsanti | `--btn-bg` = `--ink` · `--btn-fg` = `--panel` (scuro: `--ground`) · `--scrim` |
+| Spaziature | `--s-1`…`--s-8`: 4, 8, 12, 16, 24, 32, 48, 64px |
+| Raggi, ombre | `--r-1` 4 · `--r-2` 8 · `--r-3` 12 · `--r-pill` 999 · `--shadow-1`, `--shadow-2`, `--shadow-3` |
+| Tipografia | `--fz` 1 / 1.125 / 1.25 (le 3 dimensioni del testo) · `--fs-min` 14 · `--fs-meta` 15 · `--fs-body` 17 · `--fs-s` 18 · `--fs-title` 19 · `--fs-ans` 19 · `--fs-stop` 24 · `--fs-head` 30 · `--fs-num` 40 · `--fs-q` 29 · `--fs-q-en` 19 · `--lh-tight` 1.2 · `--lh-ui` 1.5 · `--lh-read` 1.5 |
+| Font | `--ui` Archivo · `--serif` Source Serif 4 (entrambi ospitati in locale, file statici, solo pesi 400 e 600) |
+| Curve di animazione | `--e-out`, `--e-inout` |
+
+### Modificati o aggiunti
+
+| Token | Valore | Perché |
+|---|---|---|
+| `--t-1` | 150ms (era 120) | Limite inferiore della regola 150–200 ms |
+| `--t-2` | 200ms (invariato) | Limite superiore |
+| `--t-3`, `--t-4`, `--e-in` | rimossi | Niente animazioni lunghe o di uscita |
+| `--fs-q-short` | `calc(24px*var(--fz))` | Dimensione della domanda quando l'altezza della finestra è ≤ 700px |
+| `--col` | 720px | L'unica colonna |
+| `--focus` | `var(--ink)` | Anello da 2px, scostamento 2px. Non blu, perché il blu significa aiuto |
+| `--tap` / `--tap-ans` | 44px / 56px | Altezze minime delle aree cliccabili |
+| alias `--shadow` | rimosso | Usare direttamente `--shadow-1` |
+
+Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layout fluido di ripiego (sezione 4): utilizzabile, non rifinito.
+
+**Contrasto**: un test legge i token e verifica 4.5:1 per il testo e 3:1 per i controlli e la grafica con significato. Oggi tre coppie grafiche non passano (`--verde-half` su `--panel` in entrambi i temi, `--road-verde` su `--asphalt`); l'avanzamento sulla strada e le mezze barre ricevono un segnale non cromatico (spunta, motivo o etichetta), oppure token più scuri.
+
+### Regole sui colori
+
+- VERO e FALSO: stessa dimensione, stesso riempimento `--panel`, stesso bordo `--line-ctl`, testo `--ink`. Mai verdi o rossi, né prima né dopo.
+- `--verde` e `--rosso` compaiono solo in un esito (esito dell'esercizio, righe del riepilogo, pallini della simulazione dopo la consegna, riga superato/non superato).
+- `--blu` significa solo aiuto: Perché, significato in inglese, glossario, regole, suggerimenti, link all'Aiuto. Mai un pulsante principale, mai un anello di focus.
+- `--giallo` significa "controlla questo": l'avviso sull'obiettivo, la scheda del backup, il timer dei 5 minuti.
+- `--mark-neg` evidenzia le parole trappola, e solo dopo la risposta.
+- Il colore non è mai l'unico segnale: ogni esito ha un'icona e una parola; la risposta scelta ha un bordo da 3px e una spunta.
+
+## 3. Navigazione
+
+- Barra superiore sotto la striscia di strada, 56px: logotipo a sinistra, poi **Today · Practice · Mistakes · Progress**, ingranaggio a destra. IT: **Oggi · Esercizi · Errori · Progressi**, ingranaggio = Impostazioni.
+- Scheda di navigazione corrente: testo `--ink` e sottolineatura da 2px. Nessuna icona sulle schede di navigazione.
+- Errori ha due sotto-schede: **Mistakes | Words** (Errori | Parole).
+- Le Impostazioni contengono Aiuto e informazioni (Help & About).
+- Durante il test iniziale, gli esercizi e la simulazione, la barra è sostituita da una barra di sessione da 48px: testo di avanzamento a sinistra, uscita a destra. La simulazione mostra il timer al centro.
+- **Esercizi e test iniziale**: l'uscita è **Pause** (Pausa). Apre un pannello: "Continue" (pieno) e "Stop for now". Nel test iniziale, da 25 risposte in su, il pannello offre anche "See my result now" (5.3). I progressi sono sempre salvati. Esc equivale a Pausa.
+- **Simulazione**: non c'è pausa. L'uscita è **Leave the mock** (Esci dalla simulazione), con una sola conferma (5.7). Esc apre la stessa conferma.
+- Al primo avvio la barra non mostra le schede di navigazione finché non si vede il Risultato o non si interrompe il test iniziale.
+- **Indietro** non perde mai risposte e non apre mai una finestra di dialogo: porta a Oggi, e Oggi mostra "Continue".
+- Una seconda finestra dell'app mostra un solo riquadro con il messaggio: "Via Libera is already open in another window." [Try again]. Dopo un aggiornamento dell'app in un'altra scheda del browser: "Reload to continue." [Reload].
+
+## 4. Regole di layout per ogni schermata
+
+- Colonna da 720px, centrata, su `--ground`. Schede su `--panel` con `--line` e `--r-3`.
+- **1280×800**: 48px di margine superiore sotto la barra, 24px tra le schede, domande a `--fs-q`.
+- **Layout basso (altezza ≤ 700px, es. 1024×640)**: 24px di margine superiore, 16px tra le schede, domande a `--fs-q-short`, titoli di pagina a 24px, striscia di strada a 4px. È il caso normale nell'app Windows (finestra 1100×680), quindi va progettato per primo.
+- **Layout stretto (larghezza < 720px)**: una colonna fluida con margini laterali da 16px, la figura sopra la domanda, le schede di navigazione vanno a capo su una seconda riga. Nessun componente nuovo. Utilizzabile, non rifinito (D-11). Sotto i 600px la schermata di benvenuto aggiunge una riga: "Via Libera is made for a computer screen. It also works here."
+- **Regola di adattamento**: prima della risposta, la domanda, la figura e i pulsanti di risposta stanno nella pagina senza scorrimento a 1280×800 e 1024×640, con tutte e 3 le dimensioni del testo. Se non ci stanno, prima si riduce la figura (minimo **180px**), poi scorre l'area della domanda; i pulsanti restano fissi. Dopo la risposta la pagina può scorrere e "Next" resta fisso.
+- Gli elementi fissi (barra di sessione, pulsanti di risposta, griglia di pallini, Next) restano fissi solo se la finestra è alta almeno 560px. Sotto quella soglia, e con zoom al 200%, la pagina scorre normalmente e niente viene tagliato o coperto.
+- **Figure**: ogni figura si apre ingrandita con un clic o Invio (Lightbox; Esc chiude). Consentito nel test iniziale, negli esercizi e nella simulazione.
+- Un solo pulsante pieno (`--btn-bg`) per schermata. Le altre azioni sono contornate o link testuali.
+- **Caricamento**: uno scheletro grigio a blocchi della colonna dopo 300ms; niente prima. Nessuno spinner.
+- **Errore**: una sola scheda nella colonna: cosa è successo, che i progressi sono al sicuro (solo se è vero) e un pulsante. Un piccolo link "Copy details" copia la versione dell'app, la schermata e il testo dell'errore (nessuna risposta).
+
+## 5. Schermate
+
+### 5.1 Benvenuto / lingua
+- **Scopo**: scegliere la lingua dell'interfaccia.
+- **Layout**: striscia di strada, logotipo, una riga di promessa, due grandi pulsanti uguali "Italiano" e "English". Ognuno mostra la sua riga nella propria lingua. Sotto, in piccolo: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
+- Sotto ancora, un link testuale: **"I have a saved copy"** / **"Ho una copia salvata"**. Apre il ripristino (5.12). Un ripristino riuscito salta la configurazione e porta a Oggi.
+- **Principale**: nessun pulsante pieno; i due pulsanti della lingua sono uguali (l'unica eccezione alla regola del pulsante pieno unico).
+- **Stati**: caricamento = solo logotipo. Errore (contenuti non caricati) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
+
+### 5.2 Data e minuti
+- **Scopo**: due dati per il piano. Entrambi hanno un valore predefinito, quindi basta un clic per andare avanti.
+- **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data).
+- **Minuti al giorno**: 15 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
+- **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta.
+- **Errore**: una data passata → "Pick a date in the future." in linea.
+
+### 5.3 Test iniziale
+- **Scopo**: misurare il livello di partenza. 60 domande, nessun esito mostrato, nessun timer.
+- **Prima la scheda introduttiva**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Principale: "Begin" / "Comincia". "Begin" è disattivato, con una semplice riga di avanzamento ("Getting the pictures ready…"), finché le figure non sono sul dispositivo.
+- **Layout**: barra di sessione "12 of 60" / "12 di 60" con una sottile linea di avanzamento. Figura (se c'è) sopra la domanda a 1280×800, alta al massimo 220px; nel layout basso la figura sta a sinistra (180px) e la domanda a destra. Domanda in serif, `lang="it"`. Poi VERO e FALSO affiancati (50% ciascuno, alti 64px), e "I don't know" / "Non lo so" come pulsante contornato a tutta larghezza sotto (44px). L'etichetta "Non lo so" segue la lingua dell'interfaccia; non è una formula d'esame.
+- **Dopo un tocco**: lo stato premuto resta 150ms, poi la domanda successiva. Nessun esito, niente inglese. Un link testuale "Change my last answer" / "Cambia l'ultima risposta" torna indietro di un passo, una sola volta.
+- **Tasti**: V, F, N, solo mentre il focus è nel gruppo delle risposte (sezione 11). Nessuna indicazione sui pulsanti.
+- **Uscita** (D-03):
+  - Prima di 25 risposte: "Stop for now" porta a Oggi. Il primo passo di Oggi è "Finish the check (12 of 60)".
+  - Da 25 risposte in su: il pannello Pausa offre anche "See my result now" → Risultato, con l'etichetta "A first guess". Il primo passo di Oggi resta "Finish the check".
+  - Alla ripresa si arriva alla prima domanda senza risposta.
+- **Stati**: una figura che non si carica → la domanda viene sostituita con un'altra; non si registra nulla.
+
+### 5.4 Risultato
+- **Scopo**: dire a che punto è chi studia e cosa succede dopo. Tutti i numeri sono stime.
+- **Layout**, dall'alto in basso:
+  1. Titolo, come intervallo finché l'intervallo è più ampio di 2 errori: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." Con un intervallo stretto: "about 7 errors" / "circa 7 errori". Sopra 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  2. Se il test iniziale è stato interrotto prima: l'etichetta "A first guess" / "Una prima stima" e "Finish the check for a better one."
+  3. "Likely weak so far" / "Probabili punti deboli": fino a tre capitoli come righe, ciascuna con una barra ("2 of 5 right"). Un capitolo compare solo con almeno 3 risposte e 2 sbagliate. Se non ce ne sono: "No clear weak topic yet."
+  4. Ore: "A first guess: 14 to 24 hours of study to be ready." Nessun numero singolo e nessuna data prima di 5 giorni di studio.
+  5. Frase sull'obiettivo, una tra: "At 30 minutes a day you could be ready between early March and April." · "Your date looks reachable." · "Your date looks hard to reach. We will check again after a few days of study." Nessuna scheda di avviso in questa schermata.
+  6. Righe fisse: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni." e "At the exam, a blank answer counts as an error." / "All'esame, una risposta lasciata in bianco conta come errore."
+- **Principale**: "See today's plan" / "Vedi il piano di oggi". I suggerimenti compaiono nella schermata successiva.
+- Nel layout basso, le voci 3 e 4 stanno su due colonne dentro la colonna da 720px.
+
+### 5.5 Oggi
+- **Scopo**: il percorso del giorno.
+- **Layout**: riga di saluto con quello che resta oggi ("Today: 3 steps, about 30 minutes"). Le risposte del test iniziale contano per il primo giorno. Un percorso verticale numerato (la strada, disegnata come una linea con le fermate). Solo il passo successivo è una scheda aperta: titolo, motivo in una riga, quantità e durata ("10 statements, about 4 minutes") e il pulsante pieno. I passi fatti si riducono a una riga con la spunta; i passi successivi sono righe chiuse in `--ink-3`.
+- **Riga del motivo**: una frase per ogni codice motivo (sezione 6), senza decimali. Esempio: "Right of way: your weakest topic. 2 questions in the exam."
+- **Tipi di passo**: blocco di esercizi · errori da ripassare · simulazione · "Rules for this topic" (5.13) · "Finish the check (12 of 60)".
+- **Principale**: "Start" / "Inizia", oppure "Continue" / "Continua" quando un passo è a metà (per una simulazione: "Continue: 12 minutes left").
+- **Vuoto (tutto fatto)**: "Done for today. See you tomorrow." con un solo link contornato "Practise more". Nessun pulsante pieno.
+- **Riga del ritmo** (una volta, dopo 5 giorni di studio, quando si studia meno del previsto): "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April." con le opzioni dell'obiettivo (5.11).
+- **Bentornato** (dopo 7 o più giorni di inattività): "Welcome back. Your plan is updated for today." Nessun conteggio dei giorni saltati.
+- **Spazio avvisi**: al massimo un avviso, sotto il percorso. Priorità: avviso sull'obiettivo (5.11) → "New version ready" [Update] → scheda del backup → scheda di installazione. Nessuno il primo giorno o mentre i suggerimenti sono aperti. Un avviso chiuso non torna per almeno 7 giorni.
+  - **Scheda del backup** (`--giallo-w`): "Save a copy of your progress" [Save a copy] [Not now]. La prima volta dopo 3 giorni di studio (dopo il primo giorno completato se il browser può cancellare i dati salvati), poi ogni mese.
+  - **Scheda di installazione**: "Use Via Libera like an app" [Install] [Not now]. Solo dopo 3 giorni di studio; "Not now" la toglie per sempre.
+  - **Avviso sui contenuti** (raro, insieme a un aggiornamento): una frase, mostrata una volta.
+- **Riga offline** (discreta, non è un avviso): "Getting ready to work without internet…" finché il download non è completo, poi "Ready to use without internet." una volta.
+- **Errore**: piano non costruito → "We could not build today's plan. Your progress is safe." [Try again].
+
+### 5.6 Esercizi (sessione ed esercizio libero)
+- **Scopo della scheda Esercizi**: esercitarsi fuori dal piano. Tre scelte, ciascuna in un riquadro: "What the coach suggests" (piena), "Choose a topic", "Full mock exam".
+- **Layout della sessione**: come il test iniziale, senza "Non lo so". Barra di sessione: "8 of 10" e il motivo del blocco.
+- **Risposta scelta**: bordo `--ink` da 3px e un'icona con la spunta (`aria-pressed`); non cambia colore.
+- **Pannello dell'esito**: scorre in vista sotto i pulsanti (senza spostarli). Riga superiore in inchiostro: icona + "Correct. The answer is VERO." / "Giusto. La risposta è VERO." su `--verde-w`, oppure "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO." su `--rosso-w`. La parola della risposta resta in italiano.
+- **Perché** (Why), dentro il pannello: aperto se la risposta è sbagliata, chiuso se è giusta. Filetto blu a sinistra. Termina con la riga fissa in piccolo "Explanation written for this app. The official answer is above." / "Spiegazione scritta per questa app. La risposta ufficiale è qui sopra."
+- **Senza Perché** (nascosto da chi studia o ritirato): "No explanation yet." / "Nessuna spiegazione per ora."
+- **Solo per chi usa l'inglese**: "English meaning" dentro il pannello dell'esito, con la stessa riga fissa; le parole del glossario si possono toccare dopo la risposta. Chi usa l'italiano: spiegazione delle parole trappola e "Add to my words" al tocco.
+- **"This explanation looks wrong"**: un piccolo link alla fine del Perché. Apre un pannello:
+  - "Hide this explanation for me" (pieno; nulla lascia il dispositivo).
+  - "Tell us on GitHub (needs a free account)". Sotto: "This sends: the question number, the language and the app version."
+- **Principale**: "Next" / "Avanti"; il focus passa lì dopo la risposta. Ultimo elemento: "Finish". Scheda finale: "10 done, 8 correct" ed esattamente un pulsante per tornare a Oggi (o al passo successivo).
+
+### 5.7 Simulazione d'esame
+- **Conferma**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Principale: "Start the mock" / "Inizia la simulazione".
+- **Layout**: barra di sessione con il timer (mm:ss) al centro e "Leave the mock" a destra. Area della domanda come nel test iniziale. Sotto: la griglia di 30 pallini (2 righe da 15, numerati 1–30; pieno = con risposta, anello = domanda corrente, vuoto = senza risposta); i pallini portano alla domanda. Niente "Non lo so".
+- **Risposta**: un tocco segna il pulsante come scelto e resta sulla domanda; la risposta si può cambiare. **"Next" / "Avanti" è il pulsante pieno** fino all'ultima domanda.
+- **Hand in** / Consegna: contornato finché non si è risposto a tutte e 30, poi pieno. Chiede sempre: "Hand in the mock?" oppure "4 not answered. They count as errors. Hand in?" [Go back] [Hand in].
+- **Leave the mock**: "The mock ends and is not counted. Your answers still help the plan." [Go back] [Leave]. Una simulazione abbandonata non compare nel grafico delle simulazioni.
+- **Tempo scaduto**: consegna automatica, con un breve avviso.
+- **App chiusa a metà simulazione**: il tempo continua a scorrere. Riaperta in tempo → Oggi mostra "Continue: 12 minutes left". Riaperta troppo tardi → "Time ran out while the app was closed. This mock is not counted."
+- Aiuto in inglese e Perché sono disattivati. Una figura che non si carica mostra "Figure not available"; si può comunque rispondere alla domanda.
+
+### 5.8 Riepilogo
+- **Layout**: esito a parole: "Passed: 2 errors." / "Superato: 2 errori." oppure "Not passed: 6 errors. You pass with 3 at most." / "Non superato: 6 errori. Si passa con al massimo 3." Una volta, in piccolo, solo in IT: "(all'esame: idoneo / respinto)". Poi la riga fissa "To be safe, aim for about 2 errors or fewer in your mocks." Poi le domande sbagliate, ciascuna con la risposta corretta e il Perché chiuso. Poi una riga sull'argomento più debole.
+- **Principale**: un solo passo successivo, scelto dal motore: "Practise these 6" oppure "Back to today".
+- **Vuoto**: nessun errore → "No errors. Nothing to review."
+
+### 5.9 Errori | Parole
+- **Errori**: raggruppati per argomento; argomenti ordinati per peso all'esame × errori aperti; righe per data di ripasso. Ogni riga: domanda (2 righe), ultima risposta, un'etichetta "due today", oppure "new to you" per le domande a cui nel test iniziale si è risposto "Non lo so". Una riga in alto: "34 learned" (errori chiusi). Principale: "Practise due mistakes (12)". Vuoto: "No mistakes yet. They appear here after your first practice."
+- **Parole** (IT: "Parole che non conosco"): parola, significato (EN) o nota personale (IT), la domanda da cui viene. Principale: "Review words". Vuoto: "Tap a word after answering to keep it here."
+
+### 5.10 Progressi
+- **Layout**: (1) la strada con sei fermate: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). La fermata corrente è segnata con spunta ed etichetta, non solo con il colore, con una riga su cosa fa avanzare. "Test iniziale" si raggiunge quando il test iniziale è finito, o interrotto con 25 risposte o più. (2) Stato dell'obiettivo, una frase; dice sempre la verità, anche dopo "Keep my plan". (3) Grafico delle simulazioni: errori per simulazione rispetto a una linea a 3; le simulazioni abbandonate non compaiono. (4) Barre degli argomenti, prima i più deboli: "6 of 10 right" e il peso all'esame ("2 questions in the exam"). Una barra apre "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
+- **Prenota l'esame** mostra: "To be safe, aim for about 2 errors or fewer in your mocks."
+- **Principale**: "Go to today's plan".
+- **Vuoto**: il grafico mostra "Your first mock appears here." Nel layout basso la strada è orizzontale e alta 96px.
+- Nessun titolo con la percentuale di probabilità di superare l'esame, da nessuna parte.
+
+### 5.11 Avviso sull'obiettivo (scheda in Oggi e in Progressi; mai nelle Impostazioni, mai nel primo Risultato)
+- `--giallo-w`. "At 30 minutes a day you will not be ready by 12 March."
+- Uno o due pulsanti, di pari peso:
+  - "Study 50 minutes a day" / "Studia 50 minuti al giorno": solo quando il nuovo totale è 120 o meno. Cambia i minuti.
+  - "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile", con la nota "Your driving school can tell you if this is possible." / "La tua autoscuola ti dice se è possibile." Cambia solo la data salvata nell'app.
+- Link testuale: "Keep my plan" / "Tieni il mio piano". Dopo, la scheda si riduce alla riga di stato dell'obiettivo in Progressi e torna dopo 7 giorni o quando lo scarto cresce di 10 minuti al giorno o più.
+- L'obiettivo non viene mai abbassato.
+- **Data passata**: "Your exam date has passed." [Set a new date].
+- **Nessuna data**: Progressi dice "At this pace you are ready between 10 March and 2 April."
+
+### 5.12 Impostazioni
+- Ordine: Lingua · Dimensione del testo (Normale, Grande, Più grande) · Tema (Come il sistema, Chiaro, Scuro) · Minuti al giorno (selettore, da 10 a 120 a passi di 5) · Data dell'esame · Scorciatoie da tastiera (attive/disattivate) · Backup (Salva una copia / Ripristina da una copia) · Aiuto e informazioni · Azzera.
+- Le modifiche valgono subito; nessun pulsante Salva. Un discreto "Saved" compare nell'area live.
+- **Salva una copia**: il file si chiama `via-libera-2027-03-03.json`. Dopo: "Saved in your Downloads folder as via-libera-2027-03-03.json. To bring it back: Settings, then Restore from a copy."
+- **Ripristina** mostra cosa contiene il file ("412 answers, last one on 3 March") prima di unirlo. Non sostituisce mai. Messaggi:
+  - "This is not a Via Libera copy. Nothing was changed."
+  - "This copy comes from a newer version of the app. Update the app first. Nothing was changed."
+  - "Restored. 2 study sessions could not be read and were left out."
+  - "Restored: 412 answers."
+- **Azzera** è l'ultima voce, contornata in `--rosso`. Il pulsante pieno della finestra di dialogo è "Save a copy first"; per azzerare si digita RESET o CANCELLA (maiuscole o minuscole).
+- **Aiuto e informazioni**: come funziona (e "Show the hints again"), i tasti, un solo utente per profilo del browser, come spostare i progressi tra l'app web e l'app Windows, fonti e licenze, "non affiliata al Ministero", la data in cui è stato controllato l'elenco delle domande d'esame, privacy, contatti.
+- **Scarica l'app Windows** (solo web, nell'Aiuto): (1) "Use it like an app" (installazione dal browser). (2) Un pulsante per l'ultimo programma di installazione. Poi i passaggi in testo, ciascuno con un'immagine disegnata senza testo: l'avviso di download del browser ("Keep", poi "Keep anyway"), poi l'avviso di Windows ("More info", poi "Run anyway"). Una riga: "The installer may download a Windows component once, so stay connected while it installs."
+
+### 5.13 Regole di questo argomento
+- **Scopo**: leggere le brevi note sulle regole di un capitolo. Si arriva da un passo di Oggi e da una barra degli argomenti in Progressi.
+- **Layout**: titolo del capitolo; una regola per scheda (da 2 a 4 schede), nella lingua dell'interfaccia, con la riga fissa "scritta per questa app". Barra di sessione "2 of 3".
+- **Principale**: "Next" / "Avanti"; all'ultima scheda "Done" → torna da dove si era partiti.
+- **Vuoto**: un capitolo senza note non viene mai proposto.
+
+## 6. Stringhe chiave
+
+| EN | IT |
+|---|---|
+| Today · Practice · Mistakes · Progress | Oggi · Esercizi · Errori · Progressi |
+| Knowledge check | Test iniziale |
+| Mock exam | Simulazione d'esame |
+| Start / Continue / Next / Pause | Inizia / Continua / Avanti / Pausa |
+| Hand in / Leave the mock | Consegna / Esci dalla simulazione |
+| Why? | Perché? |
+| I don't know | Non lo so |
+| Words I don't know | Parole che non conosco |
+| Save a copy / Restore | Salva una copia / Ripristina |
+| I have a saved copy | Ho una copia salvata |
+| You pass with 3 errors at most | Si passa con al massimo 3 errori |
+| Your progress is safe | I tuoi progressi sono al sicuro |
+| Rules for this topic | Regole di questo argomento |
+
+**Codici motivo** (una frase ciascuno; `{topic}` è il nome del capitolo):
+
+| Code | EN | IT |
+|---|---|---|
+| `share`, rank 1–3 | {topic}: your weakest topic. 2 questions in the exam. | {topic}: il tuo punto più debole. 2 domande all'esame. |
+| `share`, other | {topic}: you often get this wrong. | {topic}: qui sbagli spesso. |
+| `due` | Mistakes that are due again today. | Errori da ripassare oggi. |
+| `explore` | {topic}: we have not seen enough of this yet. | {topic}: l'abbiamo visto ancora poco. |
+| `contrast` | {topic}: similar sentences, different answers. | {topic}: frasi simili, risposte diverse. |
+| `mock` | Time for a full mock exam. | È ora di una simulazione completa. |
+| `rules` | {topic}: read the rules again. | {topic}: rileggi le regole. |
+| `check` | Finish the check for a better plan. | Finisci il test iniziale per un piano migliore. |
+
+## 7. Regole bilingui
+
+- L'interfaccia è tutta in IT o tutta in EN. Il cambio è immediato e conserva tutti i progressi.
+- Le domande, VERO e FALSO sono sempre in italiano, in entrambe le lingue, e portano `lang="it"`. "Non lo so" segue la lingua dell'interfaccia.
+- In italiano si dice "domande"; in inglese "statements".
+- Chi usa l'inglese riceve il significato in inglese, il glossario e il Perché in inglese, solo dopo aver risposto, mai nel test iniziale o in una simulazione.
+- Chi usa l'inglese vede i nomi dei capitoli in inglese con il nome italiano: "Right of way (Precedenza e incroci)". I titoli dei sottoargomenti restano in italiano con `lang="it"`.
+- Chi usa l'italiano riceve il Perché in italiano semplice e le spiegazioni delle parole trappola.
+- In italiano si dà del tu. I layout devono reggere stringhe più lunghe del 35% rispetto all'inglese. Nessun testo nelle immagini.
+- Date e numeri seguono la lingua dell'interfaccia ("12 March" / "12 marzo").
+
+## 8. Suggerimenti del primo avvio
+
+Tre suggerimenti in linea in Oggi, alla prima visita dopo il Risultato. Ognuno è un piccolo blocco con filetto blu accanto alla cosa che spiega, chiuso con "Got it" / "Ho capito". Nessuno sfondo oscurato, nessun blocco del focus (focus trap), niente viene attenuato.
+
+1. Sotto il passo aperto: "This is your next step. Do the steps in order."
+2. Sotto la riga del motivo: "This says why the coach chose it."
+3. Sotto la scheda di navigazione Progressi: "Here you see how close you are to the exam."
+
+Non ricompaiono più; "Show the hints again" si trova nell'Aiuto. Nessun avviso viene mostrato mentre un suggerimento è aperto.
+
+## 9. Regole di scrittura
+
+- Parole semplici, frasi brevi, seconda persona. Niente codici, sigle, termini del modello, decimali o percentuali di "probabilità di superare l'esame".
+- I numeri sono concreti: "circa 7 errori", "da 14 a 24 ore", "12 da ripassare oggi". Sempre "circa" o un intervallo per le stime.
+- In inglese si dice "statements"; in italiano "domande". Si dice "mock", non "simulation test"; "mistakes", non "errors log".
+- I pulsanti sono verbi. Ogni passo concluso finisce con esattamente un pulsante "avanti".
+- Nessun rimprovero e nessun incitamento: niente punti esclamativi, niente serie di giorni consecutivi, niente "Bravo".
+- Gli errori dicono cosa è successo, se i progressi sono al sicuro e cosa fare.
+- I testi di aiuto (Perché, significato, note, regole) sono sempre indicati come scritti per questa app; la risposta ufficiale è mostrata a parte, in inchiostro.
+
+## 10. Animazioni
+
+- Si muovono solo due cose: l'esito (dissolvenza e scorrimento di 8px, `--t-2`, `--e-out`) e il cambio di passo (dissolvenza incrociata, `--t-1`).
+- Niente coriandoli, contatori, pulsazioni, luccichii o transizioni di pagina.
+- `prefers-reduced-motion`: tutto è istantaneo. Non c'è un interruttore delle animazioni nelle Impostazioni.
+
+## 11. Accessibilità
+
+- Contrasto WCAG 2.1 AA in entrambi i temi, dimostrato da un test che legge i token (4.5:1 per il testo; 3:1 per controlli e grafica con significato).
+- Focus: anello `--focus` da 2px, scostamento 2px, sempre visibile. Ordine di tabulazione: VERO → FALSO → Non lo so → Pausa. La domanda non si raggiunge con Tab.
+- Aree cliccabili di almeno 44px; pulsanti di risposta di almeno 56px (64px di default).
+- **Tasti**: V e F (e N nel test iniziale) funzionano solo mentre il focus è dentro il gruppo delle risposte. "Scorciatoie da tastiera" nelle Impostazioni li disattiva. I tasti sono elencati nell'Aiuto, non sui pulsanti. Non c'è un tasto Invio globale.
+- L'esito è un'area `aria-live="polite"`, annunciata una volta per risposta; il focus passa a "Avanti" dopo la risposta. Nel test iniziale, il focus passa al titolo della nuova domanda.
+- Il timer viene annunciato quando mancano 5 minuti e 1 minuto, non ogni secondo. A 5 minuti diventa `--giallo` con un'icona a forma di orologio.
+- I pallini della simulazione hanno un nome ("Statement 12, answered") e si raggiungono con un solo Tab; tra un pallino e l'altro ci si sposta con i tasti freccia.
+- Tutto funziona con la sola tastiera (Tab e Invio) e con zoom al 200%.
+- **Figure**: portano un'etichetta neutra ("Figure" / "Figura") nella v1. Alle domande con figura non si può rispondere con il solo lettore di schermo; l'Aiuto lo dice. Figure descritte e lettura ad alta voce sono nel backlog dopo la v1 (D-12).
+- L'impostazione della dimensione del testo scala tutti i token `--fs-*`.
+
+## 12. Eliminato dalla vecchia app
+
+Le schede del mazzo (Drill, Fix, Cards, Chapters, Add) · le etichette K/C/L/R/D · il pallino di stato e i messaggi di sincronizzazione · Revenge Round e la terminologia SIDA · la funzione per incollare immagini · i filtri degli esercizi · il titolo con la percentuale di probabilità di superare l'esame · l'interruttore del tema nell'intestazione (spostato nelle Impostazioni) · Oggi a due colonne con anello e pannello laterale · gli esami personali passati · il tour in finestra modale · il pulsante Salta nella configurazione.
+
+## 13. Domande aperte: chiuse nel round 1
+
+| OQ | Risposta | Decisione |
+|---|---|---|
+| OQ1 layout per telefono | Un unico layout fluido di ripiego sotto i 720px; utilizzabile, non rifinito | D-11 |
+| OQ2 pausa nella simulazione | Nessuna pausa; il tempo scorre; "Leave the mock" | D-34 |
+| OQ3 tasti | Solo dentro il gruppo delle risposte; si possono disattivare | D-35 |
+| OQ4 "Non lo so" negli esercizi | No, solo nel test iniziale | D-06 |
+| OQ5 tema | "Come il sistema" è il valore predefinito | D-38 |
+| OQ6 testo alternativo | Etichetta neutra nella v1; figure descritte dopo la v1 | D-12 |
+| OQ7 "Non lo so" nel titolo del Risultato | Contato come risposta data a caso (giusta una volta su due), e la schermata dice che all'esame una risposta lasciata in bianco conta come errore | D-06 |
+| OQ8 test iniziale breve | No; il test da 60 domande si può interrompere da 25 risposte | D-03 |
+| OQ9 termini per l'esito | "Superato / Non superato", con i termini d'esame una volta nel riepilogo | D-38 |

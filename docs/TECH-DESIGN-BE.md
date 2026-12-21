@@ -1,3 +1,5 @@
+**English** · [Italiano](it/TECH-DESIGN-BE.md)
+
 # Tech design: back end (model, store, content, CI)
 
 Owner: Back-end engineer. Covers `src/model`, `src/store`, `tools/`, `.github/workflows`. Decisions cited as D-nn are in `DECISIONS.md`.

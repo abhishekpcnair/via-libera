@@ -1,3 +1,5 @@
+**English** · [Italiano](it/PRD.md)
+
 # Via Libera: product requirements (v1)
 
 Owner: PO. Source of scope: `docs/PLAN.md`. Settled disputes: `docs/DECISIONS.md` (D-nn below).

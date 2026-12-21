@@ -1,3 +1,5 @@
+**English** · [Italiano](it/EXAM-AND-CONTENT.md)
+
 # Exam and content (SME)
 
 Owner: SME. Numbers below were counted on `patente-src/bank/` on 20/12/2026. The SME veto applies to everything in this file. Decisions cited as D-nn are in `DECISIONS.md`.

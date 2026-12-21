@@ -1,3 +1,5 @@
+**English** · [Italiano](it/PLAN.md)
+
 # New app: a free, adaptive Patente B coach (web + Windows), built autonomously
 
 ## Context

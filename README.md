@@ -1,3 +1,5 @@
+**English** · [Italiano](README.it.md)
+
 # Via Libera
 
 A free, offline coach for the Italian driving theory exam (Patente B), in Italian or English.
@@ -36,7 +38,8 @@ Layout: `src/model` (learning engine), `src/store` (on-device storage and backup
 
 ## Attribution
 
-- Questions and figures: the Italian Ministry's official Patente B question list.
+- Questions: the Italian Ministry's official Patente B question list.
+- Figures: original drawings made for this project (MIT), checked against every question that uses them.
 - Question data from [Ed0ardo/QuizPatenteB](https://github.com/Ed0ardo/QuizPatenteB) (MIT), see `content/LICENSE-QuizPatenteB` and `content/SOURCES.md`.
 - Some help text (meanings, explanations) was written with AI help and checked by hand. The ministry text is the authority.
 

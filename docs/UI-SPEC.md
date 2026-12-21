@@ -1,3 +1,5 @@
+**English** · [Italiano](it/UI-SPEC.md)
+
 # Via Libera: UI spec (agreed in round 1)
 
 Owner: UX. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.

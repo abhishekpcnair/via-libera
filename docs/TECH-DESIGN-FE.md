@@ -1,3 +1,5 @@
+**English** · [Italiano](it/TECH-DESIGN-FE.md)
+
 # Tech design: front end
 
 Owner: Front-end engineer. Covers `src/ui`, `src/i18n`, the PWA and the Tauri shell.

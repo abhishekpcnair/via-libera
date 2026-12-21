@@ -1,0 +1,366 @@
+[English](../DECISIONS.md) · **Italiano**
+
+# Decisioni
+
+Responsabile: PO. Una voce per ogni questione chiusa. Regole: l'SME ha il veto sull'esattezza dell'esame e dei contenuti, il Tester ha il veto sui blocchi di rilascio; negli altri casi decide il PO, scegliendo l'opzione più semplice che rispetta `PLAN.md`.
+
+Id delle obiezioni: `po` B/M/m, `sme` S-nn, `ux` B/M/m, `qa` QA-nn; le obiezioni FE e BE sono indicate per argomento.
+Quando una decisione modifica `PLAN.md`, la modifica è riportata anche nell'ultima sezione di PLAN.
+
+Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (sono la specifica del testo); dove la decisione dà anche la versione italiana, sono riportate entrambe.
+
+## Round 1 (20/12/2026)
+
+### D-01 Dimensione del database e id duplicati
+- **Problema**: tre dimensioni diverse del database (6.953 / 186 esclusi; 6.984 / 146 + 9 duplicati) e una regola di build che fallisce sul database reale.
+- **Pareri**: po B1, sme S-01/S-02/S-23, ux B2, qa QA-01, FE e BE hanno ricontato e concordano con l'SME. BE aggiunge che "tenere la prima riga" sceglie in silenzio il capitolo della coppia presente nei capitoli 15 e 16.
+- **Decisione**: il database v1 ha **6.984** affermazioni = 7.139 − 146 non verificate − 9 righe duplicate. Ricontato dal PO: 3.504 vere, 2.856 nei capitoli sui segnali, 3.919 con figura. `build-content` elimina i duplicati in base a un file versionato `content-src/dedupe.json` (qid → `chapter:subtopic` mantenuto, scelto dall'SME; la coppia 15/16 resta nel capitolo 15). Fallisce su un duplicato non elencato lì o su uno con testo o risposta diversi. `content:check` verifica 6.984 righe, 25 capitoli, somma delle quote 30, 3.504 vere e nessun id duplicato. `manifest.json` registra i tre conteggi. Le Info non mostrano alcun conteggio. Il "186" di PLAN è superato.
+- **Motivo**: veto dell'SME; un solo numero, contato sul file.
+
+### D-02 Prove per la tabella delle quote
+- **Problema**: la tabella delle quote è ripresa dalla circolare sul listato 2024, che la v1 non usa; 25 delle 1.830 affermazioni raccolte dalle simulazioni non corrispondono al database.
+- **Pareri**: po M8, sme S-03 (bloccante), S-04.
+- **Decisione**: prima della v0.2 l'SME conta le affermazioni per capitolo nelle 61 schede d'esame raccolte e scrive `docs/audits/quota-<date>.md`. La tabella è accettata se almeno il 95% delle schede ha esattamente 2 affermazioni in ciascuno dei cinque capitoli e 1 negli altri; altrimenti l'SME ricava la tabella dai conteggi e la registra qui. Lo stesso file classifica le 25 affermazioni senza corrispondenza; se più di 5 sono righe escluse, lo Step 0 (ricostruzione dal PDF) diventa obbligatorio nella v0.2. L'SME conferma anche che i 25 capitoli corrispondono uno a uno agli argomenti ministeriali. Le Info indicano la fonte della tabella.
+- **Motivo**: veto dell'SME. La stima E, l'estrazione della simulazione e la selezione delle domande si basano tutte su questa tabella.
+
+### D-03 Primo avvio e uscita anticipata dal test iniziale
+- **Problema**: un test iniziale di 60 affermazioni non può rispettare "piano entro 2 minuti"; non c'è un'uscita anticipata; la protezione delle route blocca chi studia dentro il test.
+- **Pareri**: po B2, ux B1, FE, qa QA-10 vogliono tutti un'uscita dopo 25 risposte. Divergono prima delle 25: il PO va a Oggi, UX mostra una scheda "continua" con un link per saltare, FE e QA riprendono il test. sme S-19: 15 minuti sono troppo pochi per chi legge con difficoltà. SME: nessun test da 30 affermazioni.
+- **Decisione**:
+  - Nessun test breve separato (chiude OQ8). Lo stato del test è `none`, `partial` o `done`.
+  - Da 25 risposte (una per capitolo) il pannello Pausa offre "See my result now": un Risultato con un intervallo, etichettato "A first guess".
+  - Prima delle 25, "Stop for now" porta a Oggi con un piano predefinito pesato sulle quote.
+  - In entrambi i casi il primo passo di Oggi è "Finish the check (12 of 60)" finché il test non è completato.
+  - Le risposte del test contano per il primo giorno; Oggi mostra solo quello che manca (ux M5).
+  - Testo introduttivo: "about 15 to 25 minutes; you can pause". Il test non mostra mai un orologio.
+  - Criteri: al massimo 4 azioni dall'avvio alla prima affermazione del test; dopo qualsiasi uscita dal test esiste un piano. I criteri "2 minuti" e "1 minuto" sono eliminati (modifiche a PLAN v0.3).
+- **Motivo**: decisione del PO: chi studia non resta mai bloccato, e una sola regola copre ogni uscita.
+
+### D-04 Risultato: intervallo, argomenti più deboli, formulazione
+- **Problema**: un solo numero dopo 60 risposte su 656 sottoargomenti promette troppo; "i 3 argomenti più deboli" è in gran parte frutto del caso; "About 7 errors today" si legge come errori fatti oggi.
+- **Pareri**: sme S-06, ux M6, BE, po B2, qa QA-24. Regola dell'intervallo: "più largo di 2" (PO, UX, BE) oppure "3 o meno è un numero singolo" (SME, QA).
+- **Decisione**:
+  - `expected` restituisce `{mid, lo, hi}` (dal 10° al 90° percentile). L'interfaccia mostra un intervallo ogni volta che `hi − lo > 2`, qualunque sia il numero di risposte.
+  - Titolo: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." Oltre 10: "More than 10 errors. That is normal at the start."
+  - Gli argomenti deboli nel Risultato sono capitoli, formulati come "likely weak so far", mostrati solo con almeno 3 risposte e 2 errori. La v0.2 riporta quanto spesso il capitolo davvero più debole è tra i 3 mostrati; sotto il 60% il Risultato usa 6 aree fisse.
+  - Nessuna scheda di avviso sull'obiettivo nel primo Risultato; la riga dell'obiettivo è una frase semplice. La scheda può comparire in Oggi dal secondo giorno.
+  - Nessun numero di errori viene mostrato prima che il test sia completato o chiuso in anticipo.
+- **Motivo**: veto dell'SME contro le promesse eccessive; la regola più rigida sull'intervallo è anche la più semplice da testare.
+
+### D-05 Cosa significa "pronto"
+- **Problema**: il pianificatore punta a E = 1,8, le schermate dicono "3 o meno", e nessun documento definisce "pronto".
+- **Pareri**: po M1 (E ≤ 1,8 e ultime 3 simulazioni con 3 errori o meno), qa QA-24 (E ≤ 1,8, estremo superiore della fascia ≤ 3,0, 2 simulazioni su 3 superate, soglia 85%), sme S-07 (mantenere la regola della fonte per "Book the exam": 3 simulazioni di fila con 2 errori o meno in 3 giorni; dire "punta a 2").
+- **Decisione**:
+  - Obiettivo del pianificatore: E ≤ 1,8 (`targetE`, costante). "Ore per essere pronto" significa ore per raggiungerlo.
+  - "Book the exam" si raggiunge quando E ≤ 1,8, l'estremo superiore dell'intervallo è ≤ 3,0 e le ultime 3 simulazioni, in 3 giorni diversi, hanno avuto ciascuna 2 errori o meno.
+  - Ovunque si mostri la preparazione: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni."
+  - Prima di 5 giorni di studio la riga delle ore è etichettata "a first guess", con l'intervallo largo e nessuna data singola.
+  - Soglia: almeno l'85% degli studenti simulati a cui viene mostrato "Book the exam" supera una simulazione simulata.
+- **Motivo**: veto dell'SME sulla regola delle simulazioni; il Tester ha bisogno di una definizione per testare un falso "pronto".
+
+### D-06 "Non lo so" e risposte date a caso
+- **Problema**: "Non lo so" viene contato come errore, ma all'esame quella persona tirerebbe a indovinare e risponderebbe giusto una volta su due; le risposte azzeccate per caso chiudono gli errori; E è distorto.
+- **Pareri**: sme S-05/S-14/S-22, BE, ux m4, po m9, qa QA-17. BE voleva "Non lo so" anche nell'esercitazione; SME e PO: solo nel test iniziale.
+- **Decisione**:
+  - "Non lo so" aggiorna l'abilità come "non sa" e non conta mai come svista di lettura. In E e nella probabilità di superamento, P(corretta) ha un minimo di 0,5. P è limitata a [0,02, 0,98].
+  - Offerto solo nel test iniziale (chiude OQ4, OQ7). L'etichetta segue la lingua dell'interfaccia ("I don't know"); non è una dicitura dell'esame.
+  - La scheda introduttiva e il Risultato dicono: "At the exam, a blank answer counts as an error."
+  - Un errore tracciato si chiude dopo risposte giuste in 3 giorni diversi, oppure 2 giuste più 1 giusta su un'affermazione gemella con risposta opposta (e stabilità ≥ 21 giorni).
+  - Le voci "Non lo so" del test entrano nel ripasso etichettate "new to you", non come errori.
+  - Le risposte lente si valutano sul tempo per carattere; mai classificate "Hard" solo in base al tempo nelle prime 100 risposte.
+  - La formula del ricordo si sceglie nella v0.2 sul simulatore tra `R + (1−R)·σ` e `max(σ, 0.5 + 0.5·R)`, con una soglia sulle voci tracciate (D-07).
+  - La verità del simulatore include le risposte date a caso, una persona-tipo con molti "Non lo so" e una che tira a indovinare.
+- **Motivo**: veto dell'SME. L'onestà non deve essere penalizzata, ed E non deve essere ottimista sulle voci sbagliate.
+
+### D-07 Un'unica definizione delle soglie di qualità
+- **Problema**: studenti, personas, bin, guadagno del motore, data irraggiungibile e obiettivi giornalieri sono definiti in tre o quattro modi.
+- **Pareri**: po B3, sme S-15, ux M20, qa QA-03/QA-05/QA-12/QA-21, FE, BE. Tutti d'accordo su una sola tabella nella sezione 5 di TEST-PLAN. I numeri divergono (300, 500, 600 studenti; recall per la data irraggiungibile da 0,8 a "zero casi mancati").
+- **Decisione**: la sezione 5 di TEST-PLAN è l'unica definizione; PRD e TECH-DESIGN-BE vi rimandano e non riportano numeri.
+  - Personas di soglia (6): principiante, chi ritorna, chi legge con difficoltà (italiano debole), debole sui segnali, chi dimentica in fretta, irregolare. 50 studenti ciascuna (300), 30 giorni, seed fissi. Due personas che tirano a indovinare (molti "Non lo so", chi indovina) hanno come soglia ECE ≤ 0,08 e le soglie su E. Le personas di stress (prior sbagliati per una caratteristica, curva dell'oblio diversa, nessuna gerarchia) sono riportate con un limite di ECE 0,10.
+  - Il Tester è responsabile di `tests/calibration/personas.ts` e di un insieme di seed tenuto da parte e non usato per la taratura.
+  - ECE: 10 bin a massa uguale, previsioni fatte prima di ogni risposta, dalla 61ª risposta in poi: ≤ 0,05 complessivo, ≤ 0,08 per persona, ≤ 0,08 sulle sole voci tracciate. Log-loss sotto la baseline dell'accuratezza progressiva e sotto il vecchio `chapterRates`.
+  - E: |E − media di 20 simulazioni simulate| ≤ 1,5 in media; |E − E vero simulato| ≤ 1,0 in media. Le singole simulazioni sono solo riportate.
+  - Guadagno del motore: E vero più basso rispetto al port a parità di minuti, in media e in 5 personas su 6. La quota per esecuzione è riportata.
+  - Data irraggiungibile: verità = lo studente simulato, ai minuti indicati, ha un E vero sopra 1,8 alla data dell'esame. Recall ≥ 0,95, precisione ≥ 0,7, riportati per persona. Ogni caso che richiede più di 1,5 × le ore disponibili è segnalato (100%). Un mancato rilevamento in un caso unitario costruito a mano è S1.
+  - Obiettivi giornalieri: raggiunti nel 75–90% dei giorni per persona.
+  - "Book the exam": D-05.
+  - Dove: l'esecuzione delle soglie è in `release.yml` `verify` a ogni tag e in `e2e-manual.yml`; la tabella va nel riepilogo del job. La CI delle PR esegue 40 studenti, solo report, quando cambiano `src/model/**`, `content/priors.json` o `tools/simulate/**`.
+  - La v0.2 include una tabella di ablazione (motore completo, poi ogni parte disattivata). Una parte senza guadagno oltre il rumore dei seed viene disattivata per la v1 (D-22).
+- **Motivo**: veto del Tester: una soglia deve passare o fallire senza discussioni. "Zero casi mancati" non si può testare su una previsione rumorosa, quindi i casi chiari hanno la regola del 100% e gli altri un limite sul recall.
+
+### D-08 Installazione su Windows, smoke test e prova di aggiornamento
+- **Problema**: PLAN v0.6 e PRD richiedono prove di installazione, smoke test e aggiornamento su Windows; nulla installa o pilota l'app.
+- **Pareri**: po B4, qa QA-04, FE, BE d'accordo su un job Windows con installazione silenziosa e Playwright via CDP. Prova di aggiornamento: in ogni rilascio (QA), manuale alla v0.6 (BE), una coppia `-rc` (PO).
+- **Decisione**:
+  - `release.yml` riceve `windows-smoke` dopo la build Windows; `publish` dipende da esso. Passi: installazione silenziosa (`/S`); verificare i file in `%LOCALAPPDATA%`, nulla in HKLM o Program Files, manifest dell'installer `asInvoker`; avvio con `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`; Playwright `connectOverCDP`; percorso 1 (breve), percorso 3 e un blocco di esercitazione con il traffico in uscita bloccato.
+  - Prova di aggiornamento: un workflow manuale `update-proof.yml`, eseguito alla v0.6 e di nuovo alla RC. Compila la versione +0.0.1 con l'endpoint dell'updater da una variabile di build, la serve da una cartella locale e verifica che 50 risposte predefinite e lo stesso E sopravvivano. Il log è allegato al report dei test.
+  - "Nessuna richiesta di amministratore" diventa "installazione per utente senza elevazione" (ciò che viene testato).
+  - Ripiego se l'aggancio CDP fallisce: si installa, si avvia, il titolo della finestra è presente, i dati sopravvivono a una reinstallazione; US-16 viene riformulata così e la lacuna è un rischio noto.
+- **Motivo**: veto del Tester. Una build Windows in più per ogni rilascio raddoppierebbe il job più lento per una prova che serve due volte.
+
+### D-09 Avviso sull'obiettivo e minuti effettivi
+- **Problema**: "esattamente due opzioni" (PRD) contro due più "mantieni" (UI) contro una sopra i 180 minuti (BE); i minuti non possono memorizzare "50"; l'obiettivo giornaliero si riduce in silenzio; l'avviso compare su quattro schermate per sempre; "sposta la data" fa pensare che sia l'app a spostare l'esame.
+- **Pareri**: po M2/m3/m4/m5, ux M3/M4, sme S-12, qa QA-05, FE, BE.
+- **Decisione**:
+  - Minuti: la Configurazione offre 15/30/45/60; le Impostazioni hanno un selettore da 10 a 120 a passi di 5.
+  - Dopo 5 giorni di studio `planGoal` usa i minuti effettivi = il minore tra l'impostazione e la media giornaliera misurata negli ultimi 14 giorni di calendario (i giorni saltati contano 0). Lo stato riporta entrambi. Oggi lo dice una volta: "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April."
+  - Irraggiungibile: una o due opzioni, mai zero, mai un obiettivo abbassato. "Study N minutes a day" solo quando N ≤ 120; sempre "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile" con il testo d'aiuto "Your driving school can tell you if this is possible." Il pulsante cambia solo la data salvata nell'app. Link testuale: "Keep my plan".
+  - Dopo "Keep my plan" la scheda si riduce a una riga di stato dell'obiettivo in Progressi, che dice sempre la verità. La scheda completa ritorna dopo 7 giorni o quando lo scarto cresce di 10 minuti al giorno o più.
+  - Mostrato in Oggi e Progressi (e come frase nel Risultato), non nelle Impostazioni.
+  - Una data passata mostra "Your exam date has passed" con un solo pulsante "Set a new date". Senza data si mostra "tra X e Y". `spareMinutes` è eliminato.
+- **Motivo**: l'onestà è la prima priorità; l'SME è responsabile della formulazione sulla data d'esame; l'S1 del Tester ("mostrato come raggiungibile") non può verificarsi perché la riga di stato non si nasconde mai.
+
+### D-10 Budget e macchina di riferimento
+- **Problema**: due macchine e due insiemi di budget; le soglie sui tempi su runner condivisi daranno risultati instabili.
+- **Pareri**: po M3 (200 KB / 7 MB), FE e qa QA-11 (vincono i numeri del PRD), BE (numeri FE), ux M10.
+- **Decisione**: la tabella del PRD è l'unica soglia, sulla macchina del PRD (2 core, 4 GB, 1366×768). I numeri FE restano obiettivi del team.
+  - Soglie di dimensione in `pr.yml` e `main.yml`: JS iniziale ≤ 300 KB gzip, precache ≤ 8 MB, installer ≤ 15 MB (verificato in `release.yml`).
+  - I budget di calcolo sono benchmark Vitest su una fixture di 20.000 eventi con un margine di 5×: costruzione del piano ≤ 500 ms, aggiornamento per una risposta ≤ 50 ms, replay completo ≤ 2 s.
+  - I tempi (3 s interattivo, 100 ms per l'esito) sono misurati in WSL con throttling della CPU 4×, mediana di 5 esecuzioni, riportati a ogni milestone e con soglia alla RC e alla v1.0.
+- **Motivo**: veto del Tester sulle soglie instabili; due ingegneri su tre e il Tester hanno scelto i numeri del PRD.
+
+### D-11 Dimensione della finestra e schermi stretti
+- **Problema**: la finestra 1200×760 non entra nel portatile di riferimento; per i telefoni i documenti danno tre risposte diverse; lo zoom al 200% su 1024×640 dà un viewport di 512×320.
+- **Pareri**: po M4, ux M10/M11/M14, FE (bloccante), qa QA-26.
+- **Decisione**:
+  - Finestra Tauri: 1100×680, limitata all'area di lavoro, dimensione e posizione ricordate, minimo 1024×640. Il layout basso (altezza ≤ 700px) è il layout desktop principale.
+  - Un solo ripiego fluido sotto i 720px: colonna singola, margini di 16px, figura sopra l'affermazione, le schede vanno a capo su una seconda riga. Un solo breakpoint (720); quello a 1000 è eliminato. Chiude OQ1 come "funziona su telefono, non ottimizzato". Sotto i 600px il Benvenuto mostra una riga: l'app è pensata per lo schermo di un computer.
+  - Controlli automatici a 390×844 su Benvenuto, Test iniziale, Esercitazione, Simulazione, Oggi: il percorso del primo avvio si completa, nessuno scorrimento orizzontale, pulsanti di risposta raggiungibili senza scorrere. Una violazione è S2.
+  - La posizione fissa (barra della sessione, risposte, griglia di punti) si applica solo quando il viewport è alto almeno 560px; sotto, la pagina scorre.
+  - La regola "senza scorrimento" copre affermazione, figura e pulsanti di risposta prima della risposta, a 1280×800 e 1024×640 con tutte e 3 le dimensioni del testo, testata con una fixture (affermazione più lunga, figura più alta). Dopo la risposta la pagina può scorrere e "Next" resta fisso. Il significato in inglese sta dentro il pannello dell'esito.
+- **Motivo**: il layout più semplice che copre un telefono, una finestra piccola e lo zoom con una sola regola.
+
+### D-12 Figure: dimensione, lightbox, testo alternativo, promessa di accessibilità
+- **Problema**: le figure possono ridursi a 120px; il database non ha testo alternativo; il 56% delle affermazioni richiede una figura; a P4 è promesso l'uso completo con screen reader.
+- **Pareri**: sme S-09/S-24, po M13, ux M13, FE (rilasciare 413 descrizioni verificate).
+- **Decisione**:
+  - Figura minima 180px. Ogni figura si apre ingrandita con un clic o Invio (Lightbox, Esc chiude) nel test iniziale, nell'esercitazione e nella simulazione. La revisione degli screenshot aggiunge una figura di incrocio e una di pannello a 1024×640 con la dimensione di testo più grande, valutate dall'SME.
+  - La v1 promette uso solo da tastiera, zoom al 200%, esito e timer annunciati. P4 diventa un utente che usa la tastiera e l'ingranditore dello schermo. Le figure hanno un'etichetta neutra ("Figure" / "Figura").
+  - Figure descritte e lettura ad alta voce vanno nel backlog dopo la v1; le note di rilascio dicono che le affermazioni con figura non sono utilizzabili con il solo screen reader.
+- **Motivo**: veto dell'SME sulla leggibilità. Un testo alternativo per 413 figure che non sveli la risposta è un lavoro grande quanto la v1, senza un tester dietro.
+
+### D-13 Verifiche dei contenuti
+- **Problema**: il Perché delle affermazioni con figura è stato scritto partendo dalle descrizioni; la soglia del 2% ammette spiegazioni che contraddicono la risposta; un Perché sbagliato è classificato S2.
+- **Pareri**: sme S-08/S-18, qa QA-14, po m18.
+- **Decisione**:
+  - Le 413 descrizioni delle figure vengono verificate per prime, con l'immagine aperta.
+  - Ogni Perché di un'affermazione con figura (3.919 nel database v1) è controllato in entrambe le lingue con la figura aperta. Ogni file di verifica indica come il revisore ha visto la figura.
+  - Classe A (contraddice la risposta o la regola, o descrive male una figura): zero in ogni campione di 300 e zero sulle affermazioni con figura; S1. Classe B (cambio di significato, suggerimento involontario, spiegazione scarna): al massimo 6 su 300; S2.
+  - Un controllo automatico della polarità di ogni Perché rispetto alle risposte ufficiali segnala le voci per la revisione dell'SME.
+  - Il PO pianifica la capacità della v0.4 attorno a questo lavoro.
+- **Motivo**: veto dell'SME.
+
+### D-14 Copertura dei pacchetti e Perché mancante
+- **Problema**: una copertura del 99% lascia circa 70 affermazioni senza Perché; l'interfaccia non ha uno stato per questo caso.
+- **Pareri**: sme S-17, qa QA-15, BE, po M6.
+- **Decisione**: `meaning`, `why.en` e `why.it` coprono il 100% dei 6.984 id e non contengono altri id, altrimenti la build fallisce. `gloss` è esente. `manifest.json` elenca i pacchetti richiesti da ogni milestone (`lang/it` dalla v0.4). Il modello espone `hasWhy(qid, lang)`. Un Perché nascosto da chi studia o ritirato mostra "No explanation yet" con la risposta ufficiale e il link di segnalazione.
+- **Motivo**: SME e Tester d'accordo.
+
+### D-15 Il testo d'aiuto è indicato come tale; percentuali delle parole trappola
+- **Problema**: il Perché scritto con l'IA si apre su una risposta sbagliata e sembra un fatto; "sempre: 71% falso" insegna una scorciatoia.
+- **Pareri**: ux M7, sme S-16.
+- **Decisione**: ogni Perché, significato in inglese e nota riporta la riga "Explanation written for this app. The official answer is above." La risposta ufficiale è mostrata a parte, in inchiostro, non nello stile blu dell'aiuto. Ogni voce sulle parole trappola mostra prima l'esempio vero, presenta la percentuale come "spesso falso, non sempre" e termina con "Non basta la parola: leggi tutta la frase." La verifica delle parole trappola controlla la riga.
+- **Motivo**: accettata così com'è.
+
+### D-16 "This explanation looks wrong"
+- **Problema**: il link richiede un account GitHub e non dice cosa viene inviato.
+- **Pareri**: po m13, ux M8, FE, qa QA-18.
+- **Decisione**: il link apre un piccolo pannello. Prima azione: "Hide this explanation for me" (la preferenza `whyFlag`, sul dispositivo). Seconda, facoltativa: "Tell us on GitHub (needs a free account)", che mostra cosa viene inviato: id dell'affermazione, nome del pacchetto, lingua, versione dell'app. Il primo clic non invia nulla; un test verifica i campi della issue.
+- **Motivo**: funziona per chi studia senza un account.
+
+### D-17 La frase sul listato 2024
+- **Problema**: "non ancora in uso" è un fatto datato congelato in un'app offline.
+- **Pareri**: po M9, sme S-11, qa QA-14.
+- **Decisione**: la frase nelle Info riporta la data dell'ultimo controllo dell'SME (`listCheckedOn` in `manifest.json`). Il report go/no-go ha una riga dell'SME "Pagina del listato MIT controllata il <date>, fonte", obbligatoria per ogni rilascio pubblicato. Il banner di aggiornamento può contenere un avviso sui contenuti, mostrato una volta in Oggi.
+- **Motivo**: veto dell'SME.
+
+### D-18 Nomi degli argomenti e note in inglese
+- **Problema**: nessun pacchetto contiene i nomi dei capitoli in inglese; le note in inglese provengono dal file personale di un solo studente.
+- **Pareri**: ux M2, SME, BE.
+- **Decisione**: `content/lang/en/topics.json` contiene i 25 nomi dei capitoli, scritti dall'SME e verificati per intero. I titoli dei sottoargomenti restano in italiano con `lang="it"`. Le righe EN mostrano entrambi: "Right of way (Precedenza e incroci)". `bank/notes.json` non viene mai rilasciato e `build-content` non lo legge mai; `notes.en` è ricostruito dal nuovo `notes.it` in `content-src/`.
+- **Motivo**: decisione dell'SME sui contenuti.
+
+### D-19 Prior di difficoltà ed E
+- **Problema**: due formule per i prior; gli array allineati per indice si rompono quando si eliminano righe; "E = 6 per un nuovo studente" è ottimista; E è definito in modo vago.
+- **Pareri**: sme S-10, BE, qa QA-17.
+- **Decisione**: la sezione 6 di EXAM-AND-CONTENT è l'unica formula. Fonte: `content-src/sme-ratings.json` (`{"c:s": {r, why}}`, 656 voci, r da 1 a 5). Output: `content/priors.json` `{version, items: {qid: [b0, trap]}}`. `trap` vale 1 per neg, abs e lim. La baseline è il prior dello studente (`g.mu`), non un offset della voce; parte da una P(errata) media = 0,2 e SME e BE la ritarano alla v0.2. E è la media su tutte le voci del database di ciascun capitolo. Due casi di E calcolati a mano vengono scritti prima del codice. `content:check` fallisce se un sottoargomento non ha una valutazione.
+- **Motivo**: veto dell'SME sulla formula e sui segni.
+
+### D-20 Milestone e intervallo tra le simulazioni
+- **Problema**: M0 richiede 120 risposte e il test iniziale ne dà 60; la regola del 7% di M2 si basa sulla vecchia quota; l'M1 della fonte riguarda le parole trappola ma PLAN chiama la fase 2 "Basi"; l'intervallo tra le simulazioni non è fisso a 7 giorni.
+- **Pareri**: sme S-13, ux M18, FE, BE, po.
+- **Decisione**: M0 = test iniziale completato, o chiuso in anticipo con 25 risposte o più. M1 mantiene la sua regola e si chiama "Trap words" / "Parole trappola". M2: 7% per i cinque capitoli con quota 2, 10% negli altri. Intervallo tra simulazioni: 7 giorni fino a M2, 3 dopo M2, 2 da M4. La regola delle 120 risposte è eliminata.
+- **Motivo**: veto dell'SME sulle soglie; il nome di una fase deve dire cosa verifica la regola.
+
+### D-21 Contratto tra store e motore
+- **Problema**: l'interfaccia ha bisogno di uno snapshot sincrono e di un Oggi stabile; Dexie è asincrono; il piano è casuale; lo stato del motore dopo un ripristino non è definito; due finestre possono scrivere contemporaneamente.
+- **Pareri**: FE (bloccante), BE, qa QA-07/QA-08/QA-19.
+- **Decisione**:
+  - `openStore()` carica una volta in uno snapshot immutabile con una versione. L'interfaccia usa `engine.getState()`, `engine.subscribe(cb)`, `engine.answer(ev)` e non chiama mai `replay` o `buildPlan`. L'esito è mostrato dalla riga del database senza attendere la scrittura. Una scrittura fallita viene annullata e genera un errore dello store. Nessun Web Worker.
+  - Il piano del giorno è salvato in `kv.plan` con il suo giorno e il seed (hash del giorno e del numero di eventi al momento della costruzione). Viene ricostruito solo con un nuovo giorno, un passo completato, una modifica dei minuti o della data, o un ripristino.
+  - `replay(events, clock)` con eventi ordinati per (ts, sid, seq) è l'unica definizione dello stato del motore. Test di proprietà: lo stato incrementale è uguale al replay.
+  - Ogni punto d'ingresso riceve `clock: {now, tzOffsetMin}`; `dayOf(ts, clock)` è l'unica funzione per le date; il tempo trascorso è limitato a 0.
+  - Un solo scrittore tramite un Web Lock; una seconda finestra mostra "Via Libera is already open in another window". Su `versionchange` la vecchia scheda chiude il database e mostra "Reload to continue". Tauri usa il plugin single-instance.
+  - `passBand` viene calcolato solo per Risultato, Oggi e Progressi.
+- **Motivo**: FE e BE hanno proposto lo stesso contratto; il Tester ha bisogno di una regola fissa per il seed.
+
+### D-22 Perimetro del motore
+- **Problema**: la ritaratura FSRS sul dispositivo, gli aggiornamenti della difficoltà per voce e altre parti sono difficili da testare per un guadagno piccolo.
+- **Pareri**: po m15, qa QA-20, BE.
+- **Decisione**: decide la tabella di ablazione della v0.2. La ritaratura FSRS e il δ per voce vengono rilasciati disattivati a meno che non mostrino un guadagno oltre il rumore dei seed; se la ritaratura viene rilasciata, gira dentro `replay` a numeri di eventi fissi. Il tracciamento resta per voce (il decadimento copre i sottoargomenti). `ts-fsrs` resta solo sotto i 15 KB gzip, altrimenti le due formule vengono portate insieme ai suoi vettori di test. `deviceId` è eliminato.
+- **Motivo**: il motore più semplice che i test possono dimostrare. Lo scostamento da PLAN ("ritaratura dopo circa 300 ripassi", "ogni sottoargomento debole ha una stabilità") è registrato qui.
+
+### D-23 Formato del backup e importazione
+- **Problema**: la tupla del backup perde "Non lo so"; le regole di importazione si contraddicono; la modalità "sostituisci" non ha una schermata; il test di andata e ritorno non può passare così com'è scritto.
+- **Pareri**: BE (bloccante), qa QA-09/QA-28, FE, po M14.
+- **Decisione**:
+  - Evento del backup v1 = `[sid, seq, qid, ok, ms, changed, mode, ts, dk]`. `day` sta nella sessione. La validazione controlla `dk` e un elenco esplicito delle modalità. Niente `cards`, niente `deviceId`.
+  - `inspectBackup(file)` restituisce risposte, ultima data, nuove sessioni e problemi, senza scritture. `importBackup` unisce soltanto. `resetAll()` svuota Dexie e le copie in localStorage.
+  - Gli errori a livello di file (non JSON, formato sbagliato, versione più recente, file troncato) rifiutano l'intero file. Una sessione con un evento non valido viene saltata, contata e segnalata in parole semplici.
+  - Uguaglianza di andata e ritorno: eventi per (sid, seq), sessioni, test, preferenze, parole, e abilità, stato delle voci ed E dopo il replay allo stesso clock (tolleranza 1e-9).
+  - Un backup di riferimento con un evento `dk` si trova in `tests/store/fixtures/` dalla v0.1.
+- **Motivo**: US-07 deve essere rispettata; Reset seguito da Ripristino copre "sostituisci" con un solo percorso di codice.
+
+### D-24 Nessun percorso per i dati legacy nell'app
+- **Problema**: la tabella `cards`, `store/legacy.ts` e i vecchi codici di modalità esistono per il file di un solo proprietario e verrebbero distribuiti a ogni utente per sempre.
+- **Pareri**: po M14, BE, qa QA-20.
+- **Decisione**: il convertitore di `db.json` è `tools/legacy-to-backup.mjs` e scrive un normale file di backup. Nessuna tabella `cards`, nessun `legacy.ts` in `src/`. `buildMistakes` riceve le card come argomento solo nel test di parità. `Mode` elenca solo i codici che la nuova app scrive; le modalità sconosciute vengono conservate e ignorate. Il controllo sulla privacy scansiona l'intero albero del repository in `check`.
+- **Motivo**: tutti e tre d'accordo.
+
+### D-25 Ripristino, scheda del backup, persist, origine congelata
+- **Problema**: il ripristino non è raggiungibile su un profilo nuovo; un file salvato "sparisce"; `persist()` ha due tempistiche; l'origine web non è congelata; i dati web e Windows sono separati.
+- **Pareri**: qa QA-02 (bloccante)/QA-19/QA-30, ux M9/M17, FE, BE, po m7.
+- **Decisione**:
+  - Il Benvenuto ha un link testuale "I have a saved copy" / "Ho una copia salvata". Un ripristino riuscito salta la configurazione e porta a Oggi (il test iniziale è il passo 1 se il file non lo contiene). Il percorso 3 usa questa strada.
+  - Il salvataggio usa un nome di file con la data e poi dice dove è finito il file e come ripristinarlo. Il Reset offre "Save a copy first" come pulsante pieno e accetta RESET o CANCELLA, maiuscolo o minuscolo.
+  - `persist()` viene richiesto una volta quando si mostra il Risultato (test completato o chiuso in anticipo) e di nuovo dopo l'installazione; ne è responsabile FE in `platform/`. Se rifiutato o non supportato, la scheda del backup compare dopo il primo giorno di studio completato, altrimenti dopo 3 giorni di studio, poi ogni mese.
+  - Regola di rilascio: l'origine web, il percorso base e il nome del database sono congelati dal primo tag pubblicato (v0.5.0), come l'origine Tauri dalla 0.6.0. Uno spostamento richiede un rilascio sul vecchio indirizzo che chieda prima un backup.
+  - L'Aiuto dice che l'app web e l'app Windows tengono progressi separati e come spostarli.
+- **Motivo**: veto del Tester: la perdita di dati è il guasto peggiore.
+
+### D-26 Pages pubblica solo dai tag; dettagli della CI
+- **Problema**: `main.yml` pubblica in produzione a ogni push dalla v0.0 senza eseguire i percorsi; i filtri di percorso delle PR divergono; il controllo delle PR non può essere obbligatorio; la versione fissata di Playwright è sbagliata; due strumenti si chiamano `build-content`.
+- **Pareri**: BE (bloccante), FE, qa QA-06/QA-29.
+- **Decisione**:
+  - Pages pubblica solo dentro `release.yml`, dopo il job di smoke, per i tag dalla v0.5.0 che non sono `-rc`. `main.yml` compila, controlla le dimensioni e carica il sito come artifact. Fino al primo tag pubblicato lo schema Dexie può essere azzerato; "solo aggiunte" parte da lì.
+  - Percorsi di `pr.yml`: `src/**`, `content/**`, `tools/**`, `tests/**`, `package*.json`, `tsconfig*.json`, `vite.config.ts`, `eslint.config.*`, `index.html`, `public/**`, `src-tauri/**`, i file dei workflow. Esegue anche `vite build` e il controllo delle dimensioni.
+  - Un job `gate` sempre eseguito passa subito sulle modifiche solo alla documentazione e altrimenti dipende da `check`; è lo stato obbligatorio.
+  - Il riepilogo e2e locale è allegato per tag di milestone, non per PR.
+  - `@playwright/test` è fissato alla 1.48.2 (corrisponde al `chromium-1140` in cache). La CI installa il proprio Chromium, in cache per versione di Playwright.
+  - `content:build` (offline, dalla sorgente, output versionato) e `content:check` restano come in BE. La copia e l'hash di `content/` in `dist/content/` sono un passo della build Vite. La versione del database è l'hash del manifest di `quiz.json` più `priors.json`.
+  - La regola di lint sulle stringhe scritte nel codice è un avviso dalla v0.1 e un errore dalla v0.4.
+  - La chiave dell'updater viene generata una volta in WSL e salvata con `gh secret set` (formulazione BE). L'host dell'updater è tolto dalla CSP (l'updater gira in Rust).
+- **Motivo**: Pages è la produzione; una build 0.x non deve creare database degli studenti che poi dovremo migrare per sempre. Gli scostamenti da PLAN (pubblicazione su main, risultati per PR) sono registrati qui.
+
+### D-27 Elenco degli host consentiti e testo sulla privacy
+- **Problema**: "nessuna richiesta a terzi" è S1 ma non è definito; l'app Windows contatta GitHub per gli aggiornamenti.
+- **Pareri**: po M10, qa QA-18, FE.
+- **Decisione**: gli host consentiti sono l'origine dell'app e, nell'app Windows, l'host di GitHub Releases solo per il controllo degli aggiornamenti. Qualsiasi altro host è S1. Il percorso 5 verifica l'elenco. La pagina sulla privacy aggiunge: "The Windows app asks GitHub once a day if there is an update. It sends no study data." Aprire il link di segnalazione è un clic di chi studia, non una richiesta dell'app.
+- **Motivo**: una regola che il Tester può verificare.
+
+### D-28 Come ottenere l'app Windows
+- **Problema**: l'installer è raggiungibile solo dal README; Edge blocca il download prima che compaia SmartScreen; il bootstrapper di WebView2 richiede internet.
+- **Pareri**: po M11/m17, ux M9, FE.
+- **Decisione**: Aiuto e Info dell'app web hanno "Get the Windows app": prima "Use it like an app" (installazione dal browser), poi un pulsante per l'installer più recente. Elenca entrambi gli avvisi (quello di download di Edge e SmartScreen) come passaggi testuali con un'immagine disegnata ciascuno, senza testo nell'immagine. Dice che l'installer potrebbe scaricare una volta un componente di Windows. Solo web; il README rimanda lì. L'installer è raggiungibile dall'app web in 2 clic.
+- **Motivo**: chi studia incontra l'avviso prima di avere l'app. Le immagini disegnate rispettano la regola bilingue.
+
+### D-29 Un solo avviso in Oggi
+- **Problema**: Oggi può accumulare l'avviso sull'obiettivo, la scheda del backup, il banner di aggiornamento, la scheda d'installazione e il tour.
+- **Pareri**: po M7/m14, ux M16/m9, FE.
+- **Decisione**: un solo spazio per gli avvisi sotto il percorso, un avviso alla volta, con priorità: avviso sull'obiettivo, aggiornamento, backup, installazione. Nessuno il primo giorno o mentre i suggerimenti sono aperti. Una chiusura dura almeno 7 giorni; la scheda d'installazione compare solo dopo 3 giorni di studio e "Not now" la chiude definitivamente. Una riga di stato discreta (non un avviso) dice "Getting ready to work without internet" finché la cache offline non è completa, poi "Ready to use without internet" una volta. Dopo 7 giorni di inattività Oggi si apre con "Welcome back. Your plan is updated for today."
+- **Motivo**: una cosa per schermata.
+
+### D-30 Il tour diventa tre suggerimenti in linea
+- **Problema**: un tour modale con velo e focus trap è molto codice e una nuova superficie di accessibilità.
+- **Pareri**: ux m7 (tre suggerimenti in linea), FE (una scheda di suggerimento).
+- **Decisione**: tre suggerimenti in linea in Oggi (il passo aperto, la riga del motivo, la scheda Progressi), ciascuno chiuso con "Got it"; niente velo, niente focus trap; si possono rivedere dall'Aiuto.
+- **Motivo**: mantiene i tre passi di PLAN con il minimo codice.
+
+### D-31 Figure al primo avvio
+- **Problema**: il test iniziale può partire prima che le figure siano in cache; saltare le affermazioni con figura distorce la stima iniziale.
+- **Pareri**: BE, qa QA-23, FE.
+- **Decisione**: il pulsante "Begin" del test iniziale si attiva quando la precache delle figure è completa, con una semplice riga di avanzamento. `nextCheckItem` e `buildPlan` accettano un filtro `available(qid)` come ripiego. Se un'immagine non si carica nel test iniziale o nell'esercitazione, l'interfaccia chiede una voce sostitutiva e non scrive alcun evento; in una simulazione resta il segnaposto. Il test di US-14 attende "Ready to use without internet". Un caso e2e gira con una rete rallentata.
+- **Motivo**: il modo più semplice per mantenere la prima stima non distorta.
+
+### D-32 Limiti di selezione, motivi dei blocchi, estrazione d'esame
+- **Problema**: il limite di 2 sottoargomenti è in conflitto con il 40% di ripassi; la dimensione del blocco è 10 o 20; "circa 0,4 dei tuoi errori d'esame" è gergo e potrebbe non essere il vero motivo; un capitolo con quota 2 può estrarre due affermazioni sulla stessa figura.
+- **Pareri**: qa QA-16, ux M1, FE, sme S-21.
+- **Decisione**: il limite di 2 sottoargomenti si applica alle voci nuove; i ripassi sono esenti e limitati al 40%. Dimensione del blocco 10. Quando un sottoargomento si esaurisce, il blocco si riempie dallo stesso capitolo. I codici di motivo sono un elenco chiuso: `share`, `due`, `explore`, `contrast`, `mock`, `rules`, `check`; il codice corrisponde al termine più grande del punteggio. BE restituisce `{reason, chapter, rank}`. UX scrive una frase per codice senza decimali ("Right of way: your weakest topic. 2 questions in the exam."). Un controllo Vitest dimostra che ogni codice ha le stringhe IT ed EN. In un capitolo con quota 2 le due affermazioni della simulazione provengono da sottoargomenti diversi e figure diverse.
+- **Motivo**: regole testabili e parole semplici. L'esempio di motivo di PLAN è sostituito.
+
+### D-33 Schermata di ripasso delle regole
+- **Problema**: il Ripasso ha una route, una funzione del modello e una riga di perimetro, ma nessuna schermata né storia.
+- **Pareri**: po M5 e ux B3 (una piccola schermata), FE (eliminarla o specificarla).
+- **Decisione**: una schermata "Rules for this topic" / "Regole di questo argomento" in `#/revision/:chapter`: una regola per scheda, un pulsante "Next". Si raggiunge da un passo di Oggi (motivo `rules`) e dalle barre degli argomenti in Progressi. Nessun elenco sotto Esercitazione. Il PRD aggiunge US-22 nella v0.3.
+- **Motivo**: `notes.it` è scritto e verificato; qualcosa deve mostrarlo.
+
+### D-34 Regole della simulazione
+- **Problema**: pausa, ricaricamento e finestra chiusa non sono definiti per una simulazione a tempo; "Consegna" è a un clic dalla fine dell'esame.
+- **Pareri**: po M12, ux B3/M15, sme OQ2, qa QA-22, FE.
+- **Decisione**:
+  - Nessuna pausa nella simulazione. La sessione salva `startedAt` e `deadline`; il display mostra la scadenza meno l'ora attuale.
+  - "Leave the mock" chiede conferma una volta ("The mock ends and is not counted"). Una simulazione abbandonata è salvata come tale: le sue risposte alimentano il motore; non compare nel grafico delle simulazioni né nel confronto tra E e simulazioni.
+  - Finestra chiusa o Indietro a metà simulazione: riaprendo prima della scadenza si riprende con il tempo che è continuato a scorrere (Oggi mostra "Continue" con il tempo rimasto). Dopo la scadenza la simulazione è abbandonata con un avviso. Se il tempo scade con l'app aperta, la scheda viene consegnata; le risposte mancanti contano come errori.
+  - Una risposta segna il pulsante come scelto e resta. "Next" è il pulsante pieno fino all'ultima affermazione. "Hand in" è a contorno finché non si è risposto a tutte e 30 e chiede sempre conferma.
+  - I punti sono numerati da 1 a 30 e formano un'unica tappa di tabulazione con i tasti freccia.
+  - Indietro non apre mai una finestra di dialogo: torna a Oggi e la sessione viene salvata.
+- **Motivo**: SME: il tempo scorre come all'esame. Una simulazione scaduta con il portatile chiuso sarebbe una falsa bocciatura nel grafico.
+
+### D-35 Tastiera e focus
+- **Problema**: i tasti a lettera singola entrano in conflitto con i tasti degli screen reader e violano WCAG 2.1.4; i suggerimenti stanno sui pulsanti in un documento e nell'Aiuto in un altro.
+- **Pareri**: ux M12/m5, po m8, FE, qa QA-25.
+- **Decisione**: V e F (e N nel test iniziale) funzionano solo quando il focus è dentro il gruppo delle risposte; un interruttore nelle Impostazioni "Keyboard shortcuts" (attivo per impostazione predefinita) li disattiva; i suggerimenti sono solo nell'Aiuto. Nessun Invio globale: dopo una risposta il focus passa a "Next". Nel test iniziale il focus passa al titolo della nuova affermazione; l'affermazione non è una tappa di tabulazione. Il percorso solo da tastiera usa Tab e Invio. Playwright verifica la live region una volta per risposta, gli annunci del timer, i nomi dei punti e il focus su "Next". Nel test iniziale, "Change my last answer" torna indietro di un passo (lo store modifica l'ultimo evento solo della sessione del test in corso).
+- **Motivo**: chiude OQ3.
+
+### D-36 Perimetro della v0.1 e parità
+- **Problema**: la v0.1 porta ogni vecchia schermata e la v0.3 le riscrive; la parità si basa su un solo file privato su una sola macchina.
+- **Pareri**: FE, BE, qa QA-13/QA-27, po m2.
+- **Decisione**: la v0.1 porta il modello, lo store e solo le schermate necessarie a US-01–US-03 (Oggi, Sessione per esercitazione e simulazione, Riepilogo, Impostazioni essenziali con backup), a mano, senza codemod. Errori, Parole e Progressi sono costruiti una volta, secondo specifica, nella v0.3. Parità di riferimento: il codice della pagina originale gira in locale in un `vm` di Node su 20 storici sintetici; gli input sintetici e gli output (id dei blocchi, modalità, dimensioni, E, milestone) sono versionati e confrontati nella CI delle PR. Le estrazioni casuali sono confrontate come insiemi sotto quota. L'esecuzione sullo storico del proprietario resta locale; il Tester registra l'hash del suo output. Il numero di controlli portati è "tutti i controlli di `modeltest.js` e `guidecheck.js`"; la PR del port associa ogni vecchio nome al suo caso Vitest e il report dei test riporta il conteggio.
+- **Motivo**: soddisfa il "fatto quando" di PLAN con prove che chiunque può ripetere. Lo scostamento da PLAN ("schermate portate così come sono") è registrato qui.
+
+### D-37 Storie del PRD, personas e round di usabilità
+- **Problema**: alle storie mancano Impostazioni, reset, aggiornamenti, richieste d'installazione e il caso senza Perché; le 6 personas di usabilità di PLAN non corrispondono alle 4 del PRD; "entro 2 minuti" non si può misurare con gli agenti; Chromium headless non può installare una PWA.
+- **Pareri**: po M6/m10/m11/m12, ux M19, qa QA-25, po m16.
+- **Decisione**: il PRD aggiunge US-20 (Impostazioni e reset), US-21 (aggiornamenti e richieste d'installazione), US-22 (regole); i suggerimenti confluiscono in US-10 e il promemoria del backup in US-03. Personas di usabilità: Giulia (IT), Arjun (EN, italiano debole), Marco (scarse competenze digitali), Elena (solo tastiera), uno studente che ritorna, un principiante EN. TEST-PLAN descrive il round: ogni persona riceve compiti con una risposta verificabile dallo screenshot; una risposta sbagliata o incerta è un problema di tipo "confuso"; si contano i clic, non i secondi. Prova d'installazione: manifest valido, service worker attivo, `beforeinstallprompt` scattato, più un'installazione manuale annotata nel report. Info, Risultato e note di rilascio dicono che ogni numero è una stima, verificata solo su studenti simulati.
+- **Motivo**: criteri che il Tester può eseguire.
+
+### D-38 Piccoli punti di UI e FE
+- **Pareri**: ux m1–m3/m6/m8/m10–m13, sme S-20, po m6/m9, qa QA-26, punti minori FE.
+- **Decisione**:
+  - Risposta selezionata: bordo in inchiostro di 3px, icona di spunta, `aria-pressed`. Esito: "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO."
+  - L'italiano dice "domande"; l'inglese dice "statements". "Si passa con al massimo 3 errori". "Superato / Non superato", con "(all'esame: idoneo / respinto)" una volta nel riepilogo (chiude OQ9).
+  - Configurazione: nessun pulsante Salta (i valori predefiniti sono 30 minuti e nessuna data). Scelte per la data: "No date yet" (preselezionata), "In about 1 / 2 / 3 months", "Pick a date".
+  - Errori: raggruppati per argomento, argomenti ordinati per peso all'esame × errori aperti, righe per scadenza; una riga "34 learned".
+  - Tema: Come il sistema (predefinito), Chiaro, Scuro. Nessun interruttore per le animazioni; decide l'impostazione di sistema.
+  - Le barre degli argomenti riportano "6 of 10 right". L'Aiuto dice: uno studente per profilo del browser.
+  - Contrasto: un controllo Vitest legge `tokens.css` e verifica le coppie (4,5:1 per il testo, 3:1 per controlli e grafica). L'avanzamento sulla strada e le mezze barre ricevono un segnale non cromatico o token più scuri.
+  - Font: quattro sottoinsiemi latini statici (400 e 600 di ogni famiglia). Un solo bundle, niente `React.lazy`. `Ring` è rimosso. La scheda d'errore ha "Copy details" (versione, route, testo dell'errore; nessuna risposta).
+  - Screenshot: FE fornisce una `#/dev/gallery` solo per lo sviluppo con ogni schermata e stato dalle fixture. Playwright verifica: nessun overflow orizzontale, pulsante principale visibile, al massimo un pulsante pieno, pulsanti di risposta di almeno 56px. La revisione a occhio copre solo gli stati predefiniti.
+  - I percorsi 1, 2 e 6 ricevono nuovi passi: pausa e ripresa, uscita anticipata dal test iniziale, tempo scaduto nella simulazione, cambio della dimensione del testo, modifica dei minuti dall'avviso sull'obiettivo.
+- **Motivo**: accettati; ciascuno è la più semplice delle opzioni proposte. Togliere Salta cambia la formulazione di PLAN, non il risultato.
+
+### D-39 Correzioni al piano di test
+- **Pareri**: BE, qa QA-17/QA-28, sme S-18.
+- **Decisione**: invarianti riformulate: "abbassare P(errata) in un capitolo con gli altri fissi abbassa E e non abbassa la probabilità di superamento"; "allo stesso clock, una risposta corretta che non è un ripasso non abbassa la media a posteriori di g + ch + sub per quel sottoargomento, e una sbagliata non la alza". Un Perché che contraddice la risposta o descrive male una figura è S1; un Perché scarno è S2. I test dello store coprono un aggiornamento bloccato e un database più recente dell'app.
+- **Motivo**: la vecchia formulazione era falsa o non testabile.
+
+## Proposte respinte o modificate
+| Proposta | Da | Esito |
+|---|---|---|
+| JS 200 KB / precache 7 MB come soglie | PO | Modificata: numeri del PRD 300 KB / 8 MB (D-10) |
+| "Non lo so" nell'esercitazione | BE | Respinta dall'SME (D-06) |
+| "Non lo so" conta come semplice errore in E | PO, UX | Modificata per veto dell'SME: minimo 0,5 (D-06) |
+| Rilasciare 413 descrizioni delle figure come testo alternativo nella v1 | FE, SME | Dopo la v1 (D-12) |
+| Test di aggiornamento in ogni rilascio | QA | Modificata: workflow manuale alla v0.6 e alla RC (D-08) |
+| Esecuzione delle soglie a ogni push su main | QA | Modificata: sui tag e manuale (D-07) |
+| 500 o 600 studenti simulati | QA | Modificata: 300 studenti di soglia più personas che tirano a indovinare e di stress (D-07) |
+| Data irraggiungibile "zero casi mancati" | PRD, SME | Modificata: 100% sui casi chiari, recall ≥ 0,95 complessivo (D-07) |
+| Riprendere il test iniziale a ogni avvio prima di 25 risposte | FE, QA, UX | Modificata: Oggi con "Finish the check" come passo 1 (D-03) |
+| Simulazione riaperta dopo la scadenza consegnata e contata | QA, FE | Modificata: abbandonata, non contata (D-34) |
+| Schede in una barra in basso sugli schermi stretti | FE | Modificata: le schede vanno a capo (D-11) |
+| Presa di controllo "Use it here" in una seconda finestra | FE | Respinta: solo messaggio (D-21) |
+| Minuti fino a 180 | FE, QA | Modificata: 120 (D-09) |
+| Screenshot nell'aiuto all'installazione | UX, PRD | Modificata: testo e immagini disegnate (D-28) |
+| Eliminare la schermata di Ripasso | FE | Respinta (D-33) |
+| Una sola scheda di suggerimento per il tour | FE | Modificata: tre suggerimenti in linea (D-30) |
+| Mantenere la finestra minima 960×600 | PLAN | Modificata: 1024×640 (D-11) |

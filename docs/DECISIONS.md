@@ -1,3 +1,5 @@
+**English** · [Italiano](it/DECISIONS.md)
+
 # Decisions
 
 Owner: PO. One entry per settled issue. Rules: the SME has a veto on exam and content accuracy, the Tester has a veto on release blockers, otherwise the PO breaks ties and picks the simplest option that meets `PLAN.md`.

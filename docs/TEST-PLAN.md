@@ -1,3 +1,5 @@
+**English** · [Italiano](it/TEST-PLAN.md)
+
 # Test plan
 
 Owner: Tester. Applies to every milestone from v0.0 to v1.0. Decisions cited as D-nn are in `DECISIONS.md`.
