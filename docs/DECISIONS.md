@@ -409,6 +409,22 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - Welcome has no empty bar. "Go to today's plan" sits directly under the road on Progress. The report sheet's buttons are full width and "needs a free account" is in the line below them.
 - UI-SPEC should take the greeting, the dot shape and the figure place at Large and Larger.
 
+### D-45 Wave 2 third review round fixes (focus clear of Next, Why first, honest bars)
+
+- Practice, focus: while "Next" is pinned, the page gets a scroll padding of the pinned block plus its fade plus 16px, and a control that takes focus in the verdict panel is scrolled clear of them. The fade stays pointer-free decoration. `tests/e2e/verdict-focus.spec.ts` checks every focused panel control at 1280x800 and 1024x640 and all three text sizes.
+- Practice, Why after a wrong answer: the Why comes first and the English meaning after it; "English meaning" is a plain label (no 44px row); "Explanation written for this app" shows once, at the end of the panel; the verdict sits 8px under the answer buttons. The page scrolls until the open Why ends above the fade. Exception to D-44: with a figure the page may go up until the verdict line meets the session bar, so the Why is read in full. The same spec checks the Why's last line at both sizes and all text sizes.
+- Practice, chosen answer: once the verdict shows, the chosen button says "Your answer" / "La tua risposta" in place of the tick (a tick reads as "correct"). The mock keeps the tick, as it shows no verdict. UI-SPEC 2 and 5.6 should take this.
+- Practice hub: the topic list takes the full card width and "Practise this topic" goes under it.
+- Progress topic rows: under 3 answers the bar is an empty dashed line with "Too few answers yet" / "Ancora poche risposte"; the count stays. Italian count is "1 giusta su 1" (plural key).
+- Today: with 0 answers the check step is "Take the knowledge check" / "Fai il test iniziale", without a count, and its reason "Take the check for a better plan."; "Finish the check (N of 60)" from 1 answer.
+- Debrief: the exam-terms note ("all'esame: respinto") is always on its own small line under the verdict.
+- Mock: each dot keeps its drawing and gets a 44px hit area; an answered dot uses the filled-button tokens, so its number is --btn-fg in both themes. The hand-in sheet fills "Hand in" when all 30 are answered and "Go back" when some are blank.
+- Figure column in the short layout is 182px, so the image inside its 1px frame is 180px.
+- Words: the IT row shows the trap-word text when there is no own note; an empty "Your note" row is not shown until notes can be written.
+- Mistakes: rows with a figure show the 88px thumbnail (opens the lightbox); a folded statement ends in an ellipsis and opens whole on click or Enter.
+- Rules for this topic: the same soft fade above the pinned "Next" while the card goes on below it; the "written for this app" line sits under the card title, so it is seen without scrolling.
+- **Why**: review blockers and issues of the third wave 2 round; each fix is the one the reviewers proposed, except where noted in the table below.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -451,3 +467,11 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | Today's total does not match the step sizes, 12 against 11 + 4 (wave 2 review 2) | Reviewer | Rejected: the total is the sum of the shown minutes of the open steps. A closed step shows no size on Today, so the 4 minutes came from another screen |
 | Fold the blank answers of a Debrief to one line, "8 not answered" (wave 2 review 2) | Reviewer | Not changed: D-43 lists them, first five open. Only the "Show all" label is fixed (D-44) |
 | Mistakes button counts every row listed (wave 2 review 2) | Reviewer | Changed: a block holds 20, so a longer list says "Practise 20 of these mistakes"; up to 20 the button shows the number of rows (D-44) |
+| Rules for English: rebuild notes.en and load it; Today run with a rules step (wave 2 review 3) | Reviewer | Not FE's: notes.en is SME content (D-18, D-43) and the loader already reads it when it ships; the Today capture is the Tester's run. US-22 stays not accepted for English |
+| Snap the practice fade to a line boundary (wave 2 review 3) | Reviewer | Changed: the page scrolls so the Why ends above the fade instead (D-45), so no line of the Why sits in it; snapping would need line measuring on every resize for the same result |
+| Split long rule notes so one card fits 1024x640 at Normal (wave 2 review 3) | Reviewer | Deferred to the SME: the cards are the notes as written (content, D-18). FE added the fade and moved the "written for this app" line up (D-45) |
+| Practice hub: English name only in the closed topic list (wave 2 review 3) | Reviewer | Not changed: a native list shows the chosen option's own text; the full-width list (D-45) already shows the whole name at all text sizes |
+| Result at Larger: less padding, or the two fixed lines above the cards (wave 2 review 3) | Reviewer | Deferred: the reviewer finds it acceptable at Larger; a layout change of Result needs its own fit check at all sizes, next round |
+| Backup file name via-libera-YYYY-MM-DD.json (wave 2 review 3) | Reviewer | Not changed: kept via-libera-progress-YYYY-MM-DD.json as already recorded (review round 3 row above); UX to update UI-SPEC 5.12 |
+| Add the all-answered hand-in sheet to the capture run (wave 2 review 3) | Reviewer | Code done (D-45); the shot is the Tester's run |
+| Update UI-SPEC to D-42..D-45 (wave 2 review 3) | Reviewer | Not FE's: UX task when assigned |
