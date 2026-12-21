@@ -382,6 +382,21 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - Smaller fixes: the Progress-tab hint pushes the page down while open so it covers nothing; Welcome hides the top-bar wordmark and the "·" between the two restore links sits outside the underline; Setup hover applies only with a real pointer; the short layout trims the column's bottom padding (Result no longer scrolls); the Practice hub has 16px gaps, tighter cards in the short layout, and the coach card names its next step; Settings group labels share one style (no rule through a legend) and Backup drops the "Restore from a copy" heading; the mock hand-in body no longer asks twice ("20 not answered. They count as errors.").
 - **Why**: blockers and issues from review round 3; each fix is the one the reviewers proposed, except where noted in the table below.
 
+### D-43 Wave 2 review round fixes (figure fit, layers, rules, words, dates)
+- **Views**: UX, PO, SME and Tester findings on the wave 2 screens at 1024x640 and 1280x800.
+- **Decision**:
+  - Figures: in the short layout a figure is 180px wide and never higher than the free space above the answers, always scaled whole, never cropped. It keeps the same size and place after the answer (replaces the 112px thumbnail of D-42). "The statement continues" shows only when statement text is really hidden.
+  - Lightbox: one shared component; the figure is scaled up to about 80% of the window.
+  - Esc closes only the top layer. Pause, Leave and Close react to it only when no dialog is open.
+  - Practice: "Next" is fixed at the bottom right of the column in windows at least 560px high; the page keeps room below the verdict.
+  - Rules for this topic (US-22): one rule per card, "2 of 3", a "written for this app" line, "Next" then "Done", back to where the learner came from. No placeholder text is left in the app. English offers no rules for now: `content/lang/en/notes.json` still holds one learner's own notes, which D-18 keeps out. English gets them when `notes.en` is rebuilt from `notes.it`.
+  - Words (US-13): after the answer in practice, trap words are marked (tint and underline) and every word opens a small sheet: English meaning, or in Italian the trap-word text (true example first, then false, then the fixed line), with "Add to my words". Words that `traps.json` lists with `marked: false` open the text but are not marked.
+  - Exam date: three lists (day, month by name, year) in the interface language, in Setup and Settings, instead of the native field, which follows the browser's language.
+  - Setup: two even columns; the date lists sit beside "Pick a date", so the button stays in view.
+  - Progress road: own tokens for text and lines on the asphalt (`--road-ink`, `--road-ink-2`, `--road-line`); it grows with long names. `tests/ui/tokens.test.ts` checks the token contrast in both themes.
+  - Debrief: unanswered statements are listed open, like the wrong ones, with "You did not answer". With errors there is one next step, "Practise these N"; the tabs lead back to Today.
+- **Why**: review blockers and issues; each fix is the one the reviewers proposed, except where noted in the table below.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -419,3 +434,5 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | Replace the tick on the chosen answer with a "Your answer" label (review round 3) | Reviewer | Deferred to the usability round, as the reviewer proposed: it follows UI-SPEC 5.6 today |
 | "new to you" tag on Mistakes rows from "I don't know" in the check (review round 3) | Reviewer | Deferred to the Tester to confirm on a row: no FE change in this round |
 | 3 + 2 grid for the Setup date choices (review round 3) | Reviewer | Not changed: the auto-fill grid already gives 3 + 2 tiles of equal width at both target sizes; only the hover fill was fixed |
+| Redraw figures 42 and 43 with the panel below the triangle (wave 2 review) | Reviewer | Rejected: in the source bank images the panel of 42 and 43 is above the triangle, as we draw it. Checked side by side, with the other panel figures (89, 91, 150, 164, 182, 217, 280, 282, 901-948), which match too. SME to confirm |
+| Weak-topic line and button after the review list, as in UI-SPEC 5.8 (wave 2 review) | Reviewer | Not changed: the button stays under the verdict (D-40), with the weak-topic line as its reason; UI-SPEC 5.8 should take this order |
