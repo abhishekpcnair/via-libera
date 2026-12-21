@@ -1,0 +1,119 @@
+.skip {
+  position: absolute;
+  left: var(--s-4);
+  top: -100px;
+  z-index: 100;
+  padding: var(--s-2) var(--s-4);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+}
+
+.skip:focus {
+  top: var(--s-2);
+}
+
+.header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-height: 560px) {
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+}
+
+/* the brand mark: asphalt band with a dashed centre line */
+.road {
+  height: var(--road-h);
+  background: var(--asphalt)
+    repeating-linear-gradient(90deg, var(--dash) 0 16px, transparent 16px 32px) center / 100% 1px no-repeat;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  max-width: var(--col);
+  min-height: var(--bar-h);
+  margin: 0 auto;
+}
+
+@media (max-width: 719px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0 var(--s-4);
+    padding: 0 var(--s-4);
+  }
+
+  .nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+.wordmark {
+  font-weight: 600;
+  font-size: var(--fs-title);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav {
+  flex: 1;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+}
+
+.tabItem {
+  position: relative;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--s-1);
+  color: var(--ink-2);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  font-size: var(--fs-body);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+  font-weight: 600;
+}
+
+.gear {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+}
+
+.gear[aria-current='page'],
+.gear:hover {
+  color: var(--ink);
+}

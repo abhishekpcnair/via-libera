@@ -1,0 +1,180 @@
+/* Settings (UI-SPEC 5.12). Tokens only. */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.legend {
+  padding: 0;
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-title);
+  line-height: var(--lh-tight);
+  font-weight: 600;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.choice,
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  cursor: pointer;
+  font-size: var(--fs-s);
+}
+
+.choice:has(input:checked) {
+  border: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.choice input,
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.choice:has(input:focus-visible),
+.check:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.check {
+  align-self: flex-start;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.stepBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.stepBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.stepValue {
+  min-width: 8ch;
+  text-align: center;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.input {
+  align-self: flex-start;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--fs-s);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--rosso);
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.message {
+  font-size: var(--fs-meta);
+  color: var(--ink);
+}
+
+.message:empty,
+.error:empty {
+  display: none;
+}
+
+.error {
+  font-size: var(--fs-meta);
+  color: var(--rosso);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--panel-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-size: var(--fs-s);
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 2 * var(--s-4)));
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}

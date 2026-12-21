@@ -1,0 +1,412 @@
+// @vitest-environment jsdom
+// Review screens (UI-SPEC 5.9, 5.10, 5.11): Mistakes, Words, Progress. The facade is mocked; screens never import model or store.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GoalStatus, MistakeRow, MistakesView, ProgressView, WordView } from '../../src/app/api';
+
+const h = vi.hoisted(() => ({
+  getMistakes: vi.fn(),
+  getWords: vi.fn(),
+  getProgress: vi.fn(),
+  getGoalStatus: vi.fn(),
+  keepGoalPlan: vi.fn(),
+  chaptersWithRules: vi.fn(),
+  startReview: vi.fn(),
+  statementOf: vi.fn(),
+  setPrefs: vi.fn(),
+  showSession: vi.fn(),
+}));
+
+vi.mock('../../src/app/api', () => ({
+  api: {
+    subscribe: () => () => {},
+    version: () => 1,
+    getMistakes: h.getMistakes,
+    getWords: h.getWords,
+    getProgress: h.getProgress,
+    prefs: { get: () => ({}), set: h.setPrefs },
+  },
+  getGoalStatus: h.getGoalStatus,
+  keepGoalPlan: h.keepGoalPlan,
+  chaptersWithRules: h.chaptersWithRules,
+  startReview: h.startReview,
+  statementOf: h.statementOf,
+}));
+vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
+
+import { fmtDate, setLang } from '../../src/i18n/t';
+import { Mistakes, MISTAKES_PAGE } from '../../src/ui/screens/Mistakes';
+import { Progress } from '../../src/ui/screens/Progress';
+import { Words } from '../../src/ui/screens/Words';
+
+const row = (qid: string, chapter: number, extra: Partial<MistakeRow> = {}): MistakeRow => ({
+  item: { qid, text: `Frase ${qid}`, figure: null, chapter },
+  lastTs: Date.parse('2027-03-03T10:00:00'),
+  due: '2027-03-05',
+  dueToday: false,
+  isNew: false,
+  ...extra,
+});
+
+const mistakes = (over: Partial<MistakesView> = {}): MistakesView => ({
+  learned: 34,
+  dueToday: 2,
+  groups: [
+    { chapter: 4, name: 'Right of way (Precedenza e incroci)', rows: [row('q1', 4, { dueToday: true }), row('q2', 4, { isNew: true })] },
+    { chapter: 7, name: 'Signs (Segnali)', rows: [row('q3', 7, { dueToday: true })] },
+  ],
+  ...over,
+});
+
+const goal = (over: Partial<GoalStatus> = {}): GoalStatus => ({
+  kind: 'noDate',
+  minutes: 30,
+  examDate: null,
+  lo: '2027-03-10',
+  hi: '2027-04-02',
+  needMinutes: null,
+  moveTo: null,
+  studied: null,
+  kept: false,
+  ...over,
+});
+
+const progress = (over: Partial<ProgressView> = {}): ProgressView => ({
+  stops: [
+    { id: 'M0', state: 'done', progress: 1 },
+    { id: 'M1', state: 'now', progress: 0.4 },
+    { id: 'M2', state: 'later', progress: 0.2 },
+    { id: 'M3', state: 'later', progress: 0 },
+    { id: 'M4', state: 'later', progress: 0 },
+    { id: 'M5', state: 'later', progress: 0 },
+  ],
+  topics: [
+    { chapter: 9, name: 'Lights (Luci)', right: 0, total: 0, weight: 1 },
+    { chapter: 4, name: 'Right of way (Precedenza e incroci)', right: 6, total: 10, weight: 2 },
+    { chapter: 7, name: 'Signs (Segnali)', right: 9, total: 10, weight: 1 },
+  ],
+  mocks: [],
+  studyDays: 4,
+  ...over,
+});
+
+beforeEach(() => {
+  setLang('en');
+  location.hash = '#/mistakes';
+  Object.values(h).forEach((f) => f.mockReset());
+  h.chaptersWithRules.mockResolvedValue(new Set([4]));
+  h.getGoalStatus.mockResolvedValue(goal());
+  h.statementOf.mockImplementation((qid: string) => ({ qid, text: `Frase ${qid}`, figure: null, chapter: 1 }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('Mistakes', () => {
+  it('shows learned count, groups by topic, tags and the one filled button', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    expect(await screen.findByText('34 learned')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mistakes' })).toBeTruthy();
+    const g1 = screen.getByRole('region', { name: /Right of way/ });
+    expect(within(g1).getByText('2 to review')).toBeTruthy();
+    expect(within(g1).getByText('Due today')).toBeTruthy();
+    expect(within(g1).getByText('New to you')).toBeTruthy();
+    expect(within(g1).getAllByText(`Last answered ${fmtDate('2027-03-03')}`)).toHaveLength(2);
+    const stmt = within(g1).getByText('Frase q1');
+    expect(stmt.getAttribute('lang')).toBe('it');
+    const btn = screen.getByRole('button', { name: 'Practise due mistakes (2)' });
+    expect(btn.className).toMatch(/filled/);
+    expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
+  });
+
+  it('starts the review and opens the session', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    h.startReview.mockResolvedValue({ id: 'practice-1' });
+    render(<Mistakes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Practise due mistakes (2)' }));
+    await waitFor(() => expect(h.showSession).toHaveBeenCalledWith('practice-1'));
+    expect(h.startReview).toHaveBeenCalledWith('mistakes');
+  });
+
+  it('shows an error card when the review cannot start, and retries', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    h.startReview.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({ id: 'p2' });
+    render(<Mistakes />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Practise due mistakes (2)' }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('We could not start the review.')).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(h.showSession).toHaveBeenCalledWith('p2'));
+  });
+
+  it('says nothing is due and has no filled button when no mistake is due', async () => {
+    h.getMistakes.mockResolvedValue(mistakes({ dueToday: 0 }));
+    render(<Mistakes />);
+    expect(await screen.findByText('No mistakes are due today.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Practise due mistakes/ })).toBeNull();
+  });
+
+  it('empty state', async () => {
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [] });
+    render(<Mistakes />);
+    expect(await screen.findByText('No mistakes yet. They appear here after your first practice.')).toBeTruthy();
+    expect(screen.queryByText(/learned/)).toBeNull();
+  });
+
+  it('error state with Try again reloads', async () => {
+    h.getMistakes.mockRejectedValueOnce(new Error('store down')).mockResolvedValueOnce(mistakes());
+    render(<Mistakes />);
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('We could not load this page.')).toBeTruthy();
+    expect(within(alert).getByText('Your progress is safe.')).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('34 learned')).toBeTruthy();
+  });
+
+  it('loading: nothing visible before 300ms, then the skeleton', async () => {
+    vi.useFakeTimers();
+    h.getMistakes.mockReturnValue(new Promise(() => {}));
+    render(<Mistakes />);
+    const sk = screen.getByTestId('review-skeleton');
+    expect(sk.getAttribute('aria-busy')).toBe('true');
+    expect(sk.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0);
+    act(() => {
+      vi.advanceTimersByTime(310);
+    });
+    expect(sk.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
+  });
+
+  it('pages lists over 200 rows', async () => {
+    const rows = Array.from({ length: MISTAKES_PAGE + 5 }, (_, i) => row(`r${i}`, 4));
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
+    render(<Mistakes />);
+    await screen.findByText('Frase r0');
+    expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase'))).toHaveLength(MISTAKES_PAGE);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByText(`Frase r${MISTAKES_PAGE + 4}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('has the Mistakes | Words sub-tabs with the current one marked', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    const nav = screen.getByRole('navigation', { name: 'Mistakes and words' });
+    expect(within(nav).getByRole('link', { name: 'Mistakes' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Words' }).getAttribute('href')).toBe('#/mistakes/words');
+    await screen.findByText('34 learned');
+  });
+
+  it('Italian wording', async () => {
+    setLang('it');
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    expect(await screen.findByText('34 già imparati')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ripassa gli errori di oggi (2)' })).toBeTruthy();
+    expect(screen.getAllByText('Da ripassare oggi').length).toBeGreaterThan(0);
+    expect(screen.getByText('Nuova per te')).toBeTruthy();
+  });
+});
+
+describe('Words', () => {
+  const words: WordView[] = [
+    { word: 'sorpasso', meaning: 'overtaking', own: null, qids: ['q1'] },
+    { word: 'banchina', meaning: null, own: null, qids: ['q2'] },
+  ];
+
+  it('EN: word, meaning, source statement and Review words', async () => {
+    h.getWords.mockResolvedValue(words);
+    h.startReview.mockResolvedValue({ id: 'w1' });
+    location.hash = '#/mistakes/words';
+    render(<Words />);
+    const word = await screen.findByText('sorpasso');
+    expect(word.getAttribute('lang')).toBe('it');
+    expect(screen.getByText('overtaking')).toBeTruthy();
+    expect(screen.getByText('No note yet.')).toBeTruthy();
+    expect(screen.getByText('Frase q1').getAttribute('lang')).toBe('it');
+    expect(screen.getByText('Meanings written for this app.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Words' }).getAttribute('aria-current')).toBe('page');
+    // sorted alphabetically
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+    expect(items.findIndex((x) => x.startsWith('banchina'))).toBeLessThan(items.findIndex((x) => x.startsWith('sorpasso')));
+    fireEvent.click(screen.getByRole('button', { name: 'Review words' }));
+    await waitFor(() => expect(h.showSession).toHaveBeenCalledWith('w1'));
+    expect(h.startReview).toHaveBeenCalledWith('words');
+  });
+
+  it('IT: own note, no glossary line', async () => {
+    setLang('it');
+    h.getWords.mockResolvedValue([{ word: 'sorpasso', meaning: null, own: 'superare un veicolo', qids: ['q1'] }]);
+    render(<Words />);
+    expect(await screen.findByText('superare un veicolo')).toBeTruthy();
+    expect(screen.getByText('La tua nota')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Parole che non conosco' })).toBeTruthy();
+    expect(screen.queryByText('Significati scritti per questa app.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ripassa le parole' })).toBeTruthy();
+  });
+
+  it('empty state', async () => {
+    h.getWords.mockResolvedValue([]);
+    render(<Words />);
+    expect(await screen.findByText('Tap a word after answering to keep it here.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Review words' })).toBeNull();
+  });
+
+  it('error state', async () => {
+    h.getWords.mockRejectedValue(new Error('x'));
+    render(<Words />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('Progress', () => {
+  it('road: six stops, the current one with a label cue, and what moves it forward', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Your road to the exam' });
+    const stops = within(region).getAllByRole('listitem');
+    expect(stops.map((s) => s.textContent)).toEqual([
+      'CheckReached',
+      'Trap wordsYou are here',
+      'All topicsStill ahead',
+      'Mistakes under controlStill ahead',
+      'Mock-readyStill ahead',
+      'Book the examStill ahead',
+    ]);
+    expect(stops[1]!.getAttribute('aria-current')).toBe('step');
+    expect(within(region).getByText(/^Next: get sentences with trap words right/)).toBeTruthy();
+    expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
+  });
+
+  it('shows the fixed "aim for 2" line once Book the exam is reached', async () => {
+    h.getProgress.mockResolvedValue(
+      progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1 })) }),
+    );
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'ready' }));
+    render(<Progress />);
+    expect(await screen.findByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
+    expect(screen.getByText('You have reached every stop.')).toBeTruthy();
+    expect(screen.getByText('You are ready to book the exam.')).toBeTruthy();
+  });
+
+  it('goal: no date gives the ready range in one sentence', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText(`At this pace you are ready between ${fmtDate('2027-03-10')} and ${fmtDate('2027-04-02')}.`)).toBeTruthy();
+  });
+
+  it('goal warning when behind: study more, move the date, keep my plan', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(
+      goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', studied: 12 }),
+    );
+    h.setPrefs.mockResolvedValue({});
+    h.keepGoalPlan.mockResolvedValue(undefined);
+    render(<Progress />);
+    expect(await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`)).toBeTruthy();
+    expect(screen.getByText('You planned 30 minutes a day and study about 12.')).toBeTruthy();
+    expect(screen.getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Study 50 minutes a day' }));
+    await waitFor(() => expect(h.setPrefs).toHaveBeenCalledWith({ minutes: 50 }));
+    fireEvent.click(screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` }));
+    await waitFor(() => expect(h.setPrefs).toHaveBeenCalledWith({ examDate: '2027-04-02' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my plan' }));
+    await waitFor(() => expect(h.keepGoalPlan).toHaveBeenCalled());
+  });
+
+  it('after Keep my plan the status stays as one true line, without the card buttons', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', kept: true }));
+    render(<Progress />);
+    expect(await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Keep my plan' })).toBeNull();
+  });
+
+  it('date passed offers a new date', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'past', examDate: '2027-01-01' }));
+    render(<Progress />);
+    expect(await screen.findByText('Your exam date has passed.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Set a new date' }));
+    expect(location.hash).toBe('#/settings');
+  });
+
+  it('mock chart: empty state', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText('Your first mock appears here.')).toBeTruthy();
+  });
+
+  it('mock chart: a table view with each mock and its result, and the line at 3', async () => {
+    h.getProgress.mockResolvedValue(
+      progress({
+        mocks: [
+          { id: 'm1', day: '2027-03-01', errors: 6 },
+          { id: 'm2', day: '2027-03-04', errors: 2 },
+        ],
+      }),
+    );
+    render(<Progress />);
+    const table = await screen.findByRole('table', { name: 'Your last 2 mocks: errors in each, against the pass line at 3.' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([`${fmtDate('2027-03-01')}6Not passed`, `${fmtDate('2027-03-04')}2Passed`]);
+    expect(screen.getByText('Dashed line: 3 errors, the most you can make and still pass.')).toBeTruthy();
+    // the drawing is decorative; the table carries the data
+    expect(document.querySelector('figure svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('topic bars: weakest first, unpractised last, "6 of 10 right", weight, rules link only where rules exist', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    const items = within(region).getAllByRole('listitem');
+    expect(items[0]!.textContent).toContain('Right of way (Precedenza e incroci)');
+    expect(items[0]!.textContent).toContain('6 of 10 right · 2 questions in the exam');
+    expect(items[1]!.textContent).toContain('9 of 10 right · 1 question in the exam');
+    expect(items[2]!.textContent).toContain('Not practised yet');
+    expect(within(items[1]!).queryByRole('button')).toBeNull();
+    fireEvent.click(within(items[0]!).getByRole('button'));
+    expect(location.hash).toBe('#/revision/4');
+  });
+
+  it('one filled button: Go to today\'s plan', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    const go = await screen.findByRole('button', { name: "Go to today's plan" });
+    expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
+    expect(go.className).toMatch(/filled/);
+    fireEvent.click(go);
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('no pass percentage anywhere', async () => {
+    h.getProgress.mockResolvedValue(progress({ mocks: [{ id: 'm1', day: '2027-03-01', errors: 2 }] }));
+    render(<Progress />);
+    await screen.findByText("Go to today's plan");
+    expect(document.body.textContent).not.toMatch(/%/);
+  });
+
+  it('error and retry', async () => {
+    h.getProgress.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(progress());
+    render(<Progress />);
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('region', { name: 'Your road to the exam' })).toBeTruthy();
+  });
+
+  it('Italian wording', async () => {
+    setLang('it');
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText('Parole trappola')).toBeTruthy();
+    expect(screen.getByText('Sei qui')).toBeTruthy();
+    expect(screen.getByText('Prenota l\'esame')).toBeTruthy();
+    expect(screen.getByText('Con questo ritmo sarai pronto tra il 10 marzo e il 2 aprile.')).toBeTruthy();
+    expect(screen.getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
+    expect(screen.getByText(/6 giuste su 10 · 2 domande all'esame/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vai al piano di oggi' })).toBeTruthy();
+  });
+});

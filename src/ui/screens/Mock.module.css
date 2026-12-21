@@ -1,0 +1,192 @@
+/* Mock (UI-SPEC 5.7) and Debrief (5.8). Tokens only. Verdict colours appear only in the debrief. */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.count {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* answer buttons, Next / Hand in and the dot grid stay in view when the window is tall enough */
+.pinned {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding-bottom: var(--s-4);
+  background: var(--ground);
+}
+
+@media (min-height: 560px) {
+  .pinned {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding-top: var(--s-3);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: var(--s-1);
+}
+
+.dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  aspect-ratio: 1;
+  max-width: var(--tap);
+  justify-self: center;
+  width: 100%;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-ctl);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: var(--fs-min);
+  font-variant-numeric: tabular-nums;
+}
+
+.filled {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+
+.current {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
+}
+
+.sheet h2 {
+  margin-bottom: var(--s-2);
+}
+
+.sheetActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+}
+
+.lightbox {
+  max-width: min(960px, calc(100vw - 2 * var(--s-4)));
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-3);
+}
+
+.lightbox[open] {
+  display: flex;
+}
+
+.big {
+  width: 100%;
+  max-height: calc(100vh - 160px);
+  object-fit: contain;
+}
+
+/* loading skeleton (after 300ms) */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 240px;
+}
+
+.skelBlock,
+.skelLine {
+  background: var(--sunk);
+  border-radius: var(--r-2);
+}
+
+.skelBlock {
+  height: 160px;
+}
+
+.skelLine {
+  height: 20px;
+  width: 70%;
+}
+
+/* ---------- debrief ---------- */
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.pass {
+  color: var(--verde);
+}
+
+.fail {
+  color: var(--rosso);
+}
+
+.small {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.notice {
+  font-size: var(--fs-s);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--rosso);
+  border-radius: var(--r-3);
+}
+
+.answerLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  font-size: var(--fs-s);
+}
+
+.right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-weight: 600;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin-top: var(--gap);
+}

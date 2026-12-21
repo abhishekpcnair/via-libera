@@ -1,0 +1,97 @@
+/* Help (UI-SPEC 5.12, D-28). Tokens only. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-left: var(--s-5);
+  list-style: disc;
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.meta:empty,
+.error:empty {
+  display: none;
+}
+
+.error {
+  font-size: var(--fs-meta);
+  color: var(--rosso);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.part + .part {
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.h3 {
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+}
+
+/* outlined, like Button: the installer is an external link, not an in-app action */
+.buttonLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--s-5);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--fs-s);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.buttonLink:hover {
+  background: var(--panel-2);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding-left: var(--s-5);
+  list-style: decimal;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.step::marker {
+  font-weight: 600;
+}
+
+.pic {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}

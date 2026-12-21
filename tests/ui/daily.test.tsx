@@ -1,0 +1,654 @@
+// @vitest-environment jsdom
+// Component tests for the daily screens: Today (UI-SPEC 5.5), the practice Session with its verdict (5.6)
+// and the Debrief's next step (5.8). The facade is mocked: screens only ever talk to src/app/api.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GoalStatus, MockDebriefView, SessionView, TodayExtras, TodayStep, TodayView } from '../../src/app/api';
+import { setLang } from '../../src/i18n/t';
+import { Debrief } from '../../src/ui/screens/Debrief';
+import { resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
+import { Session } from '../../src/ui/screens/Session';
+import { Today } from '../../src/ui/screens/Today';
+
+const m = vi.hoisted(() => ({
+  getToday: vi.fn(),
+  startSession: vi.fn(),
+  answer: vi.fn(),
+  finishSession: vi.fn(),
+  prefsGet: vi.fn(),
+  prefsSet: vi.fn(),
+  getSessionView: vi.fn(),
+  getLatestOpenSession: vi.fn(),
+  hideWhy: vi.fn(),
+  isWhyHidden: vi.fn(),
+  openExternal: vi.fn(),
+  getTodayExtras: vi.fn(),
+  dismissTodayNotice: vi.fn(),
+  markBackupSaved: vi.fn(),
+  saveBackupFile: vi.fn(),
+  promptInstall: vi.fn(),
+  keepGoalPlan: vi.fn(),
+  figuresReady: vi.fn(),
+  getMockDebrief: vi.fn(),
+  startMockReview: vi.fn(),
+}));
+
+vi.mock('../../src/app/api', () => ({
+  api: {
+    subscribe: () => () => undefined,
+    version: () => 0,
+    getToday: m.getToday,
+    startSession: m.startSession,
+    answer: m.answer,
+    finishSession: m.finishSession,
+    prefs: { get: m.prefsGet, set: m.prefsSet },
+  },
+  ISSUES_URL: 'https://github.com/example/via-libera/issues',
+  figureSources: (n: number) => ({ src: `/content/img/${n}.png`, fallback: null }),
+  getSessionView: m.getSessionView,
+  getLatestOpenSession: m.getLatestOpenSession,
+  hideWhy: m.hideWhy,
+  isWhyHidden: m.isWhyHidden,
+  openExternal: m.openExternal,
+  getTodayExtras: m.getTodayExtras,
+  dismissTodayNotice: m.dismissTodayNotice,
+  markBackupSaved: m.markBackupSaved,
+  saveBackupFile: m.saveBackupFile,
+  promptInstall: m.promptInstall,
+  keepGoalPlan: m.keepGoalPlan,
+  figuresReady: m.figuresReady,
+  getMockDebrief: m.getMockDebrief,
+  startMockReview: m.startMockReview,
+}));
+
+const PREFS = {
+  lang: 'en',
+  minutes: 30,
+  examDate: null,
+  theme: 'system',
+  textSize: 0,
+  keys: true,
+  setupDone: true,
+  checkState: 'done',
+  hintsSeen: true,
+};
+
+function step(over: Partial<TodayStep>): TodayStep {
+  return {
+    id: 's1',
+    kind: 'practice',
+    reason: 'shareTop',
+    topic: 'Right of way (Precedenza e incroci)',
+    chapter: 4,
+    size: 10,
+    minutes: 4,
+    state: 'next',
+    answered: 0,
+    msLeft: null,
+    ...over,
+  };
+}
+
+function todayView(steps: TodayStep[], over: Partial<TodayView> = {}): TodayView {
+  return { day: '2026-12-20', steps, minutesLeft: 30, done: false, checkAnswered: 60, ...over };
+}
+
+function sessionView(over: Partial<SessionView> = {}): SessionView {
+  return {
+    id: 'p1',
+    kind: 'practice',
+    stepId: 's1',
+    reason: 'due',
+    topic: null,
+    items: [
+      { qid: 'q1', text: 'Il conducente deve dare la precedenza.', figure: null, chapter: 4 },
+      { qid: 'q2', text: 'Il semaforo giallo indica di accelerare.', figure: null, chapter: 4 },
+      { qid: 'q3', text: 'La linea continua si può superare.', figure: null, chapter: 4 },
+    ],
+    answers: [null, null, null],
+    startedAt: 1,
+    deadline: null,
+    ...over,
+  };
+}
+
+function goal(over: Partial<GoalStatus> = {}): GoalStatus {
+  return { kind: 'noDate', minutes: 30, examDate: null, lo: null, hi: null, needMinutes: null, moveTo: null, studied: null, kept: false, ...over };
+}
+
+function extras(over: Partial<TodayExtras> = {}): TodayExtras {
+  return { studyDays: 4, welcomeBack: false, goal: goal(), pace: null, notice: null, ...over };
+}
+
+const flush = () => act(async () => {});
+
+beforeAll(() => {
+  // jsdom has <dialog> but not its modal methods
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  setLang('en');
+  m.prefsGet.mockReturnValue({ ...PREFS });
+  m.prefsSet.mockResolvedValue({ ...PREFS });
+  m.isWhyHidden.mockReturnValue(false);
+  m.hideWhy.mockResolvedValue(undefined);
+  m.getSessionView.mockReturnValue(null);
+  m.getLatestOpenSession.mockReturnValue(null);
+  m.getTodayExtras.mockResolvedValue(extras());
+  m.dismissTodayNotice.mockResolvedValue(undefined);
+  m.markBackupSaved.mockResolvedValue(undefined);
+  m.keepGoalPlan.mockResolvedValue(undefined);
+  m.figuresReady.mockResolvedValue(undefined);
+  sessionStorage.clear();
+  localStorage.clear();
+  resetHintsForTest();
+  history.replaceState(null, '', '#/today');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+// ---------------- Today ----------------
+
+describe('Today', () => {
+  it('shows what is left, the open next step with reason, size and the one filled Start button', async () => {
+    m.getToday.mockResolvedValue(
+      todayView([step({ id: 'd0', kind: 'due', reason: 'due', topic: null, state: 'done' }), step({}), step({ id: 's2', kind: 'mock', reason: 'mock', topic: null, size: 30, minutes: 20, state: 'later' })]),
+    );
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Today: 2 steps, about 30 minutes')).toBeTruthy();
+    const route = screen.getByRole('list', { name: "Today's steps" });
+    const items = within(route).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[1]?.getAttribute('aria-current')).toBe('step');
+    expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'Practice: Right of way (Precedenza e incroci)' })).toBeTruthy();
+    expect(screen.getByText('Right of way (Precedenza e incroci): your weakest topic. 2 questions in the exam.')).toBeTruthy();
+    expect(screen.getByText('10 statements, about 4 minutes')).toBeTruthy();
+    expect(within(items[0] as HTMLElement).getByText('Done')).toBeTruthy();
+    expect(within(items[2] as HTMLElement).getByText('Later')).toBeTruthy();
+    // only the next step has a button
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Start']);
+  });
+
+  it('starts the next practice step and opens the session', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.startSession.mockResolvedValue(sessionView({ id: 'new1' }));
+    render(<Today />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await flush();
+    expect(m.startSession).toHaveBeenCalledWith({ kind: 'step', stepId: 's1' });
+    expect(sessionStorage.getItem('vl.session')).toBe('new1');
+    expect(location.hash).toBe('#/session');
+  });
+
+  it('says Continue for a half-done step, and the time left for a mock in progress', async () => {
+    m.getToday.mockResolvedValue(todayView([step({ kind: 'mock', reason: 'mock', topic: null, size: 30, minutes: 20, answered: 7, msLeft: 11.5 * 60_000 })]));
+    m.startSession.mockResolvedValue(sessionView({ id: 'mk', kind: 'mock' }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('30 statements, 20 minutes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue: 12 minutes left' }));
+    await flush();
+    // the Mock screen resumes it (or shows its confirm card) and links the step; Today does not start it
+    expect(location.hash).toBe('#/mock');
+    expect(m.startSession).not.toHaveBeenCalled();
+
+    cleanup();
+    m.getToday.mockResolvedValue(todayView([step({ answered: 3 })]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
+  it('sends "Finish the check" to the check and rules to the revision screen', async () => {
+    m.getToday.mockResolvedValue(todayView([step({ id: 'check', kind: 'check', reason: 'check', topic: null, size: 60, answered: 12 })], { checkAnswered: 12 }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Finish the check (12 of 60)' })).toBeTruthy();
+    expect(screen.getByText('48 statements, about 4 minutes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(location.hash).toBe('#/check');
+    expect(m.startSession).not.toHaveBeenCalled();
+
+    cleanup();
+    m.getToday.mockResolvedValue(todayView([step({ kind: 'rules', reason: 'rules', chapter: 7, minutes: 2 })]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('A short read, about 2 minutes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(location.hash).toBe('#/revision/7');
+  });
+
+  it('when all is done: the done line and one outlined "Practise more", no filled button', async () => {
+    m.getToday.mockResolvedValue(todayView([step({ state: 'done' })], { done: true, minutesLeft: 0 }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Done for today. See you tomorrow.')).toBeTruthy();
+    const more = screen.getByRole('button', { name: 'Practise more' });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(more);
+    expect(location.hash).toBe('#/practice');
+  });
+
+  it('shows the error card when the plan cannot be built, and tries again', async () => {
+    m.getToday.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText("We could not build today's plan.")).toBeTruthy();
+    expect(within(alert).getByText('Your progress is safe.')).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await flush();
+    expect(m.getToday).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+  });
+
+  it('shows a skeleton only after 300ms of loading', async () => {
+    vi.useFakeTimers();
+    m.getToday.mockReturnValue(new Promise(() => undefined));
+    render(<Today />);
+    expect(screen.queryByTestId('skeleton')).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(310);
+    });
+    expect(screen.getByTestId('skeleton').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('walks the three first-run hints and stores that they were seen', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('This is your next step. Do the steps in order.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText('Here you see how close you are to the exam.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
+  });
+
+  it('speaks natural Italian', async () => {
+    setLang('it');
+    m.getToday.mockResolvedValue(todayView([step({ topic: 'Precedenza e incroci' }), step({ id: 's2', state: 'later' })]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Oggi: 2 tappe, circa 30 minuti')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Esercizi: Precedenza e incroci' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Inizia' })).toBeTruthy();
+  });
+
+  it('opens with "Welcome back" after a long break, and shows the pace line', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ welcomeBack: true, pace: { planned: 30, studied: 12, readyAround: '2027-04-20' } }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Welcome back. Your plan is updated for today.')).toBeTruthy();
+    expect(screen.getByText(/^You planned 30 minutes a day and study about 12\. At this pace you are ready around .*20/)).toBeTruthy();
+  });
+
+  it('still shows the route when the extras fail', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockRejectedValue(new Error('no model'));
+    render(<Today />);
+    await flush();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Notice' })).toBeNull();
+  });
+
+  it('goal warning: equal outlined options, and "Keep my plan"', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(
+      extras({ notice: 'goal', goal: goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }) }),
+    );
+    render(<Today />);
+    await flush();
+    const card = screen.getByRole('complementary', { name: 'Notice' });
+    expect(within(card).getByText(/^At 30 minutes a day you will not be ready by .*12/)).toBeTruthy();
+    const study = within(card).getByRole('button', { name: 'Study 50 minutes a day' });
+    fireEvent.click(study);
+    await flush();
+    expect(m.prefsSet).toHaveBeenCalledWith({ minutes: 50 });
+    fireEvent.click(within(card).getByRole('button', { name: /^Ask to move your exam to about/ }));
+    await flush();
+    expect(m.prefsSet).toHaveBeenCalledWith({ examDate: '2027-04-02' });
+    expect(within(card).getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Keep my plan' }));
+    await flush();
+    expect(m.keepGoalPlan).toHaveBeenCalledTimes(1);
+    // the step keeps the one filled button
+    expect(screen.getByRole('button', { name: 'Start' }).className).toMatch(/filled/);
+    expect(study.className).not.toMatch(/filled/);
+  });
+
+  it('goal warning when the date has passed: one way to set a new date', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'goal', goal: goal({ kind: 'past', examDate: '2026-12-01' }) }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Your exam date has passed.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Set a new date' }));
+    expect(location.hash).toBe('#/settings');
+  });
+
+  it('backup card: saves a copy and records it, or goes away with "Not now"', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'backup' }));
+    m.saveBackupFile.mockResolvedValue({ fileName: 'via-libera-2027-03-03.json', where: 'downloads' });
+    render(<Today />);
+    await flush();
+    const card = screen.getByTestId('notice-backup');
+    expect(within(card).getByText('Save a copy of your progress')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Save a copy' }));
+    await flush();
+    expect(m.saveBackupFile).toHaveBeenCalledTimes(1);
+    expect(m.markBackupSaved).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('notice-backup')).toBeNull();
+
+    cleanup();
+    render(<Today />);
+    await flush();
+    fireEvent.click(within(screen.getByTestId('notice-backup')).getByRole('button', { name: 'Not now' }));
+    await flush();
+    expect(m.dismissTodayNotice).toHaveBeenCalledWith('backup');
+    expect(screen.queryByTestId('notice-backup')).toBeNull();
+  });
+
+  it('backup card: a closed save dialog records nothing', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'backup' }));
+    m.saveBackupFile.mockResolvedValue({ fileName: 'x.json', where: 'cancelled' });
+    render(<Today />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+    await flush();
+    expect(m.markBackupSaved).not.toHaveBeenCalled();
+    expect(screen.getByText('No copy was saved.')).toBeTruthy();
+  });
+
+  it('install card: Install prompts; "Not now" dismisses it for good', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'install' }));
+    m.promptInstall.mockResolvedValue(true);
+    render(<Today />);
+    await flush();
+    fireEvent.click(within(screen.getByTestId('notice-install')).getByRole('button', { name: 'Install' }));
+    await flush();
+    expect(m.promptInstall).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('notice-install')).toBeNull();
+
+    cleanup();
+    render(<Today />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await flush();
+    expect(m.dismissTodayNotice).toHaveBeenCalledWith('install');
+  });
+
+  it('shows no notice while a first-run hint is open', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'backup' }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('This is your next step. Do the steps in order.')).toBeTruthy();
+    expect(screen.queryByTestId('notice-backup')).toBeNull();
+  });
+
+  it('offline line: "Getting ready…" while the cache fills, then "Ready…" once', async () => {
+    vi.useFakeTimers();
+    let done: () => void = () => undefined;
+    m.figuresReady.mockReturnValue(new Promise<void>((r) => (done = r)));
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await act(async () => {
+      vi.advanceTimersByTime(310);
+    });
+    expect(screen.getByText('Getting ready to work without internet…')).toBeTruthy();
+    await act(async () => done());
+    expect(screen.getByText('Ready to use without internet.')).toBeTruthy();
+
+    cleanup();
+    m.figuresReady.mockReturnValue(new Promise<void>((r) => (done = r)));
+    render(<Today />);
+    await act(async () => {
+      vi.advanceTimersByTime(310);
+    });
+    await act(async () => done());
+    expect(screen.queryByText('Ready to use without internet.')).toBeNull();
+  });
+
+  it('says nothing about offline when the cache is ready at once', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    expect(screen.queryByText(/without internet/)).toBeNull();
+  });
+
+  it('Italian notices read naturally', async () => {
+    setLang('it');
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(extras({ notice: 'backup', welcomeBack: true }));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Eccoti di nuovo. Il tuo piano è aggiornato per oggi.')).toBeTruthy();
+    expect(screen.getByText('Salva una copia dei tuoi progressi')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Non ora' })).toBeTruthy();
+  });
+});
+
+// ---------------- Session ----------------
+
+function answerResult(correct: boolean, answerTrue: boolean, extra: { why?: string | null; meaning?: string | null; saved?: Promise<void> } = {}) {
+  return { correct, answerTrue, why: extra.why ?? null, meaning: extra.meaning ?? null, saved: extra.saved ?? Promise.resolve() };
+}
+
+describe('Session (practice)', () => {
+  it('resumes at the first unanswered statement, in Italian with lang="it"', async () => {
+    sessionStorage.setItem('vl.session', 'p1');
+    m.getSessionView.mockReturnValue(sessionView({ answers: ['V', null, null] }));
+    render(<Session />);
+    await flush();
+    expect(m.getSessionView).toHaveBeenCalledWith('p1');
+    const text = screen.getByText('Il semaforo giallo indica di accelerare.');
+    expect(text.getAttribute('lang')).toBe('it');
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+    expect(screen.getByText('Mistakes that are due again today.')).toBeTruthy();
+    const vero = screen.getByRole('button', { name: 'VERO' });
+    expect(vero.getAttribute('lang')).toBe('it');
+    expect(screen.queryByRole('button', { name: "I don't know" })).toBeNull();
+  });
+
+  it('falls back to the latest open practice after a reload', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    render(<Session />);
+    await flush();
+    expect(m.getLatestOpenSession).toHaveBeenCalledWith('practice');
+    expect(screen.getByText('Il conducente deve dare la precedenza.')).toBeTruthy();
+  });
+
+  it('a wrong answer: chosen button pressed, verdict with icon and word, Why open, focus on Next', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(answerResult(false, false, { why: 'Il giallo indica di fermarsi.' }));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    expect(m.answer).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'p1', index: 0, choice: 'V' }));
+    const vero = screen.getByRole('button', { name: 'VERO' });
+    expect(vero.getAttribute('aria-pressed')).toBe('true');
+    expect((vero as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Not right. The answer is FALSO.')).toBeTruthy();
+    const details = screen.getByText('Why?').closest('details');
+    expect(details?.open).toBe(true);
+    expect(screen.getByText('Explanation written for this app. The official answer is above.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+  });
+
+  it('a right answer folds Why; EN users also get the English meaning', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(answerResult(true, true, { why: 'Because.', meaning: 'The driver must give way.' }));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    expect(screen.getByText('Correct. The answer is VERO.')).toBeTruthy();
+    expect(screen.getByText('Why?').closest('details')?.open).toBe(false);
+    expect(screen.getByText('English meaning')).toBeTruthy();
+    expect(screen.getByText('The driver must give way.').getAttribute('lang')).toBe('en');
+  });
+
+  it('shows "No explanation yet." when there is no Why or the learner hid it', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.isWhyHidden.mockReturnValue(true);
+    m.answer.mockReturnValue(answerResult(false, true, { why: 'Hidden one.' }));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'FALSO' }));
+    await flush();
+    expect(screen.getByText('No explanation yet.')).toBeTruthy();
+    expect(screen.queryByText('Hidden one.')).toBeNull();
+  });
+
+  it('answers with the V and F keys only inside the answer group', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(answerResult(true, false));
+    render(<Session />);
+    await flush();
+    fireEvent.keyDown(document.body, { key: 'f' });
+    expect(m.answer).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Your answer' }), { key: 'f' });
+    await flush();
+    expect(m.answer).toHaveBeenCalledWith(expect.objectContaining({ choice: 'F' }));
+  });
+
+  it('Next moves on and focuses the new statement; Finish on the last item ends with one button back to Today', async () => {
+    sessionStorage.setItem('vl.session', 'p1');
+    m.getSessionView.mockReturnValue(sessionView({ answers: ['V', 'F', null] }));
+    m.answer.mockReturnValue(answerResult(true, true));
+    m.finishSession.mockResolvedValue({ id: 'p1', kind: 'practice', answered: 3, correct: 2, errors: 1, passed: null, wrong: [] });
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await flush();
+    expect(m.finishSession).toHaveBeenCalledWith('p1', 'done');
+    expect(screen.getByText('3 done, 2 correct')).toBeTruthy();
+    const back = screen.getByRole('button', { name: 'Back to today' });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(document.activeElement).toBe(back);
+    expect(sessionStorage.getItem('vl.session')).toBeNull();
+    fireEvent.click(back);
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('Next goes to the next statement and moves focus to it', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(answerResult(true, true));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await flush();
+    const text = screen.getByText('Il semaforo giallo indica di accelerare.');
+    expect(document.activeElement).toBe(text);
+    expect(screen.queryByText(/The answer is/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'VERO' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows a plain card when no practice is open', async () => {
+    render(<Session />);
+    await flush();
+    expect(screen.getByText('There is no practice open right now.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to today' }));
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('shows the error card when an answer cannot be stored', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    const saved = Promise.reject(new Error('quota'));
+    saved.catch(() => undefined); // the screen attaches its own handler; this keeps the runner quiet
+    m.answer.mockReturnValue(answerResult(true, true, { saved }));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    expect(within(screen.getByRole('alert')).getByText('Your last answer could not be saved.')).toBeTruthy();
+  });
+
+  it('"This explanation looks wrong": hide it on this device, or report it on GitHub', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(answerResult(false, false, { why: 'Spiegazione.' }));
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
+    const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
+    expect(within(sheet).getByText('This sends: the question number, the language and the app version.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub (needs a free account)' }));
+    expect(m.openExternal).toHaveBeenCalledTimes(1);
+    const url = String(m.openExternal.mock.calls[0]?.[0]);
+    expect(url.startsWith('https://github.com/example/via-libera/issues/new?')).toBe(true);
+    expect(new URL(url).searchParams.get('body')).toContain('Question: q1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'This explanation looks wrong' })).getByRole('button', { name: 'Hide this explanation for me' }));
+    expect(m.hideWhy).toHaveBeenCalledWith('q1');
+  });
+});
+
+// ---------------- Debrief: the one next step (5.8) ----------------
+
+function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
+  const item = { qid: 'q9', text: 'Il sorpasso è vietato in curva.', figure: null, chapter: 4 };
+  return {
+    id: 'mk1',
+    day: '2026-12-20',
+    answered: 30,
+    errors: 1,
+    passed: true,
+    wrong: [{ item, choice: 'F', answerTrue: true, why: null }],
+    weakest: { chapter: 4, name: 'Right of way (Precedenza e incroci)', errors: 1 },
+    ...over,
+  };
+}
+
+describe('Debrief', () => {
+  it('the filled next step opens a practice on the wrong statements', async () => {
+    m.getMockDebrief.mockResolvedValue(debrief());
+    m.startMockReview.mockResolvedValue(sessionView({ id: 'rv1' }));
+    render(<Debrief />);
+    await flush();
+    const filled = screen.getAllByRole('button').filter((b) => /filled/.test(b.className));
+    expect(filled).toHaveLength(1);
+    fireEvent.click(filled[0] as HTMLElement);
+    await flush();
+    expect(m.startMockReview).toHaveBeenCalledWith('mk1');
+    expect(location.hash).toBe('#/session');
+  });
+
+  it('no errors: nothing to review, one button back to today', async () => {
+    m.getMockDebrief.mockResolvedValue(debrief({ errors: 0, wrong: [], weakest: null }));
+    render(<Debrief />);
+    await flush();
+    expect(screen.getByText('No errors. Nothing to review.')).toBeTruthy();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});

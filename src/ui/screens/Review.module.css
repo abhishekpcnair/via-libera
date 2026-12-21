@@ -1,0 +1,61 @@
+/* Shared by Mistakes, Words and Progress (UI-SPEC 4, 5.9, 5.10). Tokens only. */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.block {
+  height: calc(var(--s-8) + var(--s-5));
+  border-radius: var(--r-3);
+  background: var(--sunk);
+}
+
+.subnav {
+  margin-top: calc(-1 * var(--s-2));
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: var(--fs-s);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--ink);
+}
+
+.lead {
+  font-size: var(--fs-s);
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: center;
+}
+
+.empty {
+  color: var(--ink-2);
+}

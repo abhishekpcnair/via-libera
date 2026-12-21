@@ -1,0 +1,133 @@
+// Mistakes (UI-SPEC 5.9, D-38): grouped by topic, topics by exam weight × open mistakes (the facade sorts),
+// rows by due date. "34 learned" at the top; one filled button "Practise due mistakes (12)".
+import { useState } from 'react';
+import { api, startReview, type MistakeRow, type MistakesView } from '../../app/api';
+import { useT } from '../../i18n/t';
+import { Button } from '../shared/Button';
+import { Card } from '../shared/Card';
+import { ErrorCard } from '../shared/ErrorCard';
+import { Page } from '../shared/Page';
+import styles from './Mistakes.module.css';
+import shared from './Review.module.css';
+import { ReviewSkeleton, ReviewTabs, useReviewData } from './reviewShared';
+import { showSession } from './Session';
+
+/** Rows shown before "Show more" (lists over 200 rows are paged, TECH-DESIGN-FE 11). */
+export const MISTAKES_PAGE = 200;
+
+function Row({ row }: { row: MistakeRow }) {
+  const { t, fmtDate } = useT();
+  return (
+    <li className={styles.row}>
+      <p className={styles.statement} lang="it">
+        {row.item.text}
+      </p>
+      <p className={styles.meta}>
+        <span>{t('review.mistakes.last', { date: fmtDate(row.lastTs) })}</span>
+        {row.isNew ? (
+          <span className={styles.tag}>{t('review.mistakes.newTag')}</span>
+        ) : (
+          row.dueToday && <span className={styles.tag}>{t('review.mistakes.dueTag')}</span>
+        )}
+      </p>
+    </li>
+  );
+}
+
+function List({ view }: { view: MistakesView }) {
+  const { t } = useT();
+  const [limit, setLimit] = useState(MISTAKES_PAGE);
+  const before = view.groups.map((_, i) => view.groups.slice(0, i).reduce((a, g) => a + g.rows.length, 0));
+  const shown = view.groups
+    .map((g, i) => ({ ...g, all: g.rows.length, rows: g.rows.slice(0, Math.max(0, limit - (before[i] ?? 0))) }))
+    .filter((g) => g.rows.length > 0);
+  const total = view.groups.reduce((a, g) => a + g.rows.length, 0);
+  return (
+    <>
+      {shown.map((g) => {
+        const id = `mistakes-topic-${g.chapter}`;
+        return (
+          <section key={g.chapter} className={styles.group} aria-labelledby={id}>
+            <h2 id={id} className={styles.topic}>
+              <span>{g.name}</span>
+              <span className={styles.count}>{t('review.mistakes.open', { count: g.all })}</span>
+            </h2>
+            <ul className={styles.rows}>
+              {g.rows.map((r) => (
+                <Row key={r.item.qid} row={r} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {total > limit && (
+        <div>
+          <Button variant="outlined" onClick={() => setLimit((n) => n + MISTAKES_PAGE)}>
+            {t('review.mistakes.more')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Mistakes() {
+  const { t } = useT();
+  const [load, retry] = useReviewData(() => api.getMistakes());
+  const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const practise = async () => {
+    setBusy(true);
+    setStartError(null);
+    try {
+      const v = await startReview('mistakes');
+      showSession(v.id);
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page title="screen.mistakes">
+      <ReviewTabs current="mistakes" />
+      {load.state === 'loading' && <ReviewSkeleton />}
+      {load.state === 'error' && (
+        <ErrorCard message={t('review.loadError')} safe actionLabel={t('common.tryAgain')} onAction={retry} details={load.detail} />
+      )}
+      {load.state === 'ready' && load.data.groups.length === 0 && (
+        <>
+          {load.data.learned > 0 && <p className={shared.lead}>{t('review.mistakes.learned', { count: load.data.learned })}</p>}
+          <Card>
+            <p>{t('review.mistakes.empty')}</p>
+          </Card>
+        </>
+      )}
+      {load.state === 'ready' && load.data.groups.length > 0 && (
+        <>
+          <p className={shared.lead}>{t('review.mistakes.learned', { count: load.data.learned })}</p>
+          {startError ? (
+            <ErrorCard
+              message={t('review.startError')}
+              safe
+              actionLabel={t('common.tryAgain')}
+              onAction={() => void practise()}
+              details={startError}
+            />
+          ) : load.data.dueToday > 0 ? (
+            <div className={shared.actions}>
+              <Button variant="filled" onClick={() => void practise()} disabled={busy}>
+                {t('review.mistakes.practise', { count: load.data.dueToday })}
+              </Button>
+            </div>
+          ) : (
+            <p className={shared.empty}>{t('review.mistakes.noneDue')}</p>
+          )}
+          <List view={load.data} />
+        </>
+      )}
+    </Page>
+  );
+}

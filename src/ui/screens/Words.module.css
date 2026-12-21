@@ -1,0 +1,58 @@
+/* Words (UI-SPEC 5.9). Tokens only. Meanings are help text: --blu rule, never a button colour. */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.word {
+  font-family: var(--serif);
+  font-size: var(--fs-title);
+  font-weight: 600;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.details dt {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.details dd {
+  margin: 0;
+}
+
+.none {
+  color: var(--ink-2);
+}
+
+.statement {
+  font-family: var(--serif);
+  line-height: var(--lh-read);
+}
+
+.fixed {
+  padding-left: var(--s-3);
+  border-left: 3px solid var(--blu);
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}

@@ -1,0 +1,152 @@
+// Root: boot (store, content, window lock), first-run guards (D-03), shell and screen switch.
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useT } from '../i18n/t';
+import { About } from '../ui/screens/About';
+import { Check } from '../ui/screens/Check';
+import { Debrief } from '../ui/screens/Debrief';
+import { Help } from '../ui/screens/Help';
+import { Mistakes } from '../ui/screens/Mistakes';
+import { Mock } from '../ui/screens/Mock';
+import { Progress } from '../ui/screens/Progress';
+import { Result } from '../ui/screens/Result';
+import { Session } from '../ui/screens/Session';
+import { Settings } from '../ui/screens/Settings';
+import { Setup } from '../ui/screens/Setup';
+import { Today } from '../ui/screens/Today';
+import { Welcome } from '../ui/screens/Welcome';
+import { Words } from '../ui/screens/Words';
+import { ErrorCard } from '../ui/shared/ErrorCard';
+import { LiveRegion } from '../ui/shared/LiveRegion';
+import { Page, Todo } from '../ui/shared/Page';
+import { api, type Prefs } from './api';
+import { AppShell, RoadStrip } from './AppShell';
+import { ErrorBoundary } from './ErrorBoundary';
+import { type RouteName, go, useRoute } from './router';
+
+type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } | { state: 'error'; detail: string };
+
+/** Routes that replace the top bar with the session bar. */
+const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock']);
+
+/** Where the first-run rules send the learner, or null when the route is allowed (D-03). */
+export function guard(route: RouteName, p: Prefs): RouteName | null {
+  if (!p.lang) return route === 'welcome' ? null : 'welcome';
+  if (p.checkState === 'none') {
+    if (!p.setupDone) return route === 'setup' || route === 'check' ? null : 'setup';
+    return route === 'check' || route === 'setup' ? null : 'check';
+  }
+  if (route === 'welcome' || route === 'setup') return 'today';
+  return null;
+}
+
+function Screen({ name }: { name: RouteName }) {
+  switch (name) {
+    case 'welcome':
+      return <Welcome />;
+    case 'setup':
+      return <Setup />;
+    case 'check':
+      return <Check />;
+    case 'result':
+      return <Result />;
+    case 'today':
+      return <Today />;
+    case 'session':
+      return <Session />;
+    case 'mock':
+      return <Mock />;
+    case 'debrief':
+      return <Debrief />;
+    case 'mistakes':
+      return <Mistakes />;
+    case 'words':
+      return <Words />;
+    case 'progress':
+      return <Progress />;
+    case 'settings':
+      return <Settings />;
+    case 'about':
+      return <About />;
+    case 'help':
+      return <Help />;
+    case 'practice':
+      // TODO: UI-SPEC 5.6 Practice tab (coach suggestion, choose a topic, full mock)
+      return (
+        <Page title="nav.practice">
+          <Todo />
+        </Page>
+      );
+    case 'revision':
+      // TODO: UI-SPEC 5.13 Rules for this topic
+      return (
+        <Page title="screen.revision">
+          <Todo />
+        </Page>
+      );
+  }
+}
+
+function Ready() {
+  const route = useRoute();
+  useSyncExternalStore(api.subscribe, api.version);
+  const prefs = api.prefs.get();
+  const redirect = guard(route.name, prefs);
+  const name = redirect ?? route.name;
+
+  useEffect(() => {
+    if (redirect) go(`/${redirect}`, { replace: true });
+  }, [redirect]);
+
+  if (SESSION_ROUTES.has(name)) return <Screen name={name} />;
+  return (
+    <AppShell route={name} tabs={!!prefs.lang && prefs.checkState !== 'none'}>
+      <Screen name={name} />
+    </AppShell>
+  );
+}
+
+function Root() {
+  const { t } = useT();
+  const [boot, setBoot] = useState<Boot>({ state: 'loading' });
+
+  useEffect(() => {
+    let alive = true;
+    api.init().then(
+      (r) => alive && setBoot({ state: 'ready', lock: r.lock }),
+      (e: unknown) => alive && setBoot({ state: 'error', detail: e instanceof Error ? e.message : String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (boot.state === 'loading') return <RoadStrip />; // TODO: grey skeleton after 300ms (UI-SPEC section 4)
+  if (boot.state === 'error')
+    return (
+      <>
+        <RoadStrip />
+        <main id="main" className="col">
+          <ErrorCard message={t('error.content')} actionLabel={t('common.tryAgain')} onAction={() => location.reload()} details={boot.detail} />
+        </main>
+      </>
+    );
+  if (boot.lock === 'elsewhere')
+    return (
+      <>
+        <RoadStrip />
+        <main id="main" className="col">
+          <ErrorCard message={t('lock.otherWindow')} actionLabel={t('common.tryAgain')} onAction={() => location.reload()} />
+        </main>
+      </>
+    );
+  return <Ready />;
+}
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <LiveRegion />
+      <Root />
+    </ErrorBoundary>
+  );
+}

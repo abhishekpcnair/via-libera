@@ -1,0 +1,206 @@
+/* Design tokens (UI-SPEC section 2). The only file with raw colours and px font sizes.
+   Theme: [data-theme] on <html> ("light" | "dark"); without it the system setting decides.
+   Text size: [data-size] on <html> ("0" | "1" | "2") sets --fz. */
+
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --ground: #f4f1ea;
+  --panel: #fcfaf6;
+  --panel-2: #f7f4ee;
+  --sunk: #eae5da;
+
+  /* text (--ink-3 never on --sunk) */
+  --ink: #23282c;
+  --ink-2: #4a5257;
+  --ink-3: #656c70;
+
+  /* lines */
+  --line: #e0dacd;
+  --line-2: #c9c1b1;
+  --line-ctl: #8f8778;
+
+  /* meaning */
+  --rosso: #b23a42;
+  --rosso-w: #f8e8e6;
+  --verde: #155239;
+  --verde-w: #e3f0e7;
+  --verde-half: #86b9a0;
+  --blu: #2f5f93;
+  --blu-w: #e7eef6;
+  --giallo: #7e5e12;
+  --giallo-w: #f6ebd0;
+
+  /* road */
+  --asphalt: #3c4247;
+  --dash: #edefec;
+  --road-verde: #2f7d5b;
+
+  /* marks */
+  --mark-neg: #f9dc8c;
+  --mark-neg-ink: var(--ink);
+  --mark-abs: var(--blu);
+
+  /* buttons */
+  --btn-bg: var(--ink);
+  --btn-fg: var(--panel);
+  --scrim: rgba(27, 33, 38, 0.45);
+  --focus: var(--ink);
+
+  /* spacing */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+
+  /* radii and shadows */
+  --r-1: 4px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(35, 40, 44, 0.08);
+  --shadow-2: 0 2px 8px rgba(35, 40, 44, 0.1);
+  --shadow-3: 0 8px 24px rgba(35, 40, 44, 0.16);
+
+  /* layout */
+  --col: 720px;
+  --tap: 44px;
+  --tap-ans: 56px;
+  --ans-h: 64px;
+  --bar-h: 56px;
+  --session-bar-h: 48px;
+  --road-h: 6px;
+  --pad-top: var(--s-7);
+  --gap: var(--s-5);
+
+  /* type */
+  --fz: 1;
+  --ui: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --fs-min: calc(14px * var(--fz));
+  --fs-meta: calc(15px * var(--fz));
+  --fs-body: calc(17px * var(--fz));
+  --fs-s: calc(18px * var(--fz));
+  --fs-title: calc(19px * var(--fz));
+  --fs-ans: calc(19px * var(--fz));
+  --fs-stop: calc(24px * var(--fz));
+  --fs-head: calc(30px * var(--fz));
+  --fs-num: calc(40px * var(--fz));
+  --fs-q: calc(29px * var(--fz));
+  --fs-q-short: calc(24px * var(--fz));
+  --fs-q-en: calc(19px * var(--fz));
+  --fs-page: var(--fs-head);
+  --fs-statement: var(--fs-q);
+  --lh-tight: 1.2;
+  --lh-ui: 1.5;
+  --lh-read: 1.5;
+
+  /* motion */
+  --t-1: 150ms;
+  --t-2: 200ms;
+  --e-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --e-inout: cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+/* dark: explicit choice */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ground: #1b2126;
+  --panel: #252d34;
+  --panel-2: #2a333b;
+  --sunk: #303a43;
+  --ink: #e2e6e8;
+  --ink-2: #b4bcc1;
+  --ink-3: #9aa4aa;
+  --line: #36404a;
+  --line-2: #46525d;
+  --line-ctl: #6f7b84;
+  --rosso: #f0908f;
+  --rosso-w: #3b2a2d;
+  --verde: #95e6c1;
+  --verde-w: #22392f;
+  --verde-half: #3f7f63;
+  --blu: #93b8ea;
+  --blu-w: #25323f;
+  --giallo: #e5c26e;
+  --giallo-w: #3a3322;
+  --asphalt: #12171b;
+  --dash: #3a444d;
+  --road-verde: #6fc9a0;
+  --mark-neg: #5a4a17;
+  --mark-neg-ink: #f3e9c8;
+  --btn-fg: var(--ground);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* dark: "Same as system" (no data-theme) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ground: #1b2126;
+    --panel: #252d34;
+    --panel-2: #2a333b;
+    --sunk: #303a43;
+    --ink: #e2e6e8;
+    --ink-2: #b4bcc1;
+    --ink-3: #9aa4aa;
+    --line: #36404a;
+    --line-2: #46525d;
+    --line-ctl: #6f7b84;
+    --rosso: #f0908f;
+    --rosso-w: #3b2a2d;
+    --verde: #95e6c1;
+    --verde-w: #22392f;
+    --verde-half: #3f7f63;
+    --blu: #93b8ea;
+    --blu-w: #25323f;
+    --giallo: #e5c26e;
+    --giallo-w: #3a3322;
+    --asphalt: #12171b;
+    --dash: #3a444d;
+    --road-verde: #6fc9a0;
+    --mark-neg: #5a4a17;
+    --mark-neg-ink: #f3e9c8;
+    --btn-fg: var(--ground);
+    --scrim: rgba(0, 0, 0, 0.6);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* text size: Normal, Large, Larger */
+:root[data-size='1'] {
+  --fz: 1.125;
+}
+:root[data-size='2'] {
+  --fz: 1.25;
+}
+
+/* short layout: window height 700px or less (the Windows app window), designed first */
+@media (max-height: 700px) {
+  :root {
+    --pad-top: var(--s-5);
+    --gap: var(--s-4);
+    --fs-statement: var(--fs-q-short);
+    --fs-page: var(--fs-stop);
+    --road-h: 4px;
+  }
+}
+
+/* narrow fallback: one fluid column */
+@media (max-width: 719px) {
+  :root {
+    --fs-q: calc(24px * var(--fz));
+    --fs-head: calc(24px * var(--fz));
+    --fs-num: calc(32px * var(--fz));
+  }
+}

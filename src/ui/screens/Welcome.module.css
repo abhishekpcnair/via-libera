@@ -1,0 +1,107 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* two equal large buttons: the only screen without one filled button (UI-SPEC 5.1) */
+.langs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+
+.lang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-height: 112px;
+  padding: var(--s-5);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-3);
+  text-align: left;
+  transition: background-color var(--t-1) var(--e-out), border-color var(--t-1) var(--e-out);
+}
+
+.lang:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: var(--ink);
+}
+
+.lang:disabled {
+  cursor: progress;
+}
+
+.langName {
+  font-size: var(--fs-stop);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+}
+
+.langLine {
+  font-size: var(--fs-body);
+  color: var(--ink-2);
+  line-height: var(--lh-ui);
+}
+
+.small,
+.narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.line {
+  display: block;
+}
+
+/* only under 600px (UI-SPEC section 4) */
+.narrow {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .narrow {
+    display: flex;
+  }
+}
+
+.restore {
+  padding-left: 0;
+  font-size: var(--fs-meta);
+}
+
+/* red is for verdicts only: an inline error is ink on the "check this" tint */
+.error {
+  padding: var(--s-2) var(--s-3);
+  background: var(--giallo-w);
+  border-radius: var(--r-2);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+.dialog h2 {
+  margin-bottom: var(--s-3);
+}
+
+.dialog p + p {
+  margin-top: var(--s-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+}
+
+@media (max-width: 719px) {
+  .langs {
+    grid-template-columns: 1fr;
+  }
+}

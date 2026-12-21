@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+// Mock (UI-SPEC 5.7) and Debrief (5.8) screens against a stubbed facade.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockDebriefView, SessionView, StatementView } from '../../src/app/api';
+
+const h = vi.hoisted(() => ({
+  api: {
+    getToday: vi.fn(),
+    startSession: vi.fn(),
+    answer: vi.fn(),
+    finishSession: vi.fn(),
+    prefs: { get: () => ({ keys: true }) },
+  },
+  getOpenSession: vi.fn(),
+  getTimedOutMock: vi.fn(),
+  getMockDebrief: vi.fn(),
+  startMockReview: vi.fn(),
+}));
+
+vi.mock('../../src/app/api', () => ({
+  api: h.api,
+  getOpenSession: h.getOpenSession,
+  getTimedOutMock: h.getTimedOutMock,
+  getMockDebrief: h.getMockDebrief,
+  startMockReview: h.startMockReview,
+  figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
+}));
+
+import { setLang } from '../../src/i18n/t';
+import { Debrief } from '../../src/ui/screens/Debrief';
+import { Mock, TIME_UP_KEY } from '../../src/ui/screens/Mock';
+
+beforeAll(() => {
+  // jsdom has no modal dialogs: a minimal stand-in that toggles `open` and fires "close"
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal: () => void; close: () => void };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+});
+
+const stmt = (i: number, chapter = 0): StatementView => ({ qid: `q${i}`, text: `Frase numero ${i}`, figure: null, chapter });
+
+function session(over: Partial<SessionView> = {}): SessionView {
+  const items = Array.from({ length: 30 }, (_, i) => stmt(i + 1));
+  return {
+    id: 'mock-1',
+    kind: 'mock',
+    stepId: null,
+    reason: 'mock',
+    topic: null,
+    items,
+    answers: items.map(() => null),
+    startedAt: Date.now(),
+    deadline: Date.now() + 20 * 60_000,
+    ...over,
+  };
+}
+
+const okAnswer = () => ({ correct: true, answerTrue: true, why: null, meaning: null, saved: Promise.resolve() });
+
+beforeEach(() => {
+  setLang('en');
+  location.hash = '#/mock';
+  sessionStorage.clear();
+  localStorage.clear();
+  h.getOpenSession.mockReturnValue(null);
+  h.getTimedOutMock.mockReturnValue(null);
+  h.api.getToday.mockResolvedValue({ day: '2026-12-20', steps: [], minutesLeft: 0, done: true, checkAnswered: 0 });
+  h.api.startSession.mockImplementation(async () => session());
+  h.api.answer.mockImplementation(okAnswer);
+  h.api.finishSession.mockResolvedValue({});
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+const dots = () => within(screen.getByRole('group', { name: /^Statements/ })).getAllByRole('button');
+
+describe('Mock: confirm', () => {
+  it('shows the confirm card with one filled start button', () => {
+    render(<Mock />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Mock exam' })).toBeTruthy();
+    expect(screen.getByText('30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start the mock' })).toBeTruthy();
+    expect(h.api.startSession).not.toHaveBeenCalled();
+  });
+
+  it('starts a free mock and shows statement 1, the timer and 30 named dots', async () => {
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start the mock' }));
+    await screen.findByText('Statement 1 of 30');
+    expect(h.api.startSession).toHaveBeenCalledWith({ kind: 'mock' });
+    expect(screen.getByText('Frase numero 1').getAttribute('lang')).toBe('it');
+    expect(screen.getByText(/^Time left: (20:00|19:59)$/)).toBeTruthy();
+    const d = dots();
+    expect(d).toHaveLength(30);
+    expect(d[11]?.getAttribute('aria-label')).toBe('Statement 12, not answered');
+    expect(d[0]?.getAttribute('aria-current')).toBe('step');
+    // no "I don't know" in a mock
+    expect(screen.queryByRole('button', { name: "I don't know" })).toBeNull();
+  });
+
+  it("uses today's mock step when the plan has one", async () => {
+    h.api.getToday.mockResolvedValue({
+      day: '2026-12-20',
+      steps: [{ id: 'b3', kind: 'mock', state: 'next' }],
+      minutesLeft: 20,
+      done: false,
+      checkAnswered: 0,
+    });
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start the mock' }));
+    await screen.findByText('Statement 1 of 30');
+    expect(h.api.startSession).toHaveBeenCalledWith({ kind: 'step', stepId: 'b3' });
+  });
+
+  it('shows an error card with Try again when the mock cannot start', async () => {
+    h.api.startSession.mockRejectedValueOnce(new Error('boom'));
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start the mock' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('The mock did not start.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Statement 1 of 30');
+  });
+
+  it('speaks natural Italian', () => {
+    setLang('it');
+    render(<Mock />);
+    expect(screen.getByRole('button', { name: 'Inizia la simulazione' })).toBeTruthy();
+    expect(screen.getByText('30 domande, 20 minuti, nessun aiuto, nessuna pausa. Si passa con al massimo 3 errori.')).toBeTruthy();
+  });
+
+  it('says once that time ran out while the app was closed', () => {
+    h.getTimedOutMock.mockReturnValue({ id: 'old-mock', day: '2026-12-19' });
+    render(<Mock />);
+    expect(screen.getByRole('status').textContent).toBe('Time ran out while the app was closed. This mock is not counted.');
+    expect(screen.getByRole('button', { name: 'Start the mock' })).toBeTruthy();
+    cleanup();
+    render(<Mock />);
+    expect(screen.queryByText(/Time ran out while the app was closed/)).toBeNull();
+  });
+});
+
+describe('Mock: running', () => {
+  it('resumes an open mock at the first unanswered statement, without the confirm card', () => {
+    const answers = session().answers.map((_, i) => (i < 4 ? ('V' as const) : null));
+    h.getOpenSession.mockReturnValue(session({ answers }));
+    render(<Mock />);
+    expect(screen.queryByRole('button', { name: 'Start the mock' })).toBeNull();
+    expect(screen.getByText('Statement 5 of 30')).toBeTruthy();
+    expect(dots()[3]?.getAttribute('aria-label')).toBe('Statement 4, answered');
+  });
+
+  it('marks the chosen answer, lets it change, and moves on with Next', () => {
+    h.getOpenSession.mockReturnValue(session());
+    render(<Mock />);
+    const vero = screen.getByRole('button', { name: 'VERO' });
+    fireEvent.click(vero);
+    expect(vero.getAttribute('aria-pressed')).toBe('true');
+    expect(h.api.answer).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: 'mock-1', index: 0, choice: 'V' }));
+    // stays on the statement and the answer can change
+    expect(screen.getByText('Statement 1 of 30')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'FALSO' }));
+    expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
+    expect(h.api.answer).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0, choice: 'F' }));
+    expect(dots()[0]?.getAttribute('aria-label')).toBe('Statement 1, answered');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Statement 2 of 30')).toBeTruthy();
+  });
+
+  it('jumps with a dot; the grid is one tab stop moved with the arrow keys', () => {
+    h.getOpenSession.mockReturnValue(session());
+    render(<Mock />);
+    const d = dots();
+    expect(d.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    d[0]?.focus();
+    fireEvent.keyDown(d[0] as HTMLElement, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(d[1]);
+    fireEvent.keyDown(d[1] as HTMLElement, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(d[16]);
+    fireEvent.keyDown(d[16] as HTMLElement, { key: 'End' });
+    expect(document.activeElement).toBe(d[29]);
+    expect(d.filter((b) => b.tabIndex === 0)).toEqual([d[29]]);
+    fireEvent.click(d[29] as HTMLElement);
+    expect(screen.getByText('Statement 30 of 30')).toBeTruthy();
+    // last statement: no Next
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  });
+
+  it('asks before hand-in and names the blanks; Go back keeps the mock', async () => {
+    h.getOpenSession.mockReturnValue(session());
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
+    const dlg = screen.getByRole('dialog', { name: 'Hand in the mock?' });
+    expect(within(dlg).getByText('29 not answered. They count as errors. Hand in?')).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Go back' }));
+    expect(h.api.finishSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Hand in the mock?' })).getByRole('button', { name: 'Hand in' }));
+    await waitFor(() => expect(h.api.finishSession).toHaveBeenCalledWith('mock-1', 'handIn'));
+    await waitFor(() => expect(location.hash).toBe('#/debrief'));
+  });
+
+  it('asks a plain question when all 30 are answered', () => {
+    h.getOpenSession.mockReturnValue(session({ answers: session().answers.map(() => 'F' as const) }));
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
+    const dlg = screen.getByRole('dialog', { name: 'Hand in the mock?' });
+    expect(within(dlg).queryByText(/not answered/)).toBeNull();
+  });
+
+  it('leaves the mock after one confirmation', async () => {
+    h.getOpenSession.mockReturnValue(session());
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the mock' }));
+    const dlg = screen.getByRole('dialog', { name: 'Leave the mock?' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(h.api.finishSession).toHaveBeenCalledWith('mock-1', 'leave'));
+    await waitFor(() => expect(location.hash).toBe('#/today'));
+  });
+
+  it('hands in by itself when time runs out and flags the notice for the debrief', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    h.getOpenSession.mockReturnValue(session({ deadline: Date.now() + 1500 }));
+    render(<Mock />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100);
+    });
+    expect(h.api.finishSession).toHaveBeenCalledWith('mock-1', 'handIn');
+    expect(sessionStorage.getItem(TIME_UP_KEY)).toBe('mock-1');
+    expect(location.hash).toBe('#/debrief');
+  });
+
+  it('turns the timer to the warning state at 5 minutes with a clock icon', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    h.getOpenSession.mockReturnValue(session({ deadline: Date.now() + 5 * 60_000 + 500 }));
+    render(<Mock />);
+    expect(screen.getByText(/^Time left: 5:01$/)).toBeTruthy();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const timer = screen.getByText(/^Time left: 5:00$/).parentElement as HTMLElement;
+    expect(timer.querySelector('svg')).toBeTruthy();
+  });
+
+  it('shows the error card when an answer cannot be saved', async () => {
+    h.getOpenSession.mockReturnValue(session());
+    h.api.answer.mockImplementation(() => ({ ...okAnswer(), saved: Promise.reject(new Error('quota')) }));
+    render(<Mock />);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    expect(await screen.findByText('Your answer was not saved.')).toBeTruthy();
+  });
+});
+
+function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
+  return {
+    id: 'mock-1',
+    day: '2026-12-20',
+    answered: 30,
+    errors: 2,
+    passed: true,
+    wrong: [
+      { item: stmt(3, 1), choice: 'V', answerTrue: false, why: 'Because the sign forbids it.' },
+      { item: stmt(9, 1), choice: null, answerTrue: true, why: null },
+    ],
+    weakest: { chapter: 1, name: 'Right of way (Precedenza e incroci)', errors: 2 },
+    ...over,
+  };
+}
+
+describe('Debrief', () => {
+  beforeEach(() => {
+    location.hash = '#/debrief';
+  });
+
+  it('shows the verdict in words, the fixed line, the wrong statements and the weakest topic', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief());
+    render(<Debrief />);
+    expect(await screen.findByText('Passed: 2 errors.')).toBeTruthy();
+    expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
+    expect(screen.queryByText(/all'esame/)).toBeNull(); // IT only
+    const list = screen.getByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('Your answer: VERO')).toBeTruthy();
+    expect(within(list).getByText('The answer is FALSO.')).toBeTruthy();
+    expect(within(list).getByText('Not answered (counts as an error)')).toBeTruthy();
+    // Why is folded
+    const why = within(list).getByText('Why?').closest('details') as HTMLDetailsElement;
+    expect(why.open).toBe(false);
+    expect(screen.getByText('Most of your errors were in: Right of way (Precedenza e incroci).')).toBeTruthy();
+  });
+
+  it('offers "Practise these N" and opens a review session', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief());
+    h.startMockReview.mockResolvedValue({ id: 'practice-1' });
+    render(<Debrief />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Practise these 2' }));
+    await waitFor(() => expect(h.startMockReview).toHaveBeenCalledWith('mock-1'));
+    await waitFor(() => expect(location.hash).toBe('#/session'));
+  });
+
+  it('says Non superato in Italian with the exam term once', async () => {
+    setLang('it');
+    const wrong = Array.from({ length: 6 }, (_, i) => ({ item: stmt(i + 1, 2), choice: 'F' as const, answerTrue: true, why: null }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false, wrong, weakest: { chapter: 2, name: 'Segnali di pericolo', errors: 6 } }));
+    render(<Debrief />);
+    expect(await screen.findByText('Non superato: 6 errori. Si passa con al massimo 3.')).toBeTruthy();
+    expect(screen.getAllByText("(all'esame: respinto)")).toHaveLength(1);
+    expect(screen.getByText('Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Esercitati su queste 6' })).toBeTruthy();
+  });
+
+  it('with no errors says so and goes back to today', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 0, wrong: [], weakest: null }));
+    render(<Debrief />);
+    expect(await screen.findByText('No errors. Nothing to review.')).toBeTruthy();
+    expect(screen.getByText('Passed: 0 errors.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to today' }));
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('shows the time-up notice once for that mock', async () => {
+    sessionStorage.setItem(TIME_UP_KEY, 'mock-1');
+    h.getMockDebrief.mockResolvedValue(debrief());
+    render(<Debrief />);
+    expect(await screen.findByText('Time is up. The mock was handed in.')).toBeTruthy();
+    expect(sessionStorage.getItem(TIME_UP_KEY)).toBeNull();
+  });
+
+  it('has an empty state when there is no mock', async () => {
+    h.getMockDebrief.mockResolvedValue(null);
+    render(<Debrief />);
+    expect(await screen.findByText('There is no mock to show yet.')).toBeTruthy();
+  });
+
+  it('shows an error card and retries', async () => {
+    h.getMockDebrief.mockRejectedValueOnce(new Error('db closed')).mockResolvedValue(debrief());
+    render(<Debrief />);
+    expect(await screen.findByText('The mock result did not load.')).toBeTruthy();
+    expect(screen.getByText('Your progress is safe.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Passed: 2 errors.')).toBeTruthy();
+  });
+});

@@ -1,0 +1,1676 @@
+// The facade the screens call. Screens never import src/model or src/store directly.
+// Implemented over the v0.2 engine (src/model/engine) and the Dexie store (src/store) (TECH-DESIGN-BE section 5, D-21):
+// Today's plan, the check draw, practice selection, goals, milestones and the Result all come from the engine.
+// The ported v0.1 model (src/model/*.ts) is kept for the parity tests only; here only its bank index is used.
+/* eslint-disable @typescript-eslint/no-explicit-any -- the bank index is untyped (Bank = any) */
+import { indexBank, type Bank } from '../model/bank';
+import {
+  type Clock,
+  type Engine,
+  type EngineState,
+  type Ev,
+  type Priors,
+  ENGINE_VERSION,
+  TARGET_E,
+  createEngine,
+  dayOf,
+  daysFrom,
+  drawExam,
+  errorDist,
+  hash32,
+  meanSeconds,
+  planGoal,
+  seededRng,
+  studyDays as engineStudyDays,
+} from '../model/engine';
+import { type EventRow, type PrefsDoc, type SessionRow, type Store, type TestRow, openStore } from '../store/db';
+import {
+  type BackupSummary,
+  type ImportReport,
+  backupFileName,
+  exportBackup,
+  importBackup,
+  previewBackup,
+  serializeBackup,
+} from '../store/backup';
+import { type Lang, getLang, isLang, setLang } from '../i18n/t';
+
+export type { BackupSummary, ImportReport } from '../store/backup';
+export { BackupError } from '../store/backup';
+export type { Lang } from '../i18n/t';
+
+// ---------- public types ----------
+
+/** V = VERO, F = FALSO, N = "Non lo so" (check only). */
+export type Choice = 'V' | 'F' | 'N';
+export type Theme = 'system' | 'light' | 'dark';
+/** Normal, Large, Larger. */
+export type TextSize = 0 | 1 | 2;
+export type CheckState = 'none' | 'partial' | 'done';
+
+export interface Prefs {
+  lang: Lang | null;
+  /** Minutes a day, 10 to 120 in steps of 5. */
+  minutes: number;
+  /** YYYY-MM-DD or null ("No date yet"). */
+  examDate: string | null;
+  theme: Theme;
+  textSize: TextSize;
+  /** V / F / N inside the answer group. */
+  keys: boolean;
+  setupDone: boolean;
+  checkState: CheckState;
+  hintsSeen: boolean;
+}
+
+/** One reason sentence per code (i18n key `reason.<code>`). */
+export type ReasonCode = 'shareTop' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading';
+
+export interface StatementView {
+  qid: string;
+  /** Italian statement text; always rendered with lang="it". */
+  text: string;
+  /** Figure number, or null. Use figureSources() for the URLs. */
+  figure: number | null;
+  chapter: number;
+}
+
+export type StepKind = 'practice' | 'due' | 'mock' | 'rules' | 'check';
+
+export interface TodayStep {
+  id: string;
+  kind: StepKind;
+  reason: ReasonCode;
+  /** Chapter name in the interface language, when the reason names one. */
+  topic: string | null;
+  chapter: number | null;
+  /** Statements in the step (30 for a mock). */
+  size: number;
+  minutes: number;
+  state: 'done' | 'next' | 'later';
+  /** Answers already given when the step is half done (shows "Continue"). */
+  answered: number;
+  /** For a mock in progress: ms left on the clock. */
+  msLeft: number | null;
+}
+
+export interface TodayView {
+  day: string;
+  steps: TodayStep[];
+  /** About how many minutes are left today. */
+  minutesLeft: number;
+  /** All steps done. */
+  done: boolean;
+  /** Answers in the check so far (check of 60). */
+  checkAnswered: number;
+}
+
+export type SessionKind = 'check' | 'practice' | 'mock';
+
+export type StartRequest =
+  | { kind: 'check' }
+  | { kind: 'step'; stepId: string }
+  | { kind: 'practice'; chapter?: number }
+  | { kind: 'mock' };
+
+export interface SessionView {
+  id: string;
+  kind: SessionKind;
+  stepId: string | null;
+  reason: ReasonCode | null;
+  topic: string | null;
+  items: StatementView[];
+  /** One entry per item: the choice given, or null. */
+  answers: (Choice | null)[];
+  startedAt: number;
+  /** Mock only: the clock ends here (ms since epoch). */
+  deadline: number | null;
+}
+
+export interface AnswerInput {
+  sessionId: string;
+  index: number;
+  choice: Choice;
+  /** Time to answer, ms. */
+  ms: number;
+}
+
+export interface AnswerResult {
+  /** Right or wrong; for "Non lo so" always false. */
+  correct: boolean;
+  /** The official answer: true = VERO. */
+  answerTrue: boolean;
+  /** EN help (null for IT users, in the check and the mock, or when missing). */
+  why: string | null;
+  meaning: string | null;
+  /** Resolves when the answer is stored; rejects on a store error (show the error card). */
+  saved: Promise<void>;
+}
+
+export type FinishHow = 'done' | 'handIn' | 'leave';
+
+export interface SessionSummary {
+  id: string;
+  kind: SessionKind;
+  answered: number;
+  correct: number;
+  /** Mock: wrong plus unanswered. */
+  errors: number;
+  passed: boolean | null;
+  wrong: { item: StatementView; choice: Choice | null; answerTrue: boolean }[];
+}
+
+export interface ProgressView {
+  stops: { id: string; state: 'done' | 'now' | 'later'; progress: number }[];
+  /** Weakest first. */
+  topics: { chapter: number; name: string; right: number; total: number; weight: number }[];
+  /** Handed-in mocks only, oldest first. */
+  mocks: { id: string; day: string; errors: number }[];
+  studyDays: number;
+}
+
+export interface MistakeRow {
+  item: StatementView;
+  lastTs: number;
+  due: string;
+  dueToday: boolean;
+  /** Answered "Non lo so" in the check and never answered since. */
+  isNew: boolean;
+}
+
+export interface MistakesView {
+  learned: number;
+  dueToday: number;
+  groups: { chapter: number; name: string; rows: MistakeRow[] }[];
+}
+
+export interface WordView {
+  word: string;
+  /** EN meaning from the glossary (EN users), else null. */
+  meaning: string | null;
+  own: string | null;
+  qids: string[];
+}
+
+export interface InitResult {
+  prefs: Prefs;
+  /** 'elsewhere' when another window holds the lock (D-21). */
+  lock: 'ok' | 'elsewhere';
+}
+
+export interface Api {
+  init(): Promise<InitResult>;
+  /** Re-render signal for useSyncExternalStore. */
+  subscribe(cb: () => void): () => void;
+  version(): number;
+  getToday(): Promise<TodayView>;
+  startSession(req: StartRequest): Promise<SessionView>;
+  answer(input: AnswerInput): AnswerResult;
+  /**
+   * done: end of a practice block, or "See my result now" in the check (the check stays open below 60 answers);
+   * handIn: mock handed in (or time up), stored as a test; leave: mock left, stored as abandoned, not on the chart.
+   * "Stop for now" needs no call: every answer is already stored and the session resumes from Today.
+   */
+  finishSession(id: string, how: FinishHow): Promise<SessionSummary>;
+  getProgress(): Promise<ProgressView>;
+  getMistakes(): Promise<MistakesView>;
+  getWords(): Promise<WordView[]>;
+  topicName(chapter: number): string;
+  prefs: {
+    get(): Prefs;
+    set(patch: Partial<Prefs>): Promise<Prefs>;
+  };
+  backup: {
+    /** The file text and its name (via-libera-progress-YYYY-MM-DD.json). Saving it is the platform's job. */
+    save(): Promise<{ fileName: string; text: string }>;
+    preview(text: string): Promise<BackupSummary>;
+    /** Merge only; never replaces. */
+    restore(text: string): Promise<ImportReport>;
+  };
+}
+
+// ---------- constants ----------
+
+const BASE = import.meta.env.BASE_URL;
+const CHECK_N = 60;
+const CHECK_MIN_RESULT = 25;
+const MOCK_N = 30;
+const MOCK_MS = 20 * 60 * 1000;
+const MOCK_MAX_ERRORS = 3;
+const PRACTICE_N = 10;
+const DEFAULT_PREFS: Prefs = {
+  lang: null,
+  minutes: 30,
+  examDate: null,
+  theme: 'system',
+  textSize: 0,
+  keys: true,
+  setupDone: false,
+  checkState: 'none',
+  hintsSeen: false,
+};
+
+// ---------- figures ----------
+
+let figureFiles: Set<string> = new Set();
+/** Figures whose SME check is open: the local source PNG (content/img, never in public builds) is tried first. */
+let figureFallback: Set<number> = new Set();
+
+/**
+ * URLs for a figure. Our SVG (content/fig/N.svg) when the content has it. For a figure whose SME check is open, the
+ * local PNG first and the SVG on error. With no SVG the src fails and the Statement shows the text placeholder.
+ */
+export function figureSources(n: number): { src: string; fallback: string | null } {
+  const png = `${BASE}content/img/${n}.png`;
+  const rel = `fig/${n}.svg`; // manifest paths are relative to content/
+  const svg = `${BASE}content/${rel}`;
+  if (!figureFiles.has(rel)) return { src: figureFallback.has(n) ? png : svg, fallback: null };
+  return figureFallback.has(n) ? { src: png, fallback: svg } : { src: svg, fallback: null };
+}
+
+// ---------- internal state ----------
+
+interface Pack {
+  why: Record<string, string>;
+  meaning: Record<string, string>;
+  gloss: Record<string, string>;
+}
+
+interface StoredBlock {
+  id: string;
+  mode: string;
+  ch: number | null;
+  qids: string[];
+  modes: string[];
+  exam: boolean;
+  reason: ReasonCode;
+  minutes: number;
+}
+
+interface StoredPlan {
+  day: string;
+  /** The engine that built it; a plan from another engine version is rebuilt. */
+  engine?: string;
+  seed?: number;
+  blocks: StoredBlock[];
+  secs: number;
+}
+
+interface Live {
+  row: SessionRow & { kind: SessionKind; qids: string[]; stepId?: string | null; deadline?: number | null; modes?: string[] };
+  answers: (Choice | null)[];
+  events: EventRow[];
+  writing: Promise<void>;
+}
+
+let store: Store | null = null;
+let B: Bank = null;
+let packEn: Pack | null = null;
+let prefsDoc: PrefsDoc = { id: 'me' };
+let prefs: Prefs = { ...DEFAULT_PREFS };
+let events: EventRow[] = [];
+let tests: TestRow[] = [];
+let sessions: SessionRow[] = [];
+const live = new Map<string, Live>();
+let eng: Engine | null = null;
+let ver = 0;
+const listeners = new Set<() => void>();
+
+function bump() {
+  ver++;
+  listeners.forEach((cb) => cb());
+}
+
+function need<T>(x: T | null): T {
+  if (x === null) throw new Error('api.init() has not finished');
+  return x;
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const r = await fetch(BASE + path);
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+  return (await r.json()) as T;
+}
+
+function readPrefs(doc: PrefsDoc): Prefs {
+  const p = { ...DEFAULT_PREFS };
+  if (isLang(doc.lang)) p.lang = doc.lang;
+  if (typeof doc.budget === 'number') p.minutes = doc.budget;
+  if (typeof doc.examDate === 'string' || doc.examDate === null) p.examDate = (doc.examDate as string | null) ?? null;
+  if (doc.theme === 'light' || doc.theme === 'dark' || doc.theme === 'system') p.theme = doc.theme;
+  if (doc.textSize === 0 || doc.textSize === 1 || doc.textSize === 2) p.textSize = doc.textSize;
+  if (typeof doc.keys === 'boolean') p.keys = doc.keys;
+  if (typeof doc.setupDone === 'boolean') p.setupDone = doc.setupDone;
+  if (doc.checkState === 'none' || doc.checkState === 'partial' || doc.checkState === 'done') p.checkState = doc.checkState;
+  if (typeof doc.hintsSeen === 'boolean') p.hintsSeen = doc.hintsSeen;
+  return p;
+}
+
+function toDoc(patch: Partial<Prefs>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === 'minutes') out.budget = v;
+    else if (k === 'examDate') out.examDate = v ?? null;
+    else out[k] = v;
+  }
+  return out;
+}
+
+/** Theme, text size and language are mirrored to <html> and localStorage (applied before first paint). */
+function applyLook(p: Prefs) {
+  const el = document.documentElement;
+  if (p.theme === 'system') el.removeAttribute('data-theme');
+  else el.setAttribute('data-theme', p.theme);
+  el.setAttribute('data-size', String(p.textSize));
+  try {
+    localStorage.setItem('vl.theme', p.theme);
+    localStorage.setItem('vl.size', String(p.textSize));
+  } catch {
+    /* ignore */
+  }
+  if (p.lang) setLang(p.lang);
+}
+
+async function loadPackEn(): Promise<void> {
+  if (packEn) return;
+  const [why, meaning, gloss] = await Promise.all([
+    getJson<Record<string, string>>('content/lang/en/why.json'),
+    getJson<Record<string, string>>('content/lang/en/meaning.json'),
+    getJson<Record<string, string>>('content/lang/en/gloss.json'),
+  ]);
+  packEn = { why, meaning, gloss };
+}
+
+async function takeLock(): Promise<'ok' | 'elsewhere'> {
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+  if (!locks) return 'ok';
+  return new Promise((resolve) => {
+    void locks.request('via-libera-writer', { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        resolve('elsewhere');
+        return undefined;
+      }
+      resolve('ok');
+      return new Promise<void>(() => {}); // held for the life of the page
+    });
+  });
+}
+
+// ---------- engine adapter ----------
+
+/** The device clock: now, and the offset that turns UTC into local time (D-21). */
+function clock(): Clock {
+  const now = Date.now();
+  return { now, tzOffsetMin: -new Date(now).getTimezoneOffset() };
+}
+/** Local calendar day of a timestamp (YYYY-MM-DD); the engine's dayOf is the only date function. */
+const dayAt = (ts: number = Date.now()): string => dayOf(ts, { tzOffsetMin: -new Date(ts).getTimezoneOffset() });
+/** Whole days from a to b; negative when b is before a. */
+const daysBetween = (a: string, b: string): number => (b >= a ? daysFrom(a, b) : -daysFrom(b, a));
+
+let stCache: { evs: EventRow[]; tz: number; st: EngineState } | null = null;
+
+/** Engine state: replay of the whole answer log (D-21), recomputed only when the log changes. */
+function engState(): EngineState {
+  const e = need(eng);
+  const tz = clock().tzOffsetMin;
+  if (stCache && stCache.evs === events && stCache.tz === tz) return stCache.st;
+  const st = e.replay(events as unknown as Ev[], { tzOffsetMin: tz });
+  stCache = { evs: events, tz, st };
+  return st;
+}
+
+interface Mile {
+  id: string;
+  done: boolean;
+  progress: number;
+}
+
+interface Derived {
+  key: string;
+  st: EngineState;
+  goal: ReturnType<Engine['goal']>;
+  miles: Mile[];
+  /** Open (tracked, not closed) mistakes. */
+  open: number;
+}
+let derivedCache: Derived | null = null;
+
+/** Mocks that count (handed in, not left), oldest first. */
+function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
+  const abandoned = new Set(sessions.filter((s) => s.abandoned).map((s) => s.id));
+  return tests
+    .filter((t) => !abandoned.has(t.id))
+    .map((t) => ({ id: t.id, day: typeof t.date === 'number' ? dayAt(t.date) : String(t.date), errors: t.errors, secs: t.secs }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+const REVIEW_MODES = new Set(['r', 's', 'k']);
+const EXAM_SECS = 20 * 60;
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+/** Milestones M0–M5 over the engine (TECH-DESIGN-BE 4.7, D-05, D-20). */
+function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] }, open: number): Mile[] {
+  const eb = need(eng).eb;
+  // M0 Check: finished, or ended early with 25 answers or more
+  const checkN = st.checkN;
+  const m0 = prefs.checkState === 'done' || checkN >= CHECK_MIN_RESULT;
+  // M1 Trap words (ported rule): trap sentences cost no more than 1.3x plain ones over 60 trap answers, and over
+  // 60 mock answers at most 1 right answer changed to wrong per 30
+  let tn = 0;
+  let tw = 0;
+  let pn = 0;
+  let pwr = 0;
+  let examN = 0;
+  let hurt = 0;
+  const perCh = new Array<number>(eb.chapters).fill(0);
+  for (const e of events) {
+    const i = eb.idx.get(e.qid);
+    if (i === undefined || REVIEW_MODES.has(e.mode)) continue;
+    const wrong = !e.ok || !!e.dk;
+    const c = eb.ch[i] as number;
+    perCh[c] = (perCh[c] ?? 0) + 1;
+    if (eb.trap[i]) {
+      tn++;
+      if (wrong) tw++;
+    } else {
+      pn++;
+      if (wrong) pwr++;
+    }
+    if (e.mode === 'x') {
+      examN++;
+      if (e.changed === 1) hurt++;
+    }
+  }
+  const trapRate = tn ? tw / tn : 0;
+  const plainRate = pn ? pwr / pn : null;
+  const rOk = tn >= 60 && plainRate !== null && trapRate <= 1.3 * Math.max(plainRate, 0.03);
+  const dOk = examN >= 60 && (hurt / examN) * 30 <= 1;
+  // M2 All topics: 20 answers and P(wrong) at most 7% (quota-2 chapters) or 10% in every chapter
+  const okC = perCh.filter((n, c) => n >= 20 && (E.pw[c] ?? 1) <= (eb.quota[c] === 2 ? 0.07 : 0.1)).length;
+  // M3 Mistakes cleared
+  const m3 = open <= 10 && E.mid <= 2.5;
+  // M4 Mock form: 4 of the last 5 with 3 errors or fewer, 2.0 on average, each with 3 minutes to spare
+  const mocks = countedMocks();
+  const last5 = mocks.slice(-5);
+  const last3 = mocks.slice(-3);
+  const good5 = last5.filter((t) => t.errors <= MOCK_MAX_ERRORS).length;
+  const mean5 = last5.length ? last5.reduce((a, t) => a + t.errors, 0) / last5.length : null;
+  const timeOk = last5.every((t) => t.secs === undefined || t.secs <= EXAM_SECS - 180);
+  const m4 = last5.length === 5 && good5 >= 4 && (mean5 as number) <= 2 && timeOk;
+  // M5 Book the exam (D-05): E <= 1.8, top of the range <= 3.0, last 3 mocks on 3 days with 2 errors or fewer
+  const good3 = last3.filter((t) => t.errors <= 2).length;
+  const three = last3.length === 3 && good3 === 3 && new Set(last3.map((t) => t.day)).size === 3;
+  const eOk = E.mid <= TARGET_E && E.hi <= 3.0;
+  return [
+    { id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N) },
+    { id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)) },
+    { id: 'M2', done: okC === eb.chapters, progress: clamp01(okC / eb.chapters) },
+    {
+      id: 'M3',
+      done: m3,
+      progress: clamp01(0.5 * Math.min(1, 10 / Math.max(10, open)) + 0.5 * Math.min(1, Math.max(0, (6 - E.mid) / (6 - 2.5)))),
+    },
+    {
+      id: 'M4',
+      done: m4,
+      progress: clamp01(last5.length ? (good5 / 4) * 0.6 + (mean5 !== null ? Math.min(1, 2 / Math.max(2, mean5)) * 0.4 : 0) : 0),
+    },
+    {
+      id: 'M5',
+      done: three && eOk,
+      progress: clamp01(0.4 * (good3 / 3) + 0.6 * (eOk ? 1 : Math.max(0, (6 - E.mid) / (6 - TARGET_E)))),
+    },
+  ];
+}
+
+/** Goal, E and milestones for the current state, prefs and day. Seeded by (day, answers) so a day's numbers hold still. */
+function derived(): Derived {
+  const e = need(eng);
+  const st = engState();
+  const c = clock();
+  const day = dayOf(c.now, c);
+  const key = [day, st.n, prefs.minutes, prefs.examDate, prefs.checkState, tests.length, sessions.length].join('|');
+  if (derivedCache && derivedCache.key === key && derivedCache.st === st) return derivedCache;
+  const goal = e.goal(st, { minutes: prefs.minutes, examDate: prefs.examDate }, c, seededRng(hash32(day + ':' + st.n)));
+  let open = 0;
+  for (const it of st.items.values()) if (it.tracked && !it.closed) open++;
+  derivedCache = { key, st, goal, open, miles: milestones(st, goal.E, open) };
+  return derivedCache;
+}
+
+/** Days between mocks at the learner's stage (D-20): 7 until M2, 3 after M2, 2 from M4. */
+function mockGap(miles: Mile[]): number {
+  const done = (id: string) => miles.find((m) => m.id === id)?.done === true;
+  return done('M4') ? 2 : done('M2') ? 3 : 7;
+}
+
+function stmt(qi: number): StatementView {
+  const q = B.q[qi];
+  return { qid: q[5], text: q[1], figure: q[3] ? Number(q[3]) : null, chapter: q[0] };
+}
+const qiOf = (qid: string): number => {
+  const qi = B.byQid[qid];
+  if (qi === undefined) throw new Error(`unknown statement ${qid}`);
+  return qi;
+};
+
+function topicName(ch: number): string {
+  const c = B?.chapters?.[ch];
+  if (!c) return '';
+  if (getLang() === 'en' && c.topic) {
+    const en = String(c.topic);
+    return `${en.charAt(0).toUpperCase()}${en.slice(1)} (${c.name})`;
+  }
+  return String(c.name);
+}
+
+const REASONS = new Set<ReasonCode>(['shareTop', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading']);
+
+function savePlan(p: StoredPlan): Promise<unknown> {
+  prefsDoc = { ...prefsDoc, plan: p };
+  return need(store).savePrefs({ plan: null }).then(() => need(store).savePrefs({ plan: p }));
+}
+
+/** Today's plan from the engine, stored with its day and seed; rebuilt on a new day or after invalidatePlan (D-21). */
+async function currentPlan(): Promise<StoredPlan> {
+  const e = need(eng);
+  const c = clock();
+  const day = dayOf(c.now, c);
+  const old = prefsDoc.plan as StoredPlan | undefined;
+  if (old && old.day === day && old.engine === ENGINE_VERSION && Array.isArray(old.blocks)) return old;
+  const st = engState();
+  const plan = e.plan(st, { minutes: prefs.minutes, checkState: prefs.checkState, mockGap: mockGap(derived().miles) }, c);
+  // the check is its own step on Today (see getToday), so the engine's check block is left out here
+  const blocks: StoredBlock[] = plan.blocks
+    .filter((b) => b.id !== 'check' && b.items.length > 0)
+    .map((b) => {
+      const code = b.reasonKey.replace(/^reason\./, '') as ReasonCode;
+      return {
+        id: b.id,
+        mode: b.mode,
+        ch: b.chapter ?? null,
+        exam: !!b.exam,
+        qids: b.items.slice(),
+        modes: b.items.map(() => b.mode),
+        reason: REASONS.has(code) ? code : b.reason,
+        minutes: b.minutes,
+      };
+    });
+  const p: StoredPlan = { day, engine: ENGINE_VERSION, seed: plan.seed, blocks, secs: meanSeconds(e.eb, st) };
+  await savePlan(p);
+  return p;
+}
+
+function invalidatePlan(): Promise<unknown> {
+  prefsDoc = { ...prefsDoc, plan: undefined };
+  return need(store).savePrefs({ plan: null });
+}
+
+/** A practice block in one chapter, picked by the engine's selection policy; topped up at random from the chapter. */
+function chapterDraw(ch: number, n: number): string[] {
+  const e = need(eng);
+  const inCh = (q: string) => {
+    const i = e.eb.idx.get(q);
+    return i !== undefined && e.eb.ch[i] === ch;
+  };
+  // 5 minutes: one block and no mock; no checkState: no check block
+  const plan = e.plan(engState(), { minutes: 5, available: inCh }, clock(), Math.random);
+  const out = [...new Set(plan.blocks.filter((b) => !b.exam).flatMap((b) => b.items))].slice(0, n);
+  const pool = (e.eb.byCh[ch] ?? []).map((i) => e.eb.qid[i] as string).filter((q) => !out.includes(q));
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0] as string);
+  return out;
+}
+
+/**
+ * The 60 statements of the knowledge check, drawn by the engine: one per chapter first (quota order), then the
+ * subtopics with the most uncertainty. Drawn up front so the screen's list never changes under it.
+ */
+function checkDraw(): string[] {
+  const e = need(eng);
+  const st = engState();
+  const asked: string[] = [];
+  while (asked.length < CHECK_N) {
+    const q = e.nextCheckItem(st, asked, Math.random);
+    if (!q) break;
+    asked.push(q);
+  }
+  return asked;
+}
+
+// ---------- sessions ----------
+
+const newId = (kind: string) => `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+function ok(qid: string, c: Choice): 0 | 1 {
+  const a = B.q[qiOf(qid)][2];
+  return (c === 'V' && a === 1) || (c === 'F' && a === 0) ? 1 : 0;
+}
+
+function view(l: Live): SessionView {
+  const r = l.row;
+  const step = r.stepId ? (prefsDoc.plan as StoredPlan | undefined)?.blocks.find((b) => b.id === r.stepId) : undefined;
+  return {
+    id: r.id,
+    kind: r.kind,
+    stepId: r.stepId ?? null,
+    reason: r.kind === 'check' ? 'check' : r.kind === 'mock' ? 'mock' : step ? step.reason : null,
+    topic: step?.ch != null ? topicName(step.ch) : null,
+    items: r.qids.map((q) => stmt(qiOf(q))),
+    answers: l.answers.slice(),
+    startedAt: r.start,
+    deadline: r.deadline ?? null,
+  };
+}
+
+/** Write the whole live session (row and answers) in one transaction; serialised per session. */
+function persist(l: Live): Promise<void> {
+  const s = need(store);
+  const run = async () => {
+    const { db } = s;
+    const activeMs = l.events.reduce((a, e) => a + Math.min(e.ms, 120000), 0);
+    l.row.activeMs = activeMs;
+    l.row.n = l.events.length;
+    await db.transaction('rw', db.sessions, db.events, async () => {
+      await db.events.where('sid').equals(l.row.id).delete();
+      await db.sessions.put({ ...l.row });
+      if (l.events.length) await db.events.bulkAdd(l.events.map((e, seq) => ({ ...e, seq, sid: l.row.id })));
+    });
+  };
+  l.writing = l.writing.then(run, run);
+  return l.writing;
+}
+
+function syncMemory(l: Live) {
+  sessions = sessions.filter((s) => s.id !== l.row.id).concat([{ ...l.row }]);
+  events = events.filter((e) => e.sid !== l.row.id).concat(l.events);
+}
+
+async function openLive(kind: SessionKind, qids: string[], modes: string[], extra: { stepId?: string | null; deadline?: number | null }): Promise<Live> {
+  const now = Date.now();
+  const id = newId(kind);
+  const l: Live = {
+    row: { id, day: dayAt(now), start: now, activeMs: 0, n: 0, kind, qids, modes, mode: modes[0] ?? 'p', ...extra },
+    answers: qids.map(() => null),
+    events: [],
+    writing: Promise.resolve(),
+  };
+  if (kind === 'mock') l.row.testId = id;
+  live.set(id, l);
+  syncMemory(l);
+  await persist(l);
+  bump();
+  return l;
+}
+
+function findOpen(pred: (l: Live) => boolean): Live | null {
+  for (const l of live.values()) if (!l.row.end && pred(l)) return l;
+  return null;
+}
+
+function restoreLive(rows: SessionRow[], evs: EventRow[]) {
+  for (const r of rows) {
+    const row = r as Live['row'];
+    if (row.end || !Array.isArray(row.qids) || !row.kind) continue;
+    const mine = evs.filter((e) => e.sid === row.id).sort((a, b) => a.seq - b.seq);
+    const answers: (Choice | null)[] = row.qids.map(() => null);
+    const mockAns = (row as Record<string, unknown>).mockAns as (Choice | null)[] | undefined;
+    if (row.kind === 'mock' && Array.isArray(mockAns)) mockAns.forEach((c, i) => (answers[i] = c));
+    for (const e of mine) {
+      const i = row.qids.indexOf(e.qid);
+      if (i >= 0) answers[i] = e.dk ? 'N' : (e.ok === 1) === (B.q[qiOf(e.qid)][2] === 1) ? 'V' : 'F';
+    }
+    live.set(row.id, { row, answers, events: mine, writing: Promise.resolve() });
+  }
+}
+
+function summary(l: Live): SessionSummary {
+  const r = l.row;
+  let correct = 0;
+  const wrong: SessionSummary['wrong'] = [];
+  r.qids.forEach((qid, i) => {
+    const c = l.answers[i] ?? null;
+    const item = stmt(qiOf(qid));
+    const answerTrue = B.q[qiOf(qid)][2] === 1;
+    if (c && c !== 'N' && ok(qid, c)) correct++;
+    else if (c || r.kind === 'mock') wrong.push({ item, choice: c, answerTrue });
+  });
+  const answered = l.answers.filter((x) => x !== null).length;
+  const errors = r.kind === 'mock' ? r.qids.length - correct : answered - correct;
+  return {
+    id: r.id,
+    kind: r.kind,
+    answered,
+    correct,
+    errors,
+    passed: r.kind === 'mock' ? errors <= MOCK_MAX_ERRORS : null,
+    wrong,
+  };
+}
+
+// ---------- the facade ----------
+
+export const api: Api = {
+  async init() {
+    const [lock, s, bank, notes, manifest, priors] = await Promise.all([
+      takeLock(),
+      openStore(),
+      getJson<any>('content/quiz.json'),
+      getJson<any>('content/lang/en/notes.json').catch(() => null),
+      getJson<{ files?: { path: string }[]; figures?: { fallback?: number[] } }>('content/manifest.json').catch(() => ({
+        files: [],
+        figures: undefined,
+      })),
+      // without priors the engine starts every item at difficulty 0 (it still works)
+      getJson<Priors>('content/priors.json').catch(() => null),
+    ]);
+    store = s;
+    B = indexBank(bank, notes);
+    eng = createEngine(bank, priors);
+    stCache = null;
+    derivedCache = null;
+    figureFiles = new Set((manifest.files ?? []).map((f) => f.path));
+    figureFallback = new Set(Array.isArray(manifest.figures?.fallback) ? manifest.figures.fallback : []);
+    [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
+    prefs = readPrefs(prefsDoc);
+    restoreLive(sessions, events);
+    // a mock whose clock ran out while the app was closed is abandoned, not counted (D-34)
+    for (const l of live.values()) {
+      if (l.row.kind === 'mock' && l.row.deadline && l.row.deadline <= Date.now()) await api.finishSession(l.row.id, 'leave');
+    }
+    applyLook(prefs);
+    if (prefs.lang === 'en') await loadPackEn().catch(() => undefined);
+    bump();
+    return { prefs: { ...prefs }, lock };
+  },
+
+  subscribe(cb) {
+    listeners.add(cb);
+    return () => listeners.delete(cb);
+  },
+
+  version: () => ver,
+
+  async getToday() {
+    const plan = await currentPlan();
+    const today = plan.day;
+    const doneSteps = new Set(sessions.filter((s) => s.day === today && s.end && s.stepId).map((s) => String(s.stepId)));
+    const steps: TodayStep[] = [];
+    const check = findOpen((l) => l.row.kind === 'check');
+    const checkAnswered = check ? check.answers.filter((x) => x !== null).length : 0;
+    if (prefs.checkState === 'partial' || check) {
+      steps.push({
+        id: 'check', kind: 'check', reason: 'check', topic: null, chapter: null,
+        size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * 20) / 60)),
+        state: 'later', answered: checkAnswered, msLeft: null,
+      });
+    }
+    plan.blocks.forEach((b) => {
+      const open = findOpen((l) => l.row.stepId === b.id);
+      steps.push({
+        id: b.id,
+        kind: b.exam ? 'mock' : b.mode === 'r' ? 'due' : 'practice',
+        reason: b.reason,
+        topic: b.ch !== null ? topicName(b.ch) : null,
+        chapter: b.ch,
+        size: b.exam ? MOCK_N : b.qids.length,
+        minutes: b.exam ? 20 : Math.max(1, Math.round(b.minutes)),
+        state: doneSteps.has(b.id) ? 'done' : 'later',
+        answered: open ? open.answers.filter((x) => x !== null).length : 0,
+        msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,
+      });
+    });
+    const next = steps.find((s) => s.state !== 'done');
+    if (next) next.state = 'next';
+    const left = steps.filter((s) => s.state !== 'done');
+    return { day: today, steps, minutesLeft: left.reduce((a, s) => a + s.minutes, 0), done: left.length === 0, checkAnswered };
+  },
+
+  async startSession(req) {
+    if (req.kind === 'check') {
+      const open = findOpen((l) => l.row.kind === 'check');
+      if (open) return view(open);
+      const qids = checkDraw();
+      const l = await openLive('check', qids, qids.map(() => 'c'), {});
+      if (prefs.checkState === 'none') await api.prefs.set({ checkState: 'partial' });
+      return view(l);
+    }
+    if (req.kind === 'mock') {
+      const open = findOpen((l) => l.row.kind === 'mock');
+      if (open) return view(open);
+      const qids = drawExam(need(eng).eb, Math.random);
+      const l = await openLive('mock', qids, qids.map(() => 'x'), { deadline: Date.now() + MOCK_MS });
+      return view(l);
+    }
+    if (req.kind === 'step') {
+      const open = findOpen((l) => l.row.stepId === req.stepId);
+      if (open) return view(open);
+      if (req.stepId === 'check') return api.startSession({ kind: 'check' });
+      const plan = await currentPlan();
+      const b = plan.blocks.find((x) => x.id === req.stepId);
+      if (!b) throw new Error(`no step ${req.stepId} today`);
+      if (b.exam) {
+        const l = await openLive('mock', b.qids, b.modes, { stepId: b.id, deadline: Date.now() + MOCK_MS });
+        return view(l);
+      }
+      return view(await openLive('practice', b.qids, b.modes, { stepId: b.id }));
+    }
+    const qids = req.chapter !== undefined ? chapterDraw(req.chapter, PRACTICE_N) : drawExam(need(eng).eb, Math.random).slice(0, PRACTICE_N);
+    return view(await openLive('practice', qids, qids.map(() => 'p'), {}));
+  },
+
+  answer({ sessionId, index, choice, ms }) {
+    const l = live.get(sessionId);
+    if (!l) throw new Error(`no open session ${sessionId}`);
+    const qid = l.row.qids[index];
+    if (qid === undefined) throw new Error(`no item ${index} in ${sessionId}`);
+    const right = ok(qid, choice);
+    const answerTrue = B.q[qiOf(qid)][2] === 1;
+    const before = l.answers[index] ?? null;
+    l.answers[index] = choice;
+    let saved: Promise<void>;
+    if (l.row.kind === 'mock') {
+      // a mock answer can change until hand-in; events are written then
+      (l.row as Record<string, unknown>).mockAns = l.answers.slice();
+      saved = persist(l);
+    } else {
+      const ts = Date.now();
+      const changed: 0 | 1 | 2 = before === null ? 0 : before !== 'N' && ok(qid, before) === 1 && right === 0 ? 1 : 2;
+      const ev: EventRow = { sid: sessionId, seq: 0, qid, ok: right, ms, changed, mode: l.row.modes?.[index] ?? 'p', ts };
+      if (choice === 'N') ev.dk = 1;
+      const at = l.events.findIndex((e) => e.qid === qid);
+      if (at >= 0) l.events[at] = ev;
+      else l.events.push(ev);
+      if (l.row.kind === 'check') {
+        const n = l.answers.filter((x) => x !== null).length;
+        if (n >= CHECK_N && prefs.checkState !== 'done') void api.prefs.set({ checkState: 'done' });
+      }
+      saved = persist(l);
+    }
+    syncMemory(l);
+    bump();
+    const help = l.row.kind === 'practice' && getLang() === 'en' && packEn;
+    return {
+      correct: right === 1,
+      answerTrue,
+      why: help ? (packEn?.why[qid] ?? null) : null,
+      meaning: help ? (packEn?.meaning[qid] ?? null) : null,
+      saved,
+    };
+  },
+
+  async finishSession(id, how) {
+    const l = live.get(id);
+    if (!l) throw new Error(`no session ${id}`);
+    const now = Date.now();
+    if (l.row.kind === 'check') {
+      // the check stays open until all 60 are answered: "See my result now" from 25 answers, then Today offers
+      // "Finish the check" and resumes at the next unanswered statement (D-03)
+      const sum = summary(l);
+      if (sum.answered < CHECK_N) {
+        // prefs.set rebuilds the plan from the answers so far
+        if (sum.answered >= CHECK_MIN_RESULT && how === 'done') await api.prefs.set({ checkState: 'partial' });
+        await l.writing;
+        return sum;
+      }
+    }
+    l.row.end = now;
+    if (l.row.kind === 'mock') {
+      l.row.abandoned = how === 'leave';
+      l.events = l.row.qids.flatMap((qid, i): EventRow[] => {
+        const c = l.answers[i];
+        if (!c) return [];
+        return [{ sid: id, seq: i, qid, ok: ok(qid, c), ms: 0, changed: 0, mode: 'x', ts: l.row.start + i }];
+      });
+      l.row.activeMs = Math.min(now, l.row.deadline ?? now) - l.row.start;
+    }
+    const sum = summary(l);
+    syncMemory(l);
+    await persist(l);
+    if (l.row.kind === 'mock' && how !== 'leave') {
+      const t: TestRow = { id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000) };
+      await need(store).saveTest(t);
+      tests = tests.filter((x) => x.id !== id).concat([t]);
+    }
+    // prefs.set rebuilds the plan, which was built before the check
+    if (l.row.kind === 'check') await api.prefs.set({ checkState: 'done' });
+    live.delete(id);
+    bump();
+    return sum;
+  },
+
+  async getProgress() {
+    const d = derived();
+    const stops = d.miles.map((x, i, all) => {
+      const cur = all.findIndex((y) => !y.done);
+      return { id: x.id, state: x.done ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const), progress: x.progress };
+    });
+    const per = B.chapters.map(() => ({ right: 0, total: 0 }));
+    for (const e of events) {
+      if (e.mode === 'r' || e.mode === 's' || e.mode === 'k') continue;
+      const qi = B.byQid[e.qid];
+      if (qi === undefined) continue;
+      const c = per[B.q[qi][0]];
+      if (!c) continue;
+      c.total++;
+      if (e.ok) c.right++;
+    }
+    const topics = per
+      .map((c: { right: number; total: number }, chapter: number) => ({ chapter, name: topicName(chapter), ...c, weight: Math.round(B.quota[chapter]) }))
+      .sort((a: { right: number; total: number }, b: { right: number; total: number }) => a.right / (a.total || 1) - b.right / (b.total || 1));
+    const mocks = countedMocks().map(({ id, day, errors }) => ({ id, day, errors }));
+    return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length };
+  },
+
+  async getMistakes() {
+    // mistakes are the engine's tracked items: answered wrong at least once, or "Non lo so" in the check
+    const st = engState();
+    const c = clock();
+    const today = dayOf(c.now, c);
+    const dkOnly = new Set<string>();
+    const answered = new Map<string, EventRow[]>();
+    for (const e of events) answered.set(e.qid, [...(answered.get(e.qid) ?? []), e]);
+    for (const [qid, evs] of answered) if (evs.every((e) => e.dk)) dkOnly.add(qid);
+    const groups = new Map<number, MistakeRow[]>();
+    let learned = 0;
+    let dueToday = 0;
+    for (const [qid, it] of st.items) {
+      if (!it.tracked) continue;
+      const qi = B.byQid[qid];
+      if (qi === undefined) continue;
+      if (it.closed) {
+        learned++;
+        continue;
+      }
+      const item = stmt(qi);
+      const due = it.mem ? dayOf(it.mem.due, c) : today;
+      const row: MistakeRow = { item, lastTs: it.last, due, dueToday: due <= today, isNew: dkOnly.has(item.qid) };
+      if (row.dueToday) dueToday++;
+      groups.set(item.chapter, [...(groups.get(item.chapter) ?? []), row]);
+    }
+    const out = [...groups.entries()]
+      .map(([chapter, rows]) => ({ chapter, name: topicName(chapter), rows: rows.sort((a, b) => a.due.localeCompare(b.due)) }))
+      .sort((a, b) => B.quota[b.chapter] * b.rows.length - B.quota[a.chapter] * a.rows.length);
+    return { learned, dueToday, groups: out };
+  },
+
+  async getWords() {
+    const rows = await need(store).getWords();
+    const en = getLang() === 'en';
+    return rows.map((w) => ({
+      word: w.word,
+      meaning: en ? (packEn?.gloss[w.word.toLowerCase()] ?? null) : null,
+      own: typeof w.own === 'string' ? w.own : null,
+      qids: w.q,
+    }));
+  },
+
+  topicName,
+
+  prefs: {
+    get: () => ({ ...prefs }),
+    async set(patch) {
+      const next = await need(store).savePrefs(toDoc(patch));
+      prefsDoc = next;
+      prefs = readPrefs(next);
+      applyLook(prefs);
+      if (patch.lang === 'en') await loadPackEn().catch(() => undefined);
+      if ('minutes' in patch || 'examDate' in patch || 'checkState' in patch) await invalidatePlan();
+      bump();
+      return { ...prefs };
+    },
+  },
+
+  backup: {
+    async save() {
+      const file = await exportBackup(need(store));
+      return { fileName: backupFileName(file.exportedAt), text: serializeBackup(file) };
+    },
+    preview: (text) => previewBackup(need(store), text),
+    async restore(text) {
+      const s = need(store);
+      const report = await importBackup(s, text);
+      [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
+      prefs = readPrefs(prefsDoc);
+      live.clear();
+      restoreLive(sessions, events);
+      await invalidatePlan();
+      applyLook(prefs);
+      bump();
+      return report;
+    },
+  },
+};
+
+// ---------- mock screens (added for UI-SPEC 5.7 / 5.8) ----------
+
+/** The open (not finished) session of this kind, or null. Never creates one: the Mock screen uses it to skip the confirm card. */
+export function getOpenSession(kind: SessionKind): SessionView | null {
+  const l = findOpen((x) => x.row.kind === kind);
+  return l ? view(l) : null;
+}
+
+export interface MockDebriefItem {
+  item: StatementView;
+  /** The answer given, or null when left blank (a blank counts as an error). */
+  choice: Choice | null;
+  answerTrue: boolean;
+  /** EN users only; null for IT users or when missing. */
+  why: string | null;
+}
+
+export interface MockDebriefView {
+  id: string;
+  day: string;
+  answered: number;
+  errors: number;
+  passed: boolean;
+  /** Wrong and blank statements, in exam order. */
+  wrong: MockDebriefItem[];
+  /** The topic with most errors in this mock, or null with no errors. */
+  weakest: { chapter: number; name: string; errors: number } | null;
+}
+
+/**
+ * The debrief of a handed-in mock: the given id, or the latest counted mock when omitted.
+ * Rebuilt from the stored session (qids and answers), so it survives a reload. Null when there is none.
+ */
+export async function getMockDebrief(id?: string): Promise<MockDebriefView | null> {
+  const rows = sessions.filter((s) => {
+    const r = s as Live['row'];
+    return r.kind === 'mock' && !!r.end && !r.abandoned && Array.isArray(r.qids) && (id === undefined || r.id === id);
+  }) as Live['row'][];
+  const r = rows.sort((a, b) => (b.end ?? 0) - (a.end ?? 0))[0];
+  if (!r) return null;
+  const given = ((r as Record<string, unknown>).mockAns as (Choice | null)[] | undefined) ?? [];
+  const en = getLang() === 'en';
+  const wrong: MockDebriefItem[] = [];
+  let answered = 0;
+  r.qids.forEach((qid, i) => {
+    const c = given[i] ?? null;
+    if (c) answered++;
+    if (c && c !== 'N' && ok(qid, c)) return;
+    const qi = qiOf(qid);
+    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: en ? (packEn?.why[qid] ?? null) : null });
+  });
+  const per = new Map<number, number>();
+  for (const w of wrong) per.set(w.item.chapter, (per.get(w.item.chapter) ?? 0) + 1);
+  let weakest: MockDebriefView['weakest'] = null;
+  for (const [chapter, n] of per) {
+    if (!weakest || n > weakest.errors || (n === weakest.errors && (B.quota[chapter] ?? 0) > (B.quota[weakest.chapter] ?? 0)))
+      weakest = { chapter, name: topicName(chapter), errors: n };
+  }
+  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest };
+}
+
+/** Open a practice session on the wrong and blank statements of a handed-in mock ("Practise these 6"). */
+export async function startMockReview(id: string): Promise<SessionView> {
+  const d = await getMockDebrief(id);
+  if (!d || d.wrong.length === 0) throw new Error(`nothing to review in ${id}`);
+  const qids = d.wrong.map((w) => w.item.qid);
+  return view(await openLive('practice', qids, qids.map(() => 'r'), {}));
+}
+
+// ---------- Settings, Help and About (added for UI-SPEC 5.12) ----------
+
+/** The public repo: source, issues (contact and takedown requests) and releases. */
+export const REPO_URL = 'https://github.com/abhishekpcnair/via-libera';
+export const ISSUES_URL = `${REPO_URL}/issues`;
+/** The latest GitHub Release, which holds the Windows installer. */
+export const INSTALLER_URL = `${REPO_URL}/releases/latest`;
+
+/** True inside the Windows app (Tauri); false in the browser. */
+export function isWindowsApp(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+/** URL of a file under content/ (e.g. the QuizPatenteB licence text). */
+export function contentUrl(path: string): string {
+  return `${BASE}content/${path}`;
+}
+
+export interface AboutInfo {
+  /** App version (VITE_APP_VERSION) or 'dev'. */
+  version: string;
+  /** YYYY-MM-DD of the SME's last check of the ministry list (manifest.json listCheckedOn), or null. */
+  listCheckedOn: string | null;
+}
+
+/** Facts for About. Never throws: a missing manifest gives listCheckedOn null. */
+export async function getAboutInfo(): Promise<AboutInfo> {
+  const version = String(import.meta.env.VITE_APP_VERSION ?? 'dev');
+  try {
+    const m = await getJson<{ listCheckedOn?: unknown }>('content/manifest.json');
+    const d = typeof m.listCheckedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.listCheckedOn) ? m.listCheckedOn : null;
+    return { version, listCheckedOn: d };
+  } catch {
+    return { version, listCheckedOn: null };
+  }
+}
+
+/** Open a link outside the app: the system browser in the Windows app, a new tab on the web. */
+export async function openExternal(url: string): Promise<void> {
+  if (isWindowsApp()) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+export type SavedCopy = { fileName: string; where: 'downloads' | 'chosen' } | { fileName: string; where: 'cancelled' };
+
+/**
+ * Build the backup and hand it to the platform: a download on the web (lands in Downloads),
+ * a save dialog in the Windows app. 'cancelled' when the learner closes the dialog.
+ */
+export async function saveBackupFile(): Promise<SavedCopy> {
+  const { fileName, text } = await api.backup.save();
+  if (isWindowsApp()) {
+    const [{ save }, { writeTextFile }] = await Promise.all([import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs')]);
+    const path = await save({ defaultPath: fileName, filters: [{ name: 'Via Libera', extensions: ['json'] }] });
+    if (!path) return { fileName, where: 'cancelled' };
+    await writeTextFile(path, text);
+    return { fileName: path.split(/[\\/]/).pop() ?? fileName, where: 'chosen' };
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { fileName, where: 'downloads' };
+}
+
+/** Delete everything on this device (UI-SPEC 5.12 Reset). Afterwards the first-run guards send the learner to Welcome. */
+export async function resetAll(): Promise<void> {
+  const s = need(store);
+  // let pending answer writes land first, so none re-creates a session after the wipe
+  for (const l of live.values()) await l.writing.catch(() => undefined);
+  await s.resetAll();
+  live.clear();
+  prefsDoc = { id: 'me' };
+  prefs = { ...DEFAULT_PREFS };
+  events = [];
+  tests = [];
+  sessions = [];
+  stCache = null;
+  derivedCache = null;
+  try {
+    localStorage.removeItem('vl.theme');
+    localStorage.removeItem('vl.size');
+  } catch {
+    /* ignore */
+  }
+  applyLook(prefs);
+  bump();
+}
+
+// Browser install ("Use it like an app", Help > Get the Windows app). The event is kept so Help can offer it later.
+type InstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
+let installEvent: InstallPromptEvent | null = null;
+let appInstalled = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e as InstallPromptEvent;
+    bump();
+  });
+  window.addEventListener('appinstalled', () => {
+    installEvent = null;
+    appInstalled = true;
+    bump();
+  });
+}
+
+/** ready: the browser offers an install; installed: already running as an installed app; manual: use the browser menu. */
+export function installState(): 'ready' | 'installed' | 'manual' {
+  if (appInstalled || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)) return 'installed';
+  return installEvent ? 'ready' : 'manual';
+}
+
+/** Show the browser's install prompt. True when the learner accepted. */
+export async function promptInstall(): Promise<boolean> {
+  const e = installEvent;
+  if (!e) return false;
+  installEvent = null;
+  await e.prompt();
+  const { outcome } = await e.userChoice;
+  if (outcome === 'accepted') appInstalled = true;
+  bump();
+  return outcome === 'accepted';
+}
+
+// ---------- first run (added for UI-SPEC 5.1–5.4 and the section 8 hints) ----------
+
+export interface CheckResultView {
+  /** Answers given in the check (of `total`). */
+  answered: number;
+  total: number;
+  /** The check was ended early ("See my result now"): label the Result "A first guess". */
+  early: boolean;
+  /** False below 25 answers with the check not finished: no error number may be shown (D-04). */
+  ready: boolean;
+  /** Expected exam errors: mid and the 10th–90th percentile of the error count (D-04). */
+  errors: { mid: number; lo: number; hi: number };
+  /** "Likely weak so far": chapters with at least 3 answers and 2 wrong in the check, weakest first, at most 3. */
+  weak: { chapter: number; name: string; right: number; total: number }[];
+  /** Hours of study to be ready, as a range. */
+  hours: { lo: number; hi: number };
+  /** Study days so far; before 5 the hours line is "a first guess" (D-05). */
+  studyDays: number;
+  minutes: number;
+  /** Goal sentence: no date → the ready window (YYYY-MM-DD); with a date → reachable or hard. */
+  goal: { kind: 'noDate'; from: string; to: string } | { kind: 'reachable' } | { kind: 'hard' } | { kind: 'past' };
+}
+
+const CHECK_WEAK_MIN = 3;
+const CHECK_WEAK_WRONG = 2;
+
+/** The smallest error count whose cumulative probability reaches q. */
+function quantile(d: number[], q: number): number {
+  let acc = 0;
+  for (let k = 0; k < d.length; k++) {
+    acc += d[k] as number;
+    if (acc >= q - 1e-9) return k;
+  }
+  return d.length - 1;
+}
+
+/** The latest check session row (open or finished), or null. */
+function latestCheck(): SessionRow | null {
+  const rows = sessions.filter((s) => (s as Live['row']).kind === 'check');
+  return rows.sort((a, b) => b.start - a.start)[0] ?? null;
+}
+
+/** Answers in the open check, or null when no check is open. Never creates one. */
+export function openCheckAnswered(): number | null {
+  const l = findOpen((x) => x.row.kind === 'check');
+  return l ? l.answers.filter((x) => x !== null).length : null;
+}
+
+/** The first Result (UI-SPEC 5.4), from the latest check and the current model. */
+export async function getCheckResult(): Promise<CheckResultView> {
+  const row = latestCheck();
+  const mine = row ? events.filter((e) => e.sid === row.id) : [];
+  const per = new Map<number, { right: number; total: number }>();
+  for (const e of mine) {
+    const qi = B.byQid[e.qid];
+    if (qi === undefined) continue;
+    const ch = B.q[qi][0] as number;
+    const c = per.get(ch) ?? { right: 0, total: 0 };
+    c.total++;
+    if (e.ok === 1 && !e.dk) c.right++;
+    per.set(ch, c);
+  }
+  const weak = [...per.entries()]
+    .filter(([, c]) => c.total >= CHECK_WEAK_MIN && c.total - c.right >= CHECK_WEAK_WRONG)
+    .sort(([ca, a], [cb, b]) => a.right / a.total - b.right / b.total || (B.quota[cb] ?? 0) - (B.quota[ca] ?? 0))
+    .slice(0, 3)
+    .map(([chapter, c]) => ({ chapter, name: topicName(chapter), ...c }));
+
+  // E and the error band from the engine (D-04): mid = E rounded; lo/hi = 10th/90th percentile of the error count
+  const d = derived();
+  const { E, hours: h, status } = d.goal;
+  const dist = errorDist(E.pw, need(eng).eb.quota);
+  const errors = { mid: Math.round(E.mid), lo: quantile(dist, 0.1), hi: quantile(dist, 0.9) };
+  errors.lo = Math.min(errors.lo, errors.mid);
+  errors.hi = Math.max(errors.hi, errors.mid);
+
+  const hours = { lo: Math.max(1, Math.floor(h.lo)), hi: Math.max(2, Math.ceil(h.hi)) };
+  hours.hi = Math.max(hours.hi, hours.lo + 1);
+  const goal: CheckResultView['goal'] =
+    status.kind === 'noDate'
+      ? { kind: 'noDate', from: status.lo, to: status.hi }
+      : status.kind === 'past'
+        ? { kind: 'past' }
+        : status.kind === 'onTrack'
+          ? { kind: 'reachable' }
+          : { kind: 'hard' };
+
+  const answered = mine.length;
+  const done = prefs.checkState === 'done';
+  return {
+    answered,
+    total: CHECK_N,
+    early: !done,
+    ready: done || answered >= CHECK_MIN_RESULT,
+    errors,
+    weak,
+    hours,
+    studyDays: engineStudyDays(d.st.days).length,
+    minutes: prefs.minutes,
+    goal,
+  };
+}
+
+/**
+ * A check figure failed to load: swap statement `index` for another one of the same chapter (no figure when possible).
+ * Nothing is recorded for the failed one (D-31). Returns the updated session.
+ */
+export async function replaceCheckItem(sessionId: string, index: number): Promise<SessionView> {
+  const l = live.get(sessionId);
+  if (!l) throw new Error(`no open session ${sessionId}`);
+  const old = l.row.qids[index];
+  if (old === undefined || l.answers[index] !== null) return view(l);
+  // verified statements only, from the engine's view of the bank
+  const eb = need(eng).eb;
+  const ch = B.q[qiOf(old)][0] as number;
+  const used = new Set(l.row.qids);
+  const pool = (eb.byCh[ch] ?? []).filter((i) => !used.has(eb.qid[i] as string));
+  const plain = pool.filter((i) => !eb.fig[i]);
+  const from = plain.length ? plain : pool;
+  if (!from.length) return view(l);
+  const i = from[Math.floor(Math.random() * from.length)] as number;
+  l.row.qids = l.row.qids.slice();
+  l.row.qids[index] = eb.qid[i] as string;
+  syncMemory(l);
+  await persist(l);
+  bump();
+  return view(l);
+}
+
+/**
+ * Resolves when the figures are on the device (D-31): at once without a service worker (dev, tests, the Windows app
+ * ships them) or when one already controls the page; else when the new worker takes control (its precache is
+ * complete by then), or after 2 minutes so the check is never blocked for good.
+ */
+export async function figuresReady(): Promise<void> {
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  if (!sw) return;
+  const reg = await sw.getRegistration().catch(() => undefined);
+  if (!reg || sw.controller) return;
+  await new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, 120_000);
+    sw.addEventListener(
+      'controllerchange',
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+let persistAsked = false;
+/** Ask the browser once per run to keep our storage (requested when the Result is shown, D-25). */
+export function requestPersistOnce(): void {
+  if (persistAsked) return;
+  persistAsked = true;
+  void navigator.storage?.persist?.().catch(() => false);
+}
+
+// ---------- daily screens (added for UI-SPEC 5.5 / 5.6 / 5.8) ----------
+
+/** The open (not finished) session with this id, or null. The Session screen uses it to resume after a reload. */
+export function getSessionView(id: string): SessionView | null {
+  const l = live.get(id);
+  return l && !l.row.end ? view(l) : null;
+}
+
+/** "Hide this explanation for me": true when the learner hid the Why of this statement. */
+export function isWhyHidden(qid: string): boolean {
+  const h = prefsDoc.hiddenWhy;
+  return Array.isArray(h) && h.includes(qid);
+}
+
+/** Hide the Why of one statement on this device (nothing leaves the device). */
+export async function hideWhy(qid: string): Promise<void> {
+  const cur = Array.isArray(prefsDoc.hiddenWhy) ? (prefsDoc.hiddenWhy as string[]) : [];
+  if (cur.includes(qid)) return;
+  prefsDoc = await need(store).savePrefs({ hiddenWhy: [...cur, qid] });
+  bump();
+}
+
+// ---------- review screens: Mistakes, Words, Progress (added for UI-SPEC 5.9 / 5.10 / 5.11) ----------
+
+/** Goal status for Progress (and the goal warning card). Dates are YYYY-MM-DD. */
+export interface GoalStatus {
+  /** ready: every stop reached; past: the exam date has passed; onTrack / behind: a date is set; noDate: no date yet. */
+  kind: 'ready' | 'past' | 'onTrack' | 'behind' | 'noDate';
+  /** Minutes a day in Settings. */
+  minutes: number;
+  examDate: string | null;
+  /** Ready range at the current pace. */
+  lo: string | null;
+  hi: string | null;
+  /** behind: minutes a day needed to be ready by the date, rounded up to 5; null when over 120 or not higher. */
+  needMinutes: number | null;
+  /** behind: a date to ask the driving school for. */
+  moveTo: string | null;
+  /** Measured minutes a day; set only after 5 study days when it is below the plan (D-09). */
+  studied: number | null;
+  /** behind, and "Keep my plan" chosen under 7 days ago with the gap not grown by 10 minutes a day or more. */
+  kept: boolean;
+}
+
+interface GoalKept {
+  day: string;
+  gap: number;
+}
+
+/** The goal from the engine (TECH-DESIGN-BE 4.6, D-05, D-09), in the screens' terms. */
+function reviewGoal(): GoalStatus & { gap: number } {
+  const d = derived();
+  const g = d.goal;
+  const c = clock();
+  const today = dayOf(c.now, c);
+  const base = {
+    kind: 'noDate' as GoalStatus['kind'],
+    minutes: prefs.minutes,
+    examDate: prefs.examDate,
+    lo: null as string | null,
+    hi: null as string | null,
+    needMinutes: null as number | null,
+    moveTo: null as string | null,
+    studied: null as number | null,
+    kept: false,
+    gap: 0,
+  };
+  // D-09: after 5 study days the effective minutes (lower of the setting and the 14-day mean) drive the goal
+  if (engineStudyDays(d.st.days).length >= 5 && g.effective < prefs.minutes) base.studied = Math.max(1, Math.round(g.effective));
+  // "Book the exam" reached (D-05)
+  if (d.miles.find((x) => x.id === 'M5')?.done) return { ...base, kind: 'ready' };
+  // the ready window at the current pace, as with no date
+  const win = planGoal({ today, examDate: null, minutes: prefs.minutes, effective: g.effective, hours: g.hours });
+  if (win.kind === 'noDate') {
+    base.lo = win.lo;
+    base.hi = win.hi;
+  }
+  if (!prefs.examDate) return base;
+  const left = daysBetween(today, prefs.examDate);
+  if (left <= 0 || g.status.kind === 'past') return { ...base, kind: 'past' };
+  if (g.status.kind !== 'unreachable') return { ...base, kind: 'onTrack' };
+  const needed = Math.ceil((g.hours.hi * 60) / left / 5) * 5;
+  const gap = Math.max(0, needed - prefs.minutes);
+  const kept = prefsDoc.goalKept as GoalKept | undefined;
+  return {
+    ...base,
+    kind: 'behind',
+    needMinutes: needed <= 120 && needed > prefs.minutes ? needed : null,
+    moveTo: g.status.moveTo,
+    kept: !!kept && daysBetween(kept.day, today) < 7 && gap - kept.gap < 10,
+    gap,
+  };
+}
+
+/** The goal status, from the same model as the plan. It always tells the truth, also after "Keep my plan" (D-09). */
+export async function getGoalStatus(): Promise<GoalStatus> {
+  const { gap: _gap, ...status } = reviewGoal();
+  return status;
+}
+
+/** "Keep my plan": the warning card folds to the one-line status for 7 days, or until the gap grows by 10 minutes a day. */
+export async function keepGoalPlan(): Promise<void> {
+  const row: GoalKept = { day: dayAt(), gap: reviewGoal().gap };
+  prefsDoc = await need(store).savePrefs({ goalKept: row });
+  bump();
+}
+
+/** One statement by id (Words: the statement a word came from). Null when the id is not in the bank. */
+export function statementOf(qid: string): StatementView | null {
+  const qi = B?.byQid?.[qid];
+  return qi === undefined ? null : stmt(qi);
+}
+
+const REVIEW_MAX = 20;
+
+/**
+ * Start (or resume) a review practice. 'mistakes': the mistakes due today, by due date.
+ * 'words': the statements the learner's words came from. It is a normal practice session (getOpenSession('practice')).
+ */
+export async function startReview(kind: 'mistakes' | 'words'): Promise<SessionView> {
+  const stepId = kind === 'mistakes' ? 'review-mistakes' : 'review-words';
+  const open = findOpen((l) => l.row.stepId === stepId);
+  if (open) return view(open);
+  let qids: string[];
+  if (kind === 'mistakes') {
+    const mv = await api.getMistakes();
+    qids = mv.groups
+      .flatMap((g) => g.rows)
+      .filter((r) => r.dueToday)
+      .sort((a, b) => a.due.localeCompare(b.due))
+      .map((r) => r.item.qid);
+  } else {
+    const words = await api.getWords();
+    qids = [...new Set(words.flatMap((w) => w.qids))].filter((q) => B.byQid[q] !== undefined);
+  }
+  qids = qids.slice(0, REVIEW_MAX);
+  if (!qids.length) throw new Error('nothing to review: ' + kind);
+  const mode = kind === 'mistakes' ? 'r' : 'p';
+  return view(await openLive('practice', qids, qids.map(() => mode), { stepId }));
+}
+
+let rulesChapters: Promise<Set<number>> | null = null;
+
+/** Chapters that have rule notes. "Rules for this topic" is never offered for the others (UI-SPEC 5.13). */
+export function chaptersWithRules(): Promise<Set<number>> {
+  rulesChapters ??= getJson<{ rules?: { ch?: number[] }[] }>('content/lang/en/notes.json')
+    .then((n) => new Set((n.rules ?? []).flatMap((r) => r.ch ?? [])))
+    .catch(() => {
+      rulesChapters = null;
+      return new Set<number>();
+    });
+  return rulesChapters;
+}
+
+/** The most recently started open session of this kind, or null (Session resumes it when no id was handed over). */
+export function getLatestOpenSession(kind: SessionKind): SessionView | null {
+  let best: Live | null = null;
+  for (const l of live.values()) if (!l.row.end && l.row.kind === kind && (!best || l.row.start > best.row.start)) best = l;
+  return best ? view(best) : null;
+}
+
+// ---------- mock: clock ran out while the app was closed (added for UI-SPEC 5.7) ----------
+
+/**
+ * The latest mock whose clock ran out while the app was closed, or null. init() closes such a mock as left (not counted,
+ * D-34); a mock left by the user ends before its deadline and a mock handed in on time-up is not abandoned, so
+ * "abandoned and ended at or after the deadline" names exactly this case. The Mock screen shows the notice once per id.
+ */
+export function getTimedOutMock(): { id: string; day: string } | null {
+  let best: Live['row'] | null = null;
+  for (const s of sessions) {
+    const r = s as Live['row'];
+    if (r.kind !== 'mock' || !r.abandoned || !r.end || !r.deadline || r.end < r.deadline) continue;
+    if (!best || r.end > (best.end ?? 0)) best = r;
+  }
+  return best ? { id: best.id, day: best.day } : null;
+}
+
+// ---------- Today extras: pace line, welcome back and the notice slot (added for UI-SPEC 5.5) ----------
+
+export type TodayNotice = 'goal' | 'backup' | 'install';
+
+export interface TodayExtras {
+  /** Days with study so far. */
+  studyDays: number;
+  /** 7 or more idle days before today ("Welcome back"); no count of missed days is given. */
+  welcomeBack: boolean;
+  /** The goal status (same truth as Progress). */
+  goal: GoalStatus;
+  /** Pace line: shown once, after 5 study days, when the learner studies less than planned. Null otherwise. */
+  pace: { planned: number; studied: number; readyAround: string } | null;
+  /** The one notice for the slot, by priority (goal → backup → install), or null. Never on day one. */
+  notice: TodayNotice | null;
+}
+
+const NOTICE_SNOOZE_DAYS = 7;
+const BACKUP_FIRST_DAYS = 3;
+const BACKUP_EVERY_DAYS = 30;
+const INSTALL_AFTER_DAYS = 3;
+const IDLE_WELCOME_DAYS = 7;
+const PACE_AFTER_DAYS = 5;
+
+type NoticeDoc = { snoozed?: Partial<Record<TodayNotice, string>>; installNever?: boolean; lastBackup?: string; paceShown?: string };
+
+function noticeDoc(): NoticeDoc {
+  const d = prefsDoc.todayNotices;
+  return d && typeof d === 'object' ? (d as NoticeDoc) : {};
+}
+
+async function saveNoticeDoc(patch: NoticeDoc): Promise<void> {
+  prefsDoc = await need(store).savePrefs({ todayNotices: { ...noticeDoc(), ...patch } });
+  bump();
+}
+
+async function storageMayBeCleared(): Promise<boolean> {
+  try {
+    const persisted = await navigator.storage?.persisted?.();
+    return persisted === false;
+  } catch {
+    return false;
+  }
+}
+
+/** Everything Today shows around the route: the pace line, "Welcome back" and the one notice. */
+export async function getTodayExtras(): Promise<TodayExtras> {
+  const today = dayAt();
+  const days = engineStudyDays(engState().days);
+  const studyDays = days.length;
+  const before = days.filter((d) => d < today);
+  const last = before[before.length - 1];
+  const welcomeBack = !!last && daysBetween(last, today) >= IDLE_WELCOME_DAYS;
+  const goal = await getGoalStatus();
+  const doc = noticeDoc();
+
+  let pace: TodayExtras['pace'] = null;
+  const ready = goal.hi ?? goal.lo;
+  if (studyDays >= PACE_AFTER_DAYS && goal.studied !== null && ready && (!doc.paceShown || doc.paceShown === today)) {
+    pace = { planned: goal.minutes, studied: goal.studied, readyAround: ready };
+    if (!doc.paceShown) await saveNoticeDoc({ paceShown: today });
+  }
+
+  const snoozed = (k: TodayNotice) => {
+    const s = doc.snoozed?.[k];
+    return !!s && daysBetween(s, today) < NOTICE_SNOOZE_DAYS;
+  };
+  let notice: TodayNotice | null = null;
+  // none on day one (the check counts toward day one)
+  if (studyDays > 1 || (studyDays === 1 && days[0] !== today)) {
+    if ((goal.kind === 'past' || (goal.kind === 'behind' && !goal.kept)) && !snoozed('goal')) notice = 'goal';
+    else if (!snoozed('backup')) {
+      const firstAt = (await storageMayBeCleared()) ? 1 : BACKUP_FIRST_DAYS;
+      const due = doc.lastBackup ? daysBetween(doc.lastBackup, today) >= BACKUP_EVERY_DAYS : before.length >= firstAt;
+      if (due) notice = 'backup';
+    }
+    if (!notice && !doc.installNever && !isWindowsApp() && studyDays >= INSTALL_AFTER_DAYS && installState() === 'ready')
+      notice = 'install';
+  }
+  return { studyDays, welcomeBack, goal, pace, notice };
+}
+
+/** "Not now" on a Today notice: it stays away for at least 7 days. For the install card it is for good. */
+export async function dismissTodayNotice(kind: TodayNotice): Promise<void> {
+  if (kind === 'install') return saveNoticeDoc({ installNever: true });
+  await saveNoticeDoc({ snoozed: { ...noticeDoc().snoozed, [kind]: dayAt() } });
+}
+
+/** Record that a copy was saved today (the backup card then comes back monthly). Settings may call it too. */
+export async function markBackupSaved(): Promise<void> {
+  await saveNoticeDoc({ lastBackup: dayAt() });
+}

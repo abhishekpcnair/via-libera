@@ -1,0 +1,457 @@
+// @vitest-environment jsdom
+// First run (UI-SPEC 5.1–5.4 and the section 8 hints) against a stubbed facade.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CheckResultView, Prefs, SessionView, StatementView } from '../../src/app/api';
+
+const h = vi.hoisted(() => {
+  const prefs = {
+    lang: 'en',
+    minutes: 30,
+    examDate: null,
+    theme: 'system',
+    textSize: 0,
+    keys: true,
+    setupDone: false,
+    checkState: 'none',
+    hintsSeen: false,
+  } as Record<string, unknown>;
+  const listeners = new Set<() => void>();
+  let ver = 0;
+  return {
+    prefs,
+    listeners,
+    api: {
+      startSession: vi.fn(),
+      answer: vi.fn(),
+      finishSession: vi.fn(),
+      subscribe: (cb: () => void) => {
+        listeners.add(cb);
+        return () => listeners.delete(cb);
+      },
+      version: () => ver,
+      prefs: {
+        get: () => ({ ...prefs }),
+        set: vi.fn(async (patch: Record<string, unknown>) => {
+          Object.assign(prefs, patch);
+          ver++;
+          listeners.forEach((cb) => cb());
+          return { ...prefs };
+        }),
+      },
+      backup: { preview: vi.fn(), restore: vi.fn() },
+    },
+    getOpenSession: vi.fn(),
+    figuresReady: vi.fn(),
+    replaceCheckItem: vi.fn(),
+    getCheckResult: vi.fn(),
+    requestPersistOnce: vi.fn(),
+  };
+});
+
+vi.mock('../../src/app/api', () => {
+  class BackupError extends Error {
+    constructor(
+      readonly code: string,
+      message: string,
+    ) {
+      super(message);
+    }
+  }
+  return {
+    api: h.api,
+    BackupError,
+    getOpenSession: h.getOpenSession,
+    figuresReady: h.figuresReady,
+    replaceCheckItem: h.replaceCheckItem,
+    getCheckResult: h.getCheckResult,
+    requestPersistOnce: h.requestPersistOnce,
+    figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
+  };
+});
+
+import * as apiModule from '../../src/app/api';
+import { fmtDate, setLang } from '../../src/i18n/t';
+import { Check } from '../../src/ui/screens/Check';
+import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
+import { Result } from '../../src/ui/screens/Result';
+import { Setup, monthsAhead } from '../../src/ui/screens/Setup';
+import { Welcome } from '../../src/ui/screens/Welcome';
+
+beforeAll(() => {
+  // jsdom has no modal dialogs: a minimal stand-in that toggles `open` and fires "close"
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal: () => void; close: () => void };
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  proto.close = function (this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+});
+
+const DEFAULT_PREFS = { ...h.prefs };
+const stmt = (i: number, chapter = 0): StatementView => ({ qid: `q${i}`, text: `Frase numero ${i}`, figure: null, chapter });
+
+function checkSession(answers: (null | 'V' | 'F' | 'N')[] = []): SessionView {
+  const items = Array.from({ length: 60 }, (_, i) => stmt(i + 1));
+  return {
+    id: 'check-1',
+    kind: 'check',
+    stepId: null,
+    reason: 'check',
+    topic: null,
+    items,
+    answers: items.map((_, i) => answers[i] ?? null),
+    startedAt: Date.now(),
+    deadline: null,
+  };
+}
+
+function result(over: Partial<CheckResultView> = {}): CheckResultView {
+  return {
+    answered: 60,
+    total: 60,
+    early: false,
+    ready: true,
+    errors: { mid: 7, lo: 6, hi: 9 },
+    weak: [{ chapter: 4, name: 'Right of way (Precedenza e incroci)', right: 2, total: 5 }],
+    hours: { lo: 14, hi: 24 },
+    studyDays: 1,
+    minutes: 30,
+    goal: { kind: 'noDate', from: '2027-03-03', to: '2027-04-14' },
+    ...over,
+  };
+}
+
+const okAnswer = () => ({ correct: false, answerTrue: true, why: null, meaning: null, saved: Promise.resolve() });
+
+beforeEach(() => {
+  setLang('en');
+  location.hash = '#/welcome';
+  Object.assign(h.prefs, DEFAULT_PREFS);
+  vi.clearAllMocks();
+  h.getOpenSession.mockReturnValue(null);
+  h.figuresReady.mockResolvedValue(undefined);
+  h.api.answer.mockImplementation(okAnswer);
+  h.api.finishSession.mockResolvedValue({ id: 'check-1', kind: 'check', answered: 60, correct: 40, errors: 20, passed: null, wrong: [] });
+  h.getCheckResult.mockResolvedValue(result());
+  resetHintsForTest();
+});
+
+afterEach(() => cleanup());
+
+// ---------- Welcome ----------
+
+describe('Welcome', () => {
+  it('shows two equal language buttons, each in its own language, and no filled button', () => {
+    render(<Welcome />);
+    const it_ = screen.getByRole('button', { name: /Italiano/ });
+    const en = screen.getByRole('button', { name: /English/ });
+    expect(it_.getAttribute('lang')).toBe('it');
+    expect(en.getAttribute('lang')).toBe('en');
+    expect(it_.textContent).toContain("Un istruttore tranquillo per l'esame di teoria della patente B.");
+    expect(en.textContent).toContain('A calm coach for the Patente B theory exam.');
+    expect(screen.getByText('Free. No account. Your progress stays on this device.').getAttribute('lang')).toBe('en');
+    expect(screen.getByText('Gratis. Senza account. I tuoi progressi restano su questo dispositivo.').getAttribute('lang')).toBe('it');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Via Libera');
+  });
+
+  it('stores the language and goes to setup', async () => {
+    render(<Welcome />);
+    fireEvent.click(screen.getByRole('button', { name: /Italiano/ }));
+    await waitFor(() => expect(location.hash).toBe('#/setup'));
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ lang: 'it' });
+  });
+
+  it('says so when the language cannot be saved', async () => {
+    h.api.prefs.set.mockRejectedValueOnce(new Error('quota'));
+    render(<Welcome />);
+    fireEvent.click(screen.getByRole('button', { name: /English/ }));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Your choice could not be saved. Try again.');
+    expect(location.hash).toBe('#/welcome');
+  });
+
+  it('restores a saved copy: shows what it holds, merges, skips setup and lands on Today', async () => {
+    h.api.backup.preview.mockResolvedValue({ answers: 412, lastAnswerTs: Date.UTC(2027, 2, 3, 12), problems: [] });
+    h.api.backup.restore.mockResolvedValue({ problems: [] });
+    render(<Welcome />);
+    expect(screen.getByRole('button', { name: /I have a saved copy/ }).textContent).toContain('Ho una copia salvata');
+    const file = new File(['{"app":"via-libera"}'], 'via-libera-2027-03-03.json', { type: 'application/json' });
+    fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [file] } });
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    await within(dialog).findByText(`This copy holds 412 answers. Last answer: ${fmtDate(Date.UTC(2027, 2, 3, 12), 'en')}.`);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore', hidden: true }));
+    await waitFor(() => expect(location.hash).toBe('#/today'));
+    expect(h.api.backup.restore).toHaveBeenCalledWith('{"app":"via-libera"}');
+    expect(h.api.prefs.set).toHaveBeenLastCalledWith({ lang: 'en', setupDone: true, checkState: 'partial' });
+  });
+
+  it('refuses a file that is not a copy, and changes nothing', async () => {
+    const { BackupError } = apiModule as unknown as { BackupError: new (code: string, m: string) => Error };
+    h.api.backup.preview.mockRejectedValue(new BackupError('not-backup', 'nope'));
+    render(<Welcome />);
+    const file = new File(['{}'], 'x.json', { type: 'application/json' });
+    fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [file] } });
+    expect(await screen.findByText('This is not a Via Libera copy. Nothing was changed.')).toBeTruthy();
+    expect(h.api.backup.restore).not.toHaveBeenCalled();
+  });
+});
+
+// ---------- Setup ----------
+
+describe('Setup', () => {
+  it('passes with one click: no date, 30 minutes, then the check', async () => {
+    render(<Setup />);
+    expect((screen.getByLabelText('No date yet') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('30 minutes') as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    await waitFor(() => expect(location.hash).toBe('#/check'));
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ examDate: null, minutes: 30, setupDone: true });
+  });
+
+  it('stores "in about 2 months" as a date and the chosen minutes', async () => {
+    render(<Setup />);
+    fireEvent.click(screen.getByLabelText('In about 2 months'));
+    fireEvent.click(screen.getByLabelText('45 minutes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalled());
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ examDate: monthsAhead(2), minutes: 45, setupDone: true });
+  });
+
+  it('refuses a past date inline and stays', async () => {
+    render(<Setup />);
+    fireEvent.click(screen.getByLabelText('Pick a date'));
+    const field = screen.getByLabelText('Exam date');
+    fireEvent.change(field, { target: { value: '2020-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Pick a date in the future.');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.getAttribute('aria-describedby')).toBe('exam-date-error');
+    expect(h.api.prefs.set).not.toHaveBeenCalled();
+  });
+
+  it('adds whole months and clamps to a shorter month', () => {
+    expect(monthsAhead(1, new Date(2027, 0, 31, 12))).toBe('2027-02-28');
+    expect(monthsAhead(3, new Date(2026, 11, 20, 12))).toBe('2027-03-20');
+  });
+});
+
+// ---------- Check ----------
+
+describe('Check', () => {
+  it('shows the intro first; Begin waits for the figures', async () => {
+    let ready: () => void = () => {};
+    h.figuresReady.mockReturnValue(new Promise<void>((r) => (ready = r)));
+    render(<Check />);
+    expect(screen.getByText(/60 statements, about 15 to 25 minutes/)).toBeTruthy();
+    expect(screen.getByText(/at the exam a blank answer counts as an error/)).toBeTruthy();
+    const begin = screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement;
+    expect(begin.disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
+    await act(async () => ready());
+    expect(begin.disabled).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('records an answer with no verdict, then moves on and focuses the new statement', async () => {
+    h.api.startSession.mockResolvedValue(checkSession());
+    render(<Check />);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
+    const first = await screen.findByText('Frase numero 1');
+    expect(first.getAttribute('lang')).toBe('it');
+    expect(screen.getByRole('button', { name: "I don't know" })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    expect(h.api.answer).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'check-1', index: 0, choice: 'V' }));
+    // the pressed state holds, then the next statement
+    expect(screen.getByRole('button', { name: 'VERO' }).getAttribute('aria-pressed')).toBe('true');
+    const second = await screen.findByText('Frase numero 2');
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    expect(screen.queryByText(/Correct|Not right/)).toBeNull();
+  });
+
+  it('"Change my last answer" goes back one step, once', async () => {
+    h.api.startSession.mockResolvedValue(checkSession());
+    render(<Check />);
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
+    await screen.findByText('Frase numero 1');
+    expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'FALSO' }));
+    await screen.findByText('Frase numero 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Change my last answer' }));
+    await screen.findByText('Frase numero 1');
+    expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    expect(h.api.answer).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0, choice: 'V' }));
+    await screen.findByText('Frase numero 2');
+    // used once: not offered again until a new statement is answered
+    expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
+  });
+
+  it('resumes an open check at the next unanswered statement, without the intro', async () => {
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 12 }, () => 'V')));
+    render(<Check />);
+    expect(screen.queryByRole('button', { name: 'Begin' })).toBeNull();
+    expect(screen.getByText('Frase numero 13')).toBeTruthy();
+    expect(screen.getByText('12 of 60')).toBeTruthy();
+  });
+
+  it('offers "See my result now" only from 25 answers', async () => {
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 24 }, () => 'F')));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(screen.queryByRole('button', { name: 'See my result now', hidden: true })).toBeNull();
+    cleanup();
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 25 }, () => 'F')));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See my result now', hidden: true }));
+    await waitFor(() => expect(location.hash).toBe('#/result'));
+    expect(h.api.finishSession).toHaveBeenCalledWith('check-1', 'done');
+  });
+
+  it('"Stop for now" goes to Today', () => {
+    h.getOpenSession.mockReturnValue(checkSession(['V']));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop for now', hidden: true }));
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('finishes after the 60th answer and shows the Result', async () => {
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 59 }, () => 'V')));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: "I don't know" }));
+    expect(h.api.answer).toHaveBeenCalledWith(expect.objectContaining({ index: 59, choice: 'N' }));
+    await waitFor(() => expect(location.hash).toBe('#/result'));
+  });
+
+  it('swaps a statement whose figure fails to load, recording nothing', async () => {
+    const s = checkSession();
+    s.items[0] = { ...stmt(1), figure: 7 };
+    const swapped = { ...s, items: [stmt(99), ...s.items.slice(1)] };
+    h.getOpenSession.mockReturnValue(s);
+    h.replaceCheckItem.mockResolvedValue(swapped);
+    render(<Check />);
+    fireEvent.error(screen.getByRole('img', { name: 'Figure' }));
+    expect(await screen.findByText('Frase numero 99')).toBeTruthy();
+    expect(h.replaceCheckItem).toHaveBeenCalledWith('check-1', 0);
+    expect(h.api.answer).not.toHaveBeenCalled();
+  });
+
+  it('shows the error card when an answer cannot be saved', async () => {
+    h.getOpenSession.mockReturnValue(checkSession());
+    h.api.answer.mockImplementation(() => ({ ...okAnswer(), saved: Promise.reject(new Error('disk full')) }));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    expect(await screen.findByText('Your last answer could not be saved. The answers before it are safe.')).toBeTruthy();
+    expect(screen.queryByText('Your progress is safe.')).toBeNull();
+  });
+});
+
+// ---------- Result ----------
+
+describe('Result', () => {
+  it('shows the range, weak topics, hours, goal, fixed lines and one filled button', async () => {
+    render(<Result />);
+    expect(await screen.findByText('If you took the exam today: about 6 to 9 errors. You pass with 3 at most.')).toBeTruthy();
+    expect(screen.getByText('Right of way (Precedenza e incroci)')).toBeTruthy();
+    expect(screen.getByText('2 of 5 right')).toBeTruthy();
+    expect(screen.getByText('A first guess: 14 to 24 hours of study to be ready.')).toBeTruthy();
+    // dates follow the interface language (fmtDate)
+    expect(screen.getByText(`At 30 minutes a day you could be ready between ${fmtDate('2027-03-03', 'en')} and ${fmtDate('2027-04-14', 'en')}.`)).toBeTruthy();
+    expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
+    expect(screen.getByText('At the exam, a blank answer counts as an error.')).toBeTruthy();
+    expect(screen.queryByText('A first guess')).toBeNull();
+    expect(h.requestPersistOnce).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: "See today's plan" }));
+    expect(location.hash).toBe('#/today');
+  });
+
+  it('shows one number when the range is narrow, and "more than 10" above 10', async () => {
+    h.getCheckResult.mockResolvedValue(result({ errors: { mid: 7, lo: 6, hi: 8 } }));
+    render(<Result />);
+    expect(await screen.findByText('If you took the exam today: about 7 errors. You pass with 3 at most.')).toBeTruthy();
+    cleanup();
+    h.getCheckResult.mockResolvedValue(result({ errors: { mid: 13, lo: 10, hi: 16 } }));
+    render(<Result />);
+    expect(await screen.findByText('More than 10 errors. That is normal at the start.')).toBeTruthy();
+  });
+
+  it('labels an early end "A first guess" and handles no weak topic and a date', async () => {
+    h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], goal: { kind: 'hard' } }));
+    render(<Result />);
+    expect(await screen.findByText('A first guess')).toBeTruthy();
+    expect(screen.getByText(/Finish the check for a better one\./)).toBeTruthy();
+    expect(screen.getByText('No clear weak topic yet.')).toBeTruthy();
+    expect(screen.getByText('Your date looks hard to reach. We will check again after a few days of study.')).toBeTruthy();
+  });
+
+  it('shows no number below 25 answers', async () => {
+    h.getCheckResult.mockResolvedValue(result({ ready: false, early: true, answered: 12 }));
+    render(<Result />);
+    expect(await screen.findByText(/Answer at least 25 statements of the check/)).toBeTruthy();
+    expect(screen.queryByText(/errors/)).toBeNull();
+    expect(h.requestPersistOnce).not.toHaveBeenCalled();
+  });
+
+  it('shows the error card and tries again', async () => {
+    h.getCheckResult.mockRejectedValueOnce(new Error('boom'));
+    render(<Result />);
+    expect(await screen.findByText('We could not work out your result.')).toBeTruthy();
+    expect(screen.getByText('Your progress is safe.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/about 6 to 9 errors/)).toBeTruthy();
+  });
+
+  it('speaks natural Italian', async () => {
+    setLang('it');
+    render(<Result />);
+    expect(await screen.findByText('Oggi faresti circa 6-9 errori. Si passa con al massimo 3.')).toBeTruthy();
+    expect(screen.getByText('Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
+    expect(screen.getByText("All'esame, una risposta lasciata in bianco conta come errore.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vedi il piano di oggi' })).toBeTruthy();
+  });
+});
+
+// ---------- the three hints ----------
+
+describe('first-run hints', () => {
+  function Hints() {
+    return (
+      <>
+        <FirstRunHint at="next" />
+        <FirstRunHint at="reason" />
+        <FirstRunHint at="progress" />
+      </>
+    );
+  }
+
+  it('shows the three hints one at a time, in order, then never again', async () => {
+    Object.assign(h.prefs, { checkState: 'done' } satisfies Partial<Prefs>);
+    render(<Hints />);
+    expect(screen.getAllByRole('complementary')).toHaveLength(1);
+    expect(screen.getByText(/This is your next step/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(await screen.findByText(/This says why the coach chose it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(await screen.findByText(/Here you see how close you are to the exam/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintsSeen: true });
+  });
+
+  it('shows nothing before the check or once seen', () => {
+    render(<Hints />);
+    expect(screen.queryByRole('complementary')).toBeNull();
+    cleanup();
+    Object.assign(h.prefs, { checkState: 'partial', hintsSeen: true });
+    render(<Hints />);
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});

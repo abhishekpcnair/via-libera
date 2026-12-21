@@ -1,0 +1,69 @@
+/* Mistakes (UI-SPEC 5.9). Tokens only. */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+
+.count {
+  font-size: var(--fs-meta);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.statement {
+  font-family: var(--serif);
+  font-size: var(--fs-body);
+  line-height: var(--lh-read);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* a word, not a colour: the tag text carries the meaning */
+.tag {
+  padding: 0 var(--s-2);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background: var(--panel-2);
+}

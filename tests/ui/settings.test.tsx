@@ -1,0 +1,407 @@
+// @vitest-environment jsdom
+// Settings, Help and About (UI-SPEC 5.12): component tests over a mocked facade.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLang } from '../../src/i18n/t';
+
+const h = vi.hoisted(() => {
+  type Prefs = Record<string, unknown>;
+  const DEFAULT: Prefs = {
+    lang: 'en',
+    minutes: 30,
+    examDate: null,
+    theme: 'system',
+    textSize: 0,
+    keys: true,
+    setupDone: true,
+    checkState: 'done',
+    hintsSeen: true,
+  };
+  const state = { prefs: { ...DEFAULT }, ver: 0 };
+  const listeners = new Set<() => void>();
+  class BackupError extends Error {
+    constructor(
+      readonly code: string,
+      message: string,
+    ) {
+      super(message);
+      this.name = 'BackupError';
+    }
+  }
+  return { DEFAULT, state, listeners, BackupError };
+});
+
+vi.mock('../../src/app/api', () => {
+  const bump = () => {
+    h.state.ver++;
+    h.listeners.forEach((cb) => cb());
+  };
+  const api = {
+    subscribe: (cb: () => void) => {
+      h.listeners.add(cb);
+      return () => h.listeners.delete(cb);
+    },
+    version: () => h.state.ver,
+    prefs: {
+      get: () => ({ ...h.state.prefs }),
+      set: vi.fn(async (patch: Record<string, unknown>) => {
+        h.state.prefs = { ...h.state.prefs, ...patch };
+        bump();
+        return { ...h.state.prefs };
+      }),
+    },
+    backup: { save: vi.fn(), preview: vi.fn(), restore: vi.fn() },
+  };
+  return {
+    api,
+    BackupError: h.BackupError,
+    REPO_URL: 'https://github.com/abhishekpcnair/via-libera',
+    ISSUES_URL: 'https://github.com/abhishekpcnair/via-libera/issues',
+    INSTALLER_URL: 'https://github.com/abhishekpcnair/via-libera/releases/latest',
+    contentUrl: (p: string) => `/content/${p}`,
+    isWindowsApp: vi.fn(() => false),
+    installState: vi.fn(() => 'manual'),
+    promptInstall: vi.fn(async () => true),
+    openExternal: vi.fn(async () => undefined),
+    getAboutInfo: vi.fn(async () => ({ version: '1.2.3', listCheckedOn: '2026-12-18' })),
+    saveBackupFile: vi.fn(async () => ({ fileName: 'via-libera-progress-2027-03-03.json', where: 'downloads' })),
+    resetAll: vi.fn(async () => undefined),
+  };
+});
+
+import * as facade from '../../src/app/api';
+import { About } from '../../src/ui/screens/About';
+import { Help } from '../../src/ui/screens/Help';
+import { Settings } from '../../src/ui/screens/Settings';
+import { LiveRegion } from '../../src/ui/shared/LiveRegion';
+
+const api = facade.api as unknown as {
+  prefs: { set: ReturnType<typeof vi.fn> };
+  backup: { preview: ReturnType<typeof vi.fn>; restore: ReturnType<typeof vi.fn> };
+};
+const mocked = facade as unknown as Record<string, ReturnType<typeof vi.fn>>;
+
+const SUMMARY = {
+  legacy: false,
+  exportedAt: Date.UTC(2027, 2, 3, 12),
+  sessions: 30,
+  sessionsNew: 30,
+  answers: 412,
+  answersNew: 400,
+  tests: 2,
+  testsNew: 2,
+  words: 5,
+  wordsNew: 5,
+  firstDay: '2027-02-01',
+  lastDay: '2027-03-03',
+  lastAnswerTs: new Date('2027-03-03T10:00:00').getTime(),
+  problems: [],
+};
+const REPORT = {
+  sessionsAdded: 30,
+  sessionsReplaced: 0,
+  sessionsSkipped: 0,
+  answersAdded: 412,
+  testsAdded: 2,
+  testsKept: 0,
+  wordsAdded: 5,
+  wordsMerged: 0,
+  prefsMerged: 1,
+  problems: [],
+  cacheCleared: true,
+};
+
+function renderWithLive(ui: React.ReactElement) {
+  return render(
+    <>
+      <LiveRegion />
+      {ui}
+    </>,
+  );
+}
+
+function pickFile(text: string) {
+  const input = screen.getByLabelText('Copy file') as HTMLInputElement;
+  const file = new File([text], 'via-libera-progress-2027-03-03.json', { type: 'application/json' });
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+beforeEach(() => {
+  h.state.prefs = { ...h.DEFAULT };
+  setLang('en');
+  vi.clearAllMocks();
+  location.hash = '#/settings';
+});
+
+afterEach(() => cleanup());
+
+describe('Settings', () => {
+  it('shows every setting in the spec order', () => {
+    render(<Settings />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    const legends = Array.from(document.querySelectorAll('legend, h2, [id$="-l"]')).map((n) => n.textContent);
+    expect(legends).toEqual([
+      'Language',
+      'Text size',
+      'Theme',
+      'Minutes a day',
+      'Exam date',
+      'Keyboard shortcuts',
+      'Backup',
+      'Help & About',
+      'Start over',
+      'Delete all progress?',
+    ]);
+    expect(screen.getByRole('radio', { name: 'Same as system' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: 'Normal' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('#/help');
+    expect(screen.getByRole('link', { name: 'About Via Libera' }).getAttribute('href')).toBe('#/about');
+  });
+
+  it('applies a change at once and announces "Saved"', async () => {
+    renderWithLive(<Settings />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
+    expect(api.prefs.set).toHaveBeenCalledWith({ textSize: 1 });
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Large' })).toHaveProperty('checked', true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(api.prefs.set).toHaveBeenLastCalledWith({ theme: 'dark' });
+    expect(screen.queryByRole('button', { name: /save$/i })).toBeNull();
+  });
+
+  it('switches the language and speaks Italian at once', async () => {
+    renderWithLive(<Settings />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Italiano' }));
+    expect(api.prefs.set).toHaveBeenCalledWith({ lang: 'it' });
+    act(() => setLang('it'));
+    expect(await screen.findByText('Salvato')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Impostazioni' })).toBeTruthy();
+    expect(screen.getByText('Dimensione del testo')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Salva una copia' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Aiuto' })).toBeTruthy();
+  });
+
+  it('steps the minutes by 5 between 10 and 120', async () => {
+    render(<Settings />);
+    expect(screen.getByText('30 minutes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '5 minutes more' }));
+    expect(api.prefs.set).toHaveBeenCalledWith({ minutes: 35 });
+    expect(await screen.findByText('35 minutes')).toBeTruthy();
+
+    cleanup();
+    h.state.prefs = { ...h.DEFAULT, minutes: 120 };
+    render(<Settings />);
+    expect(screen.getByRole('button', { name: '5 minutes more' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: '5 minutes less' }));
+    expect(api.prefs.set).toHaveBeenLastCalledWith({ minutes: 115 });
+  });
+
+  it('refuses a past exam date inline and saves a future one', () => {
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Pick a date' }));
+    const field = screen.getByLabelText('Date of your exam');
+    fireEvent.change(field, { target: { value: '2020-01-01' } });
+    expect(screen.getByText('Pick a date in the future.')).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(api.prefs.set).not.toHaveBeenCalled();
+
+    const next = new Date();
+    next.setFullYear(next.getFullYear() + 1);
+    const day = `${next.getFullYear()}-03-03`;
+    fireEvent.change(field, { target: { value: day } });
+    expect(screen.queryByText('Pick a date in the future.')).toBeNull();
+    expect(api.prefs.set).toHaveBeenCalledWith({ examDate: day });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'No date yet' }));
+    expect(api.prefs.set).toHaveBeenLastCalledWith({ examDate: null });
+  });
+
+  it('turns the keyboard shortcuts off', () => {
+    render(<Settings />);
+    const box = screen.getByRole('checkbox', { name: 'Answer with V, F and N' });
+    expect(box).toHaveProperty('checked', true);
+    fireEvent.click(box);
+    expect(api.prefs.set).toHaveBeenCalledWith({ keys: false });
+  });
+
+  it('says where the copy was saved', async () => {
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+    expect(
+      await screen.findByText(
+        'Saved in your Downloads folder as via-libera-progress-2027-03-03.json. To bring it back: Settings, then Restore from a copy.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says when saving the copy failed', async () => {
+    mocked.saveBackupFile!.mockRejectedValueOnce(new Error('disk full'));
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+    expect(await screen.findByText('The copy could not be saved. Your progress is safe. Try again.')).toBeTruthy();
+  });
+
+  it('shows what a copy holds before it merges, then restores', async () => {
+    api.backup.preview.mockResolvedValueOnce(SUMMARY);
+    api.backup.restore.mockResolvedValueOnce(REPORT);
+    render(<Settings />);
+    pickFile('{"app":"via-libera"}');
+    expect(await screen.findByText(/^This copy holds 412 answers, the last one on (3 March|March 3)\.$/)).toBeTruthy();
+    expect(screen.getByText('400 of them are not on this device yet.')).toBeTruthy();
+    expect(screen.getByText('Nothing is replaced: the copy is added to what is already here.')).toBeTruthy();
+    expect(api.backup.restore).not.toHaveBeenCalled();
+
+    const confirm = screen.getByRole('button', { name: 'Restore' });
+    expect(document.activeElement).toBe(confirm);
+    fireEvent.click(confirm);
+    expect(await screen.findByText('Restored: 412 answers.')).toBeTruthy();
+    expect(api.backup.restore).toHaveBeenCalledWith('{"app":"via-libera"}');
+  });
+
+  it('cancels a restore without merging', async () => {
+    api.backup.preview.mockResolvedValueOnce(SUMMARY);
+    render(<Settings />);
+    pickFile('{}');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/This copy holds/)).toBeNull();
+    expect(api.backup.restore).not.toHaveBeenCalled();
+  });
+
+  it('reports skipped study sessions', async () => {
+    api.backup.preview.mockResolvedValueOnce(SUMMARY);
+    api.backup.restore.mockResolvedValueOnce({ ...REPORT, sessionsSkipped: 2 });
+    render(<Settings />);
+    pickFile('{}');
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    expect(await screen.findByText('Restored. 2 study sessions could not be read and were left out.')).toBeTruthy();
+  });
+
+  it('refuses a file that is not a copy, or from a newer app', async () => {
+    api.backup.preview.mockRejectedValueOnce(new h.BackupError('not-json', 'x'));
+    render(<Settings />);
+    pickFile('hello');
+    expect(await screen.findByText('This is not a Via Libera copy. Nothing was changed.')).toBeTruthy();
+
+    api.backup.preview.mockRejectedValueOnce(new h.BackupError('newer-format', 'x'));
+    pickFile('{}');
+    expect(
+      await screen.findByText('This copy comes from a newer version of the app. Update the app first. Nothing was changed.'),
+    ).toBeTruthy();
+    expect(api.backup.restore).not.toHaveBeenCalled();
+  });
+
+  it('resets only after the typed word, offering a copy first', async () => {
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all progress' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete all progress?' });
+    const d = within(dialog);
+    const del = d.getByRole('button', { name: 'Delete everything' });
+    expect(del).toHaveProperty('disabled', true);
+
+    fireEvent.click(d.getByRole('button', { name: 'Save a copy first' }));
+    expect(mocked.saveBackupFile).toHaveBeenCalledTimes(1);
+    expect(await d.findByText(/Saved in your Downloads folder/)).toBeTruthy();
+
+    const field = d.getByLabelText('To delete everything, type RESET.');
+    fireEvent.change(field, { target: { value: 'reset please' } });
+    expect(del).toHaveProperty('disabled', true);
+    fireEvent.change(field, { target: { value: ' cancella ' } });
+    expect(del).toHaveProperty('disabled', false);
+    fireEvent.click(del);
+    await waitFor(() => expect(mocked.resetAll).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(location.hash).toBe('#/welcome'));
+  });
+
+  it('says when the reset failed', async () => {
+    mocked.resetAll!.mockRejectedValueOnce(new Error('blocked'));
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all progress' }));
+    const d = within(screen.getByRole('dialog'));
+    fireEvent.change(d.getByLabelText(/type RESET/), { target: { value: 'RESET' } });
+    fireEvent.click(d.getByRole('button', { name: 'Delete everything' }));
+    expect(await d.findByRole('alert')).toHaveProperty('textContent', 'Nothing was deleted. Try again.');
+  });
+});
+
+describe('About', () => {
+  it('carries attribution, the disclaimer, licences, privacy and the takedown route', async () => {
+    render(<About />);
+    expect(screen.getByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
+    expect(screen.getByText(/It is not affiliated with, or approved by, the Ministero delle Infrastrutture e dei Trasporti/)).toBeTruthy();
+    expect(screen.getByText(/taken from the open project Ed0ardo\/QuizPatenteB \(MIT licence\)/)).toBeTruthy();
+    expect(screen.getByText(/written for this app with AI assistance and checked on samples/)).toBeTruthy();
+    expect(await screen.findByText(/When we last checked \((18 December|December 18)\) it was not yet in use/)).toBeTruthy();
+    expect(screen.getByText('The Windows app asks GitHub once a day if there is an update. It sends no study data.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Read the licence' }).getAttribute('href')).toBe('/content/LICENSE-QuizPatenteB');
+    const issue = screen.getByRole('link', { name: 'Open an issue on GitHub' });
+    expect(issue.getAttribute('href')).toBe('https://github.com/abhishekpcnair/via-libera/issues');
+    expect(issue.getAttribute('rel')).toContain('noopener');
+    expect(screen.getByText(/own content shown here and want it removed/)).toBeTruthy();
+    expect(await screen.findByText('Version 1.2.3')).toBeTruthy();
+  });
+
+  it('reads well without a check date, and in Italian', async () => {
+    mocked.getAboutInfo!.mockResolvedValueOnce({ version: 'dev', listCheckedOn: null });
+    setLang('it');
+    render(<About />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Informazioni' })).toBeTruthy();
+    expect(screen.getByText(/Non è collegato al Ministero delle Infrastrutture e dei Trasporti/)).toBeTruthy();
+    expect(screen.getByText(/con l'aiuto dell'intelligenza artificiale/)).toBeTruthy();
+    expect(await screen.findByText(/All'ultimo controllo non era ancora in uso/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Apri una segnalazione su GitHub' })).toBeTruthy();
+  });
+});
+
+describe('Help', () => {
+  it('explains the app, the keys, and brings the hints back', async () => {
+    render(<Help />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeTruthy();
+    expect(screen.getByText('V: answer VERO.')).toBeTruthy();
+    expect(screen.getByText('N: I don\'t know (knowledge check only).')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'One learner per browser' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Move your progress' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the hints again' }));
+    expect(api.prefs.set).toHaveBeenCalledWith({ hintsSeen: false });
+    expect(await screen.findByText('The hints will show on Today.')).toBeTruthy();
+  });
+
+  it('walks through the Windows app download and both warnings (web only)', () => {
+    render(<Help />);
+    expect(screen.getByRole('heading', { name: 'Get the Windows app' })).toBeTruthy();
+    expect(screen.getByText(/choose "Keep", then "Keep anyway"/)).toBeTruthy();
+    expect(screen.getByText(/Choose "More info", then "Run anyway"/)).toBeTruthy();
+    expect(screen.getByText(/may download a Windows component once/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Download the installer' }).getAttribute('href')).toBe(
+      'https://github.com/abhishekpcnair/via-libera/releases/latest',
+    );
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    // pictures hold no text
+    for (const img of screen.getAllByRole('img')) expect(img.querySelector('text')).toBeNull();
+    expect(screen.getByText(/No Install button\?/)).toBeTruthy();
+  });
+
+  it('offers the browser install when the browser allows it', () => {
+    mocked.installState!.mockReturnValue('ready');
+    render(<Help />);
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(mocked.promptInstall).toHaveBeenCalledTimes(1);
+    mocked.installState!.mockReturnValue('manual');
+  });
+
+  it('hides the download part inside the Windows app and opens links in the system browser', () => {
+    mocked.isWindowsApp!.mockReturnValue(true);
+    render(<Help />);
+    expect(screen.queryByRole('heading', { name: 'Get the Windows app' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Open an issue on GitHub' }));
+    expect(mocked.openExternal).toHaveBeenCalledWith('https://github.com/abhishekpcnair/via-libera/issues');
+    mocked.isWindowsApp!.mockReturnValue(false);
+  });
+
+  it('is fully Italian', () => {
+    setLang('it');
+    render(<Help />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Aiuto' })).toBeTruthy();
+    expect(screen.getByText(/Scegli «Ulteriori informazioni», poi «Esegui comunque»/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mostra di nuovo i suggerimenti' })).toBeTruthy();
+  });
+});

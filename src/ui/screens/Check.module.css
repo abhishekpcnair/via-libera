@@ -1,0 +1,66 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+/* the answer buttons stay in view when the window is tall enough (UI-SPEC section 4, fit rule) */
+@media (min-height: 560px) {
+  .answers {
+    position: sticky;
+    bottom: 0;
+    padding: var(--s-3) 0;
+    background: var(--ground);
+  }
+}
+
+.back {
+  align-self: flex-start;
+  padding-left: 0;
+  font-size: var(--fs-meta);
+}
+
+.begin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  margin-top: var(--s-2);
+}
+
+.preparing {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.skeleton {
+  height: 320px;
+  border-radius: var(--r-3);
+  background: var(--sunk);
+}
+
+.lightbox {
+  max-width: min(960px, calc(100vw - 2 * var(--s-4)));
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-4);
+}
+
+.lightbox[open] {
+  display: flex;
+}
+
+.bigImg {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 200px);
+  object-fit: contain;
+  align-self: center;
+}

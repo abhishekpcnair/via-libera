@@ -1,0 +1,87 @@
+/* Practice session (UI-SPEC 5.6) and the shared loading skeleton. Tokens only. */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* "Next" stays pinned after the answer, only when the window is tall enough (UI-SPEC section 4) */
+.pin {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--s-3) 0;
+  background: var(--ground);
+}
+
+@media (min-height: 560px) {
+  .answers,
+  .pin {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--ground);
+  }
+}
+
+.endLine {
+  font-size: var(--fs-stop);
+  line-height: var(--lh-tight);
+  font-weight: 600;
+}
+
+/* Lightbox: the figure enlarged; Esc closes (native dialog) */
+.lightbox {
+  max-width: min(960px, calc(100vw - 2 * var(--s-4)));
+  display: none;
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-4);
+}
+
+.big {
+  width: 100%;
+  max-height: calc(100vh - 160px);
+  object-fit: contain;
+  background: var(--panel);
+}
+
+/* "This explanation looks wrong" sheet */
+.sheet h2 {
+  margin-bottom: var(--s-4);
+}
+
+.sheetActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+
+.small {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* grey block skeleton of the column (after 300ms) */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.block {
+  height: 72px;
+  border-radius: var(--r-3);
+  background: var(--sunk);
+}
+
+.block:first-of-type {
+  height: 24px;
+  width: 60%;
+}

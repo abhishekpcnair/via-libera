@@ -1,0 +1,95 @@
+.route {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* the road: one line behind the markers */
+.route::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: var(--s-4);
+  bottom: var(--s-4);
+  width: 2px;
+  background: var(--line-2);
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  border: 2px solid var(--line-ctl);
+  background: var(--ground);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.done .marker {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.next .marker {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.line {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-body);
+}
+
+.done .line {
+  color: var(--ink-2);
+}
+
+.later .line {
+  color: var(--ink-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--shadow-1);
+}
+
+.title {
+  font-size: var(--fs-title);
+}
+
+.reason {
+  color: var(--ink);
+}
+
+.size {
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+
+.action {
+  margin-top: var(--s-2);
+}

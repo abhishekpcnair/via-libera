@@ -1,0 +1,94 @@
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.headline {
+  font-family: var(--serif);
+  font-size: var(--fs-stop);
+  line-height: var(--lh-tight);
+  font-weight: 600;
+}
+
+/* "A first guess": a "check this" tag, with words, not colour alone */
+.tag {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.tagLabel {
+  display: inline-block;
+  padding: 0 var(--s-2);
+  background: var(--giallo-w);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--gap);
+}
+
+/* short layout: weak topics and hours side by side (UI-SPEC 5.4) */
+@media (max-height: 700px) and (min-width: 720px) {
+  .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.weak {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.weakRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'name count'
+    'bar bar';
+  gap: var(--s-1) var(--s-3);
+}
+
+.weakName {
+  grid-area: name;
+}
+
+.weakCount {
+  grid-area: count;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* neutral bar: red and green are for verdicts only; the count beside it carries the meaning */
+.bar {
+  grid-area: bar;
+  display: block;
+  height: 8px;
+  background: var(--sunk);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: var(--ink-2);
+}
+
+.skeleton {
+  height: 360px;
+  border-radius: var(--r-3);
+  background: var(--sunk);
+}

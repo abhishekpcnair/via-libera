@@ -1,0 +1,67 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.fig {
+  display: flex;
+  justify-content: center;
+}
+
+.figBtn {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  cursor: zoom-in;
+}
+
+.img {
+  height: 220px;
+  min-height: 180px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: var(--r-2);
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 180px;
+  height: 180px;
+  padding: var(--s-3);
+  text-align: center;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  border-radius: var(--r-2);
+}
+
+.text {
+  font-family: var(--serif);
+  font-size: var(--fs-statement);
+  line-height: var(--lh-read);
+  color: var(--ink);
+}
+
+.text:focus {
+  outline: none;
+}
+
+/* short layout: figure left (180px), statement right */
+@media (max-height: 700px) and (min-width: 720px) {
+  .withFig {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    align-items: start;
+  }
+
+  .img {
+    height: auto;
+    width: 180px;
+    min-height: 0;
+  }
+}
