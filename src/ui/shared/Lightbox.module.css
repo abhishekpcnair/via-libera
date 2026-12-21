@@ -1,0 +1,20 @@
+.lightbox {
+  max-width: calc(100vw - 2 * var(--s-4));
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-4);
+}
+
+/* a set height, not a maximum: a small drawing is scaled up too. 140px = the Close button, gap and padding */
+.big {
+  height: min(80vh, calc(100vh - 140px));
+  width: auto;
+  max-width: min(80vw, 100%);
+  align-self: center;
+  object-fit: contain;
+  background: var(--panel);
+}

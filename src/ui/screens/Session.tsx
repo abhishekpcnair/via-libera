@@ -7,20 +7,25 @@ import {
   ISSUES_URL,
   getLatestOpenSession,
   getSessionView,
+  getWordHelp,
   hideWhy,
   isWhyHidden,
   openExternal,
+  wordUnits,
   type Choice,
   type SessionSummary,
   type SessionView,
+  type WordHelp,
 } from '../../app/api';
 import { go } from '../../app/router';
 import { type Key, type Translator, useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
+import { WordSheet } from '../session/WordSheet';
 import { AnswerButtons } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { Lightbox } from '../shared/Lightbox';
 import { clearAnnouncement } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
@@ -148,7 +153,7 @@ export function Session() {
   const nextRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const endRef = useRef<HTMLButtonElement>(null);
-  const lightbox = useRef<HTMLDialogElement>(null);
+  const [word, setWord] = useState<WordHelp | null>(null);
   const report = useRef<HTMLDialogElement>(null);
   const moved = useRef(false);
   const verdictRef = useRef<HTMLDivElement>(null);
@@ -296,9 +301,8 @@ export function Session() {
     setIndex(index + 1);
   };
 
-  const enlarge = (src: string) => {
-    setFigure(src);
-    lightbox.current?.showModal?.();
+  const openWord = (key: string) => {
+    void getWordHelp(key).then(setWord, () => undefined);
   };
 
   const issueHref = () => {
@@ -314,7 +318,7 @@ export function Session() {
       <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={reasonText(t, view.reason, shortTopic(view.topic), view.weight) || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
         <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
-          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={enlarge} thumb={!!shown} />
+          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
           <div className={styles.answers}>
             <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} keys={keys} />
           </div>
@@ -328,6 +332,7 @@ export function Session() {
                 defaultOpen={!shown.correct}
                 onReport={() => report.current?.showModal?.()}
               />
+              <p className={styles.small}>{t('word.hint')}</p>
             </Verdict>
             </div>
           )}
@@ -341,12 +346,8 @@ export function Session() {
         )}
       </Page>
 
-      <dialog ref={lightbox} className={styles.lightbox} aria-label={t('daily.lightbox')} onClose={() => setFigure(null)}>
-        {figure && <img src={figure} alt={t('statement.figure')} className={styles.big} />}
-        <Button onClick={() => lightbox.current?.close()} autoFocus>
-          {t('common.close')}
-        </Button>
-      </dialog>
+      <Lightbox src={figure} onClose={() => setFigure(null)} />
+      <WordSheet help={word} qid={item.qid} onClose={() => setWord(null)} />
 
       <dialog ref={report} aria-labelledby="report-title" className={styles.sheet}>
         <h2 id="report-title">{t('why.report')}</h2>

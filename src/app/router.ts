@@ -80,6 +80,7 @@ export function pathOf(name: RouteName, params: Record<string, string | number> 
 export function go(path: string, opts: { replace?: boolean } = {}): void {
   const hash = '#' + (path.startsWith('/') ? path : '/' + path);
   if (location.hash === hash) return;
+  if (!opts.replace) moved = true;
   if (opts.replace) {
     history.replaceState(history.state, '', hash);
     notify();
@@ -87,6 +88,10 @@ export function go(path: string, opts: { replace?: boolean } = {}): void {
     location.hash = hash;
   }
 }
+
+/** True once the app itself has opened a new page since it loaded, so history.back() stays inside the app. */
+let moved = false;
+export const cameFromApp = (): boolean => moved;
 
 const listeners = new Set<() => void>();
 function notify() {

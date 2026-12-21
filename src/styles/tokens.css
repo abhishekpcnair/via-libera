@@ -36,6 +36,10 @@
   --asphalt: #3c4247;
   --dash: #edefec;
   --road-verde: #2f7d5b;
+  /* the big road on Progress: names, later names, rings and dashes on --asphalt (--dash is decoration only) */
+  --road-ink: #fcfaf6;
+  --road-ink-2: #d3d7d8;
+  --road-line: #edefec;
 
   /* marks */
   --mark-neg: #f9dc8c;
@@ -132,6 +136,9 @@
   --asphalt: #12171b;
   --dash: #3a444d;
   --road-verde: #6fc9a0;
+  --road-ink: #e2e6e8;
+  --road-ink-2: #b4bcc1;
+  --road-line: #8a969e;
   --mark-neg: #5a4a17;
   --mark-neg-ink: #f3e9c8;
   --btn-fg: var(--ground);
@@ -167,6 +174,9 @@
     --asphalt: #12171b;
     --dash: #3a444d;
     --road-verde: #6fc9a0;
+    --road-ink: #e2e6e8;
+    --road-ink-2: #b4bcc1;
+    --road-line: #8a969e;
     --mark-neg: #5a4a17;
     --mark-neg-ink: #f3e9c8;
     --btn-fg: var(--ground);

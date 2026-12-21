@@ -1,9 +1,10 @@
 // One exam statement: optional figure, then the Italian text (always lang="it").
 // Figure slot: content/fig/N.svg when the content has it, else content/img/N.png; a failed load falls back, then shows a placeholder.
 import { forwardRef, useState } from 'react';
-import { figureSources } from '../../app/api';
+import { figureSources, type WordUnit } from '../../app/api';
 import { useT } from '../../i18n/t';
 import styles from './Statement.module.css';
+import { StatementWords } from './StatementWords';
 
 export interface StatementProps {
   text: string;
@@ -14,13 +15,14 @@ export interface StatementProps {
   onFigureError?: () => void;
   /** Review lists: statement at body size, figure as a small thumbnail on the left. */
   compact?: boolean;
-  /** Practice after the answer: the figure shrinks to a thumbnail beside the statement (still opens enlarged). */
-  thumb?: boolean;
+  /** Practice after the answer: the same text cut into words, trap words marked, each word opens its help. */
+  words?: WordUnit[] | null;
+  onWord?: (key: string) => void;
 }
 
 /** The ref goes to the statement text (tabIndex -1): the check moves focus there on each new statement. */
 export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(function Statement(
-  { text, figure, onEnlarge, onFigureError, compact = false, thumb = false },
+  { text, figure, onEnlarge, onFigureError, compact = false, words = null, onWord },
   ref,
 ) {
   const { t } = useT();
@@ -40,7 +42,7 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
   const img = src ? <img className={styles.img} src={src} alt={t('statement.figure')} onError={onError} decoding="async" /> : null;
 
   return (
-    <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : '', thumb && !compact ? styles.thumb : ''].filter(Boolean).join(' ')}>
+    <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : ''].filter(Boolean).join(' ')}>
       {figure !== null && (
         <figure className={styles.fig}>
           {img && onEnlarge ? (
@@ -53,7 +55,7 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
         </figure>
       )}
       <p ref={ref} tabIndex={-1} lang="it" className={styles.text}>
-        {text}
+        {words && onWord ? <StatementWords units={words} onWord={onWord} /> : text}
       </p>
     </div>
   );

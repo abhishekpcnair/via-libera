@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
+  /* window height less the session bar, the gaps and the answer buttons (with "Change my last answer") */
+  --fig-max: calc(100vh - 304px);
 }
 
 .answers {
@@ -43,24 +45,4 @@
   height: 320px;
   border-radius: var(--r-3);
   background: var(--sunk);
-}
-
-.lightbox {
-  max-width: min(960px, calc(100vw - 2 * var(--s-4)));
-  display: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s-4);
-}
-
-.lightbox[open] {
-  display: flex;
-}
-
-.bigImg {
-  width: auto;
-  max-width: 100%;
-  max-height: calc(100vh - 200px);
-  object-fit: contain;
-  align-self: center;
 }

@@ -9,6 +9,7 @@ import { AnswerButtons } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { Lightbox } from '../shared/Lightbox';
 import { announce } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
@@ -135,19 +136,21 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const shownAt = useRef(0);
   const textRef = useRef<HTMLParagraphElement>(null);
   const handInDialog = useRef<HTMLDialogElement>(null);
-  const figDialog = useRef<HTMLDialogElement>(null);
+  const pinned = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
 
   useEffect(() => {
     shownAt.current = Date.now();
   }, []);
 
-  // when the statement still runs under the pinned buttons, show a visible edge and cue (UI-SPEC 4 fit rule, D-11)
+  // when the statement text itself runs under the pinned buttons (the figure always fits), show a visible edge and cue (UI-SPEC 4 fit rule, D-11)
   const [more, setMore] = useState(false);
   useEffect(() => {
     const check = () => {
-      const el = document.scrollingElement ?? document.documentElement;
-      setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+      // measured from the answer group: the cue sits above it, so showing the cue does not change the result
+      const text = textRef.current?.getBoundingClientRect();
+      const group = pinned.current?.querySelector('[role="group"]')?.getBoundingClientRect();
+      setMore(!!text && !!group && text.bottom > group.top + 2);
     };
     check();
     const raf = requestAnimationFrame(check);
@@ -243,12 +246,9 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             ref={textRef}
             text={item.text}
             figure={item.figure}
-            onEnlarge={(src) => {
-              setFigure(src);
-              figDialog.current?.showModal();
-            }}
+            onEnlarge={setFigure}
           />
-          <div className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
+          <div ref={pinned} className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
             {more && (
               <p className={styles.moreCue} aria-hidden="true">
                 {t('mock.moreBelow')}
@@ -270,8 +270,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         </div>
       </Page>
 
-      {/* keydown stays inside the dialogs so Esc closes them and does not also open "Leave the mock" */}
-      <dialog ref={handInDialog} className={styles.sheet} aria-labelledby="mock-handin-title" onKeyDown={(e) => e.stopPropagation()}>
+      <dialog ref={handInDialog} className={styles.sheet} aria-labelledby="mock-handin-title">
         <h2 id="mock-handin-title">{t('mock.handInTitle')}</h2>
         {blank > 0 && <p>{t('mock.handInBlank', { count: blank })}</p>}
         <div className={styles.sheetActions}>
@@ -289,18 +288,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         </div>
       </dialog>
 
-      <dialog
-        ref={figDialog}
-        className={styles.lightbox}
-        aria-label={t('statement.figure')}
-        onKeyDown={(e) => e.stopPropagation()}
-        onClose={() => setFigure(null)}
-      >
-        {figure && <img src={figure} alt={t('statement.figure')} className={styles.big} />}
-        <Button onClick={() => figDialog.current?.close()} autoFocus>
-          {t('mock.closeFigure')}
-        </Button>
-      </dialog>
+      <Lightbox src={figure} onClose={() => setFigure(null)} />
     </>
   );
 }

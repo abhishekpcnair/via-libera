@@ -11,6 +11,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
+  /* window height less the session bar, the gaps, the answer buttons, Next and the dot grid */
+  --fig-max: calc(100vh - 360px);
 }
 
 .count {
@@ -95,24 +97,6 @@
   margin-top: var(--s-5);
 }
 
-.lightbox {
-  max-width: min(960px, calc(100vw - 2 * var(--s-4)));
-  display: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s-3);
-}
-
-.lightbox[open] {
-  display: flex;
-}
-
-.big {
-  width: 100%;
-  max-height: calc(100vh - 160px);
-  object-fit: contain;
-}
-
 /* loading skeleton (after 300ms) */
 .skeleton {
   display: flex;
@@ -172,16 +156,9 @@
   list-style: none;
 }
 
-.blankGroup > summary {
-  cursor: pointer;
+.blankTitle {
+  font-size: var(--fs-s);
   font-weight: 600;
-  min-height: var(--tap);
-  display: flex;
-  align-items: center;
-}
-
-.blankGroup > .list {
-  margin-top: var(--s-3);
 }
 
 .row {

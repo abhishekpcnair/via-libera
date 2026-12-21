@@ -11,6 +11,7 @@ import { Mock } from '../ui/screens/Mock';
 import { Practice } from '../ui/screens/Practice';
 import { Progress } from '../ui/screens/Progress';
 import { Result } from '../ui/screens/Result';
+import { Revision } from '../ui/screens/Revision';
 import { Session } from '../ui/screens/Session';
 import { Settings } from '../ui/screens/Settings';
 import { Setup } from '../ui/screens/Setup';
@@ -19,7 +20,6 @@ import { Welcome } from '../ui/screens/Welcome';
 import { Words } from '../ui/screens/Words';
 import { ErrorCard } from '../ui/shared/ErrorCard';
 import { LiveRegion, clearAnnouncement } from '../ui/shared/LiveRegion';
-import { Page, Todo } from '../ui/shared/Page';
 import { api, type Prefs } from './api';
 import { AppShell, RoadStrip } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -28,7 +28,7 @@ import { type RouteName, go, useRoute } from './router';
 type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } | { state: 'error'; detail: string };
 
 /** Routes that replace the top bar with the session bar. */
-const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock']);
+const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock', 'revision']);
 
 /** Where the first-run rules send the learner, or null when the route is allowed (D-03). */
 export function guard(route: RouteName, p: Prefs): RouteName | null {
@@ -74,12 +74,7 @@ function Screen({ name }: { name: RouteName }) {
     case 'practice':
       return <Practice />;
     case 'revision':
-      // TODO: UI-SPEC 5.13 Rules for this topic
-      return (
-        <Page title="screen.revision">
-          <Todo />
-        </Page>
-      );
+      return <Revision />;
   }
 }
 

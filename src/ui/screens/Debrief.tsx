@@ -1,13 +1,14 @@
 // UI-SPEC 5.8 Debrief for a handed-in mock: verdict in words (icon + word + colour), the exam terms once (IT),
 // the fixed "aim for 2" line, the wrong and blank statements with the right answer and Why folded,
 // one line on the weakest topic, and one next step.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getMockDebrief, startMockReview, type MockDebriefView } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
+import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
 import { WhyLine } from '../shared/WhyLine';
@@ -35,7 +36,7 @@ function takeTimeUp(id: string): boolean {
 
 type Wrong = MockDebriefView['wrong'][number];
 
-/** How many answered-wrong statements show before "Show all". */
+/** How many statements of a list show before "Show all". */
 const FIRST = 5;
 
 /** One compact review row: thumbnail left (opens the lightbox), statement at body size, answer line, Why folded. */
@@ -63,30 +64,42 @@ function splitLine(t: ReturnType<typeof useT>['t'], wrong: Wrong[]): string {
   return `${t('mock.wrongCount', { count: wrong.length - blank })}, ${t('mock.notAnswered', { count: blank })}.`;
 }
 
-/** Wrong answers first (5, then "Show all N"); statements left blank are grouped under one folded heading. */
-function ReviewList({ wrong, answerWord, onEnlarge }: { wrong: Wrong[]; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
+/** Up to 5 rows, then "Show all N". */
+function Rows({ items, answerWord, onEnlarge }: { items: Wrong[]; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
-  const answered = wrong.filter((w) => w.choice && w.choice !== 'N');
-  const blank = wrong.filter((w) => !w.choice || w.choice === 'N');
-  const shown = all ? answered : answered.slice(0, FIRST);
-  const row = (w: Wrong) => <ReviewRow key={w.item.qid} w={w} answerWord={answerWord} onEnlarge={onEnlarge} />;
   return (
-    <section className={styles.section} aria-labelledby="debrief-review">
-      <h2 id="debrief-review">{t('mock.review')}</h2>
-      {shown.length > 0 && <ol className={styles.list}>{shown.map(row)}</ol>}
-      {!all && answered.length > FIRST && (
+    <>
+      <ol className={styles.list}>
+        {(all ? items : items.slice(0, FIRST)).map((w) => (
+          <ReviewRow key={w.item.qid} w={w} answerWord={answerWord} onEnlarge={onEnlarge} />
+        ))}
+      </ol>
+      {!all && items.length > FIRST && (
         <div>
           <Button variant="text" onClick={() => setAll(true)}>
-            {t('mock.showAll', { count: answered.length })}
+            {t('mock.showAll', { count: items.length })}
           </Button>
         </div>
       )}
+    </>
+  );
+}
+
+/** Wrong answers first, then the statements left blank, shown the same way: both count as errors. */
+function ReviewList({ wrong, answerWord, onEnlarge }: { wrong: Wrong[]; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
+  const { t } = useT();
+  const answered = wrong.filter((w) => w.choice && w.choice !== 'N');
+  const blank = wrong.filter((w) => !w.choice || w.choice === 'N');
+  return (
+    <section className={styles.section} aria-labelledby="debrief-review">
+      <h2 id="debrief-review">{t('mock.review')}</h2>
+      {answered.length > 0 && <Rows items={answered} answerWord={answerWord} onEnlarge={onEnlarge} />}
       {blank.length > 0 && (
-        <details className={styles.blankGroup}>
-          <summary>{t('mock.notAnswered', { count: blank.length })}</summary>
-          <ol className={styles.list}>{blank.map(row)}</ol>
-        </details>
+        <>
+          <h3 className={styles.blankTitle}>{t('mock.blankTitle', { count: blank.length })}</h3>
+          <Rows items={blank} answerWord={answerWord} onEnlarge={onEnlarge} />
+        </>
       )}
     </section>
   );
@@ -130,12 +143,7 @@ export function Debrief() {
 
   const answerWord = (v: boolean) => (v ? t('answer.true') : t('answer.false'));
 
-  const figDialog = useRef<HTMLDialogElement>(null);
   const [figure, setFigure] = useState<string | null>(null);
-  const enlarge = (src: string) => {
-    setFigure(src);
-    figDialog.current?.showModal();
-  };
 
   return (
     <Page title="screen.debrief">
@@ -182,14 +190,9 @@ export function Debrief() {
           {/* the one next step sits right under the verdict, never below the list (PRD US-10) */}
           <div className={styles.actions}>
             {state.d.wrong.length > 0 ? (
-              <>
-                <Button variant="filled" disabled={busy} onClick={() => void practise(state.d.id)}>
-                  {t('mock.practise', { count: state.d.wrong.length })}
-                </Button>
-                <Button variant="text" onClick={() => go('/today')}>
-                  {t('mock.backToday')}
-                </Button>
-              </>
+              <Button variant="filled" disabled={busy} onClick={() => void practise(state.d.id)}>
+                {t('mock.practise', { count: state.d.wrong.length })}
+              </Button>
             ) : (
               <Button variant="filled" onClick={() => go('/today')}>
                 {t('mock.backToday')}
@@ -202,23 +205,12 @@ export function Debrief() {
           {state.d.wrong.length === 0 ? (
             <p>{t('mock.noErrors')}</p>
           ) : (
-            <ReviewList wrong={state.d.wrong} answerWord={answerWord} onEnlarge={enlarge} />
+            <ReviewList wrong={state.d.wrong} answerWord={answerWord} onEnlarge={setFigure} />
           )}
         </div>
       )}
 
-      <dialog
-        ref={figDialog}
-        className={styles.lightbox}
-        aria-label={t('statement.figure')}
-        onKeyDown={(e) => e.stopPropagation()}
-        onClose={() => setFigure(null)}
-      >
-        {figure && <img src={figure} alt={t('statement.figure')} className={styles.big} />}
-        <Button onClick={() => figDialog.current?.close()} autoFocus>
-          {t('mock.closeFigure')}
-        </Button>
-      </dialog>
+      <Lightbox src={figure} onClose={() => setFigure(null)} />
     </Page>
   );
 }

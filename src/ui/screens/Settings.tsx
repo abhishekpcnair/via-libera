@@ -17,6 +17,7 @@ import { type Key, type Lang, tIn, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { announce } from '../shared/LiveRegion';
+import { DateField } from '../shared/DateField';
 import { Page } from '../shared/Page';
 import styles from './Settings.module.css';
 
@@ -164,12 +165,7 @@ function ExamDate({ examDate, onChange }: { examDate: string | null; onChange: (
   const [mode, setMode] = useState<'none' | 'pick'>(examDate ? 'pick' : 'none');
   const [draft, setDraft] = useState(examDate ?? '');
   const [error, setError] = useState(false);
-  const [{ today, tomorrow }] = useState(() => {
-    const now = new Date();
-    const next = new Date(now);
-    next.setDate(now.getDate() + 1);
-    return { today: localDay(now), tomorrow: localDay(next) };
-  });
+  const [today] = useState(() => localDay(new Date()));
 
   const pickNone = () => {
     setMode('none');
@@ -177,10 +173,12 @@ function ExamDate({ examDate, onChange }: { examDate: string | null; onChange: (
     if (examDate !== null) onChange(null);
   };
 
-  const change = (e: ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value;
+  const change = (v: string) => {
     setDraft(v);
-    if (!v) return;
+    if (!v) {
+      setError(false);
+      return;
+    }
     if (v <= today) {
       setError(true);
       return;
@@ -204,16 +202,13 @@ function ExamDate({ examDate, onChange }: { examDate: string | null; onChange: (
       </div>
       {mode === 'pick' && (
         <div className={styles.field}>
-          <label htmlFor={`${id}-input`}>{t('settings.examDate.field')}</label>
-          <input
-            id={`${id}-input`}
-            type="date"
-            className={styles.input}
-            min={tomorrow}
+          <span aria-hidden="true">{t('settings.examDate.field')}</span>
+          <DateField
+            label={t('settings.examDate.field')}
             value={draft}
             onChange={change}
-            aria-invalid={error || undefined}
-            aria-describedby={error ? `${id}-err` : undefined}
+            invalid={error}
+            describedBy={error ? `${id}-err` : undefined}
           />
           {error && (
             <p id={`${id}-err`} className={styles.error}>

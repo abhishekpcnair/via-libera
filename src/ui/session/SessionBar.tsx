@@ -1,5 +1,7 @@
 // The 48px session bar that replaces the top nav during Check, Practice and Mock (UI-SPEC section 3).
 // Practice and Check: "Pause" opens a sheet (Continue / Stop for now / See my result now). Esc equals Pause.
+// Rules (5.13): a plain Close, no sheet, nothing to save.
+// Esc acts only when no dialog is open: an open sheet or lightbox takes it and closes itself.
 // Mock: no pause; "Leave the mock" asks once. The timer shows deadline − now (D-34); announced at 5 and 1 minutes only.
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/t';
@@ -16,8 +18,8 @@ export interface SessionBarProps {
   countText?: string;
   /** A short label after the count, e.g. the block reason. */
   label?: string;
-  exit: 'pause' | 'leaveMock';
-  /** "Stop for now": progress is saved, back to Today. */
+  exit: 'pause' | 'leaveMock' | 'close';
+  /** "Stop for now": progress is saved, back to Today. Rules: Close. */
   onStop?: () => void;
   /** Check from 25 answers: "See my result now". */
   onSeeResult?: () => void;
@@ -62,13 +64,15 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || dialog.current?.open) return;
+      // e.repeat: a held Esc that just closed a sheet must not go on to open this one
+      if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;
       e.preventDefault();
-      dialog.current?.showModal();
+      if (exit === 'close') onStop?.();
+      else dialog.current?.showModal();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [exit, onStop]);
 
   const left = deadline !== null ? deadline - now : null;
   const close = () => dialog.current?.close();
@@ -92,8 +96,8 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
             <span aria-hidden="true">{mmss(left)}</span>
           </p>
         )}
-        <Button variant="outlined" className={styles.exit} onClick={() => dialog.current?.showModal()}>
-          {exit === 'pause' ? t('session.pause') : t('session.leaveMock')}
+        <Button variant="outlined" className={styles.exit} onClick={() => (exit === 'close' ? onStop?.() : dialog.current?.showModal())}>
+          {exit === 'pause' ? t('session.pause') : exit === 'close' ? t('common.close') : t('session.leaveMock')}
         </Button>
       </div>
       <div className={styles.track} aria-hidden="true">

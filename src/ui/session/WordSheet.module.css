@@ -1,0 +1,31 @@
+.sheet,
+.trap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.word {
+  font-family: var(--serif);
+  font-size: var(--fs-stop);
+}
+
+.trap {
+  padding-left: var(--s-4);
+  border-left: 3px solid var(--blu);
+}
+
+.end {
+  font-weight: 600;
+}
+
+.small {
+  font-size: var(--fs-min);
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}

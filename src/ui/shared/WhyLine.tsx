@@ -19,7 +19,7 @@ export function WhyLine({ why, defaultOpen = false, meaning = null, onReport }: 
     <div className={styles.wrap}>
       {meaning && (
         <div className={styles.help}>
-          <h3 className={styles.title}>{t('why.meaning')}</h3>
+          <h2 className={styles.title}>{t('why.meaning')}</h2>
           <p lang="en">{meaning}</p>
           <p className={styles.fixed}>{t('why.fixed')}</p>
         </div>

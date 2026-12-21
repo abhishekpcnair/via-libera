@@ -5,6 +5,7 @@ import { api } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
+import { DateField } from '../shared/DateField';
 import { Page } from '../shared/Page';
 import styles from './Setup.module.css';
 
@@ -39,7 +40,7 @@ export function Setup() {
   const [dateError, setDateError] = useState<'past' | 'empty' | null>(null);
   const [saveError, setSaveError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dateField = useRef<HTMLInputElement>(null);
+  const dateField = useRef<HTMLSelectElement>(null);
   const [focusTick, setFocusTick] = useState(0);
 
   // "Pick a date" opens the date field and moves focus into it
@@ -92,7 +93,7 @@ export function Setup() {
       <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         <fieldset className={styles.group}>
           <legend className={styles.legend}>{t('first-run.setup.dateLegend')}</legend>
-          <div className={styles.options}>
+          <div className={`${styles.options} ${styles.dates}`}>
             {radio('exam-date', choice === 'none', () => pickChoice('none'), t('first-run.setup.dateNone'), 'date-none')}
             {MONTHS.map((n) =>
               radio('exam-date', choice === n, () => pickChoice(n), t('first-run.setup.dateMonths', { count: n }), `date-m${n}`),
@@ -107,33 +108,24 @@ export function Setup() {
               t('first-run.setup.datePick'),
               'date-pick',
             )}
-          </div>
-          {choice === 'pick' && (
-            <div className={styles.dateRow}>
-              <label htmlFor="exam-date-field" className={styles.fieldLabel}>
-                {t('first-run.setup.dateField')}
-              </label>
-              <input
+            {choice === 'pick' && (
+              <DateField
                 ref={dateField}
-                id="exam-date-field"
-                type="date"
-                className={styles.date}
-                min={tomorrow()}
+                label={t('first-run.setup.dateField')}
                 value={picked}
-                onChange={(e) => {
-                  setPicked(e.target.value);
-                  if (dateError) setDateError(check(e.target.value));
+                onChange={(v) => {
+                  setPicked(v);
+                  setDateError(v ? check(v) : null);
                 }}
-                onBlur={() => picked && setDateError(check(picked))}
-                aria-invalid={dateError !== null}
-                aria-describedby={dateError ? 'exam-date-error' : undefined}
+                invalid={dateError !== null}
+                describedBy={dateError ? 'exam-date-error' : undefined}
               />
-              {dateError && (
-                <p id="exam-date-error" role="alert" className={styles.error}>
-                  {t(dateError === 'past' ? 'first-run.setup.datePast' : 'first-run.setup.dateEmpty')}
-                </p>
-              )}
-            </div>
+            )}
+          </div>
+          {dateError && (
+            <p id="exam-date-error" role="alert" className={styles.error}>
+              {t(dateError === 'past' ? 'first-run.setup.datePast' : 'first-run.setup.dateEmpty')}
+            </p>
           )}
         </fieldset>
 

@@ -35,9 +35,3 @@ export function Page({ title, heading, session = false, children }: PageProps) {
     </main>
   );
 }
-
-/** Placeholder body for screens not built yet. */
-export function Todo() {
-  const { t } = useT();
-  return <p>{t('screen.todo')}</p>;
-}

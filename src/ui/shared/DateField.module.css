@@ -1,0 +1,21 @@
+.group {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  max-width: 400px;
+}
+
+.select {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s-1);
+  background: var(--panel);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+  font-size: var(--fs-s);
+}
+
+.select[aria-invalid='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}

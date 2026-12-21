@@ -4,6 +4,7 @@
 // The ported v0.1 model (src/model/*.ts) is kept for the parity tests only; here only its bank index is used.
 /* eslint-disable @typescript-eslint/no-explicit-any -- the bank index is untyped (Bank = any) */
 import { indexBank, type Bank } from '../model/bank';
+import { GLOSS, markKey, markUnits } from '../model/marks';
 import {
   type Clock,
   type Engine,
@@ -291,6 +292,8 @@ export interface Traps {
   end: string;
   rateText: string;
   classes: Record<string, { title: string; words: string[]; html: string; vero: string; falso: string; end: string }>;
+  /** One entry per word. `rate` is set only where the bank backs it ("spesso falso, non sempre", D-15). */
+  words?: { w: string; does: string; vero?: { text: string } | null; falso?: { text: string } | null; rate?: string | null; end: string }[];
 }
 
 /** The help texts of one interface language. The meaning and the word help exist for English only. */
@@ -1152,10 +1155,9 @@ export const api: Api = {
 
   async getWords() {
     const rows = await need(store).getWords();
-    const gloss = pack()?.gloss;
     return rows.map((w) => ({
       word: w.word,
-      meaning: gloss?.[w.word.toLowerCase()] ?? null,
+      meaning: glossOf(w.word),
       own: typeof w.own === 'string' ? w.own : null,
       qids: w.q,
     }));
@@ -1729,8 +1731,75 @@ export async function startReview(kind: 'mistakes' | 'words'): Promise<SessionVi
   return view(await openLive('practice', qids, qids.map(() => mode), { stepId }));
 }
 
-/** Rule notes in the interface language, or null when there are none. */
+// ---------- words of a statement (US-13) ----------
+
+/** A piece of a statement: `key` is the word to look up (null = spaces, punctuation, bare numbers). */
+export interface WordUnit {
+  t: string;
+  key: string | null;
+  /** A trap word, marked after the answer. */
+  mark: boolean;
+}
+
+export interface WordHelp {
+  word: string;
+  /** EN: the glossary meaning. */
+  meaning: string | null;
+  /** IT: the trap-word explanation. */
+  trap: { does: string; vero: string | null; falso: string | null; rate: string | null; end: string } | null;
+  /** Already in "Words I don't know". */
+  saved: boolean;
+}
+
+/** "L'incrocio" -> "incrocio": lower case, without an article joined by an apostrophe. */
+const wordKey = (w: string): string => markKey(w).split(/['\u2019]/).pop() ?? '';
+
+/** The statement cut into words. Joining every `t` gives the text back. */
+export function wordUnits(text: string): WordUnit[] {
+  const units = markUnits(text);
+  return units.map((u, i) => {
+    if (u.i === undefined || !/\p{L}/u.test(u.t)) return { t: u.t, key: null, mark: false };
+    // the bank writes "E' vietato" for "È vietato": that E is the verb, not "e" (and)
+    const isVerb = u.t === 'E' && /^['\u2019]/.test(units[i + 1]?.t ?? '');
+    return { t: u.t, key: isVerb ? 'è' : wordKey(u.t), mark: !!u.cls };
+  });
+}
+
+/** The English meaning of a word (English pack only), or null. */
+function glossOf(word: string): string | null {
+  const gloss = getLang() === 'en' ? pack()?.gloss : null;
+  if (!gloss) return null;
+  const k = word.toLowerCase();
+  return gloss[k] ?? GLOSS[k] ?? null;
+}
+
+export async function getWordHelp(word: string): Promise<WordHelp> {
+  const rows = await need(store).getWords();
+  const x = pack()?.traps?.words?.find((e) => e.w === word);
+  return {
+    word,
+    meaning: glossOf(word),
+    trap: x ? { does: x.does, vero: x.vero?.text ?? null, falso: x.falso?.text ?? null, rate: x.rate ?? null, end: x.end } : null,
+    saved: rows.some((r) => r.word === word),
+  };
+}
+
+/** Keep a word from this statement in "Words I don't know", or take it out. */
+export async function setWordSaved(word: string, qid: string, on: boolean): Promise<void> {
+  const s = need(store);
+  if (on) {
+    const old = (await s.getWords()).find((r) => r.word === word);
+    await s.saveWord(word, { ...old, n: (old?.n ?? 0) + 1, q: [...new Set([...(old?.q ?? []), qid])], d: dayOf(Date.now(), clock()) });
+  } else await s.saveWord(word, null);
+  bump();
+}
+
+/**
+ * Rule notes in the interface language, or null when there are none. Italian only for now: content/lang/en/notes.json
+ * still holds one learner's own notes, which D-18 keeps out of the app. English gets rules when notes.en is rebuilt.
+ */
 export async function getNotes(): Promise<Notes | null> {
+  if (getLang() !== 'it') return null;
   await loadPack(getLang());
   return pack()?.notes ?? null;
 }
@@ -1745,6 +1814,12 @@ export async function getTraps(): Promise<Traps | null> {
 export async function chaptersWithRules(): Promise<Set<number>> {
   const notes = await getNotes();
   return new Set((notes?.rules ?? []).flatMap((r) => r.ch ?? []));
+}
+
+/** The rule notes of one chapter, in order; empty when there are none. */
+export async function getRules(chapter: number): Promise<{ title: string; html: string }[]> {
+  const notes = await getNotes();
+  return (notes?.rules ?? []).filter((r) => r.ch?.includes(chapter)).map(({ title, html }) => ({ title, html }));
 }
 
 /** The most recently started open session of this kind, or null (Session resumes it when no id was handed over). */

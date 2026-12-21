@@ -15,9 +15,9 @@ import { AnswerButtons } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
-import { closeDialog, openDialog } from './firstRunDialog';
 import { useDelayed } from './useDelayed';
 import styles from './Check.module.css';
 
@@ -48,7 +48,6 @@ export function Check() {
   const [big, setBig] = useState<string | null>(null);
   const shownAt = useRef(0);
   const statementRef = useRef<HTMLParagraphElement>(null);
-  const lightbox = useRef<HTMLDialogElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showSkeleton = useDelayed(phase.name === 'starting' || phase.name === 'finishing');
 
@@ -69,10 +68,6 @@ export function Check() {
     shownAt.current = Date.now();
     statementRef.current?.focus();
   }, [run, index]);
-
-  useEffect(() => {
-    if (big) openDialog(lightbox.current);
-  }, [big]);
 
   const fail = useCallback((e: unknown, safe: boolean) => setPhase({ name: 'error', detail: e instanceof Error ? e.message : String(e), safe }), []);
 
@@ -141,11 +136,6 @@ export function Check() {
     } catch (e) {
       fail(e, true);
     }
-  };
-
-  const closeBig = () => {
-    closeDialog(lightbox.current);
-    setBig(null);
   };
 
   if (phase.name === 'error')
@@ -226,7 +216,7 @@ export function Check() {
               ref={statementRef}
               text={item.text}
               figure={item.figure}
-              onEnlarge={(src) => setBig(src)}
+              onEnlarge={setBig}
               onFigureError={() => void onFigureError()}
             />
             <div className={styles.answers}>
@@ -241,25 +231,7 @@ export function Check() {
         )}
       </Page>
 
-      <dialog
-        ref={lightbox}
-        className={styles.lightbox}
-        aria-label={t('first-run.check.figureLarge')}
-        onKeyDown={(e) => {
-          // Esc closes the figure only; it must not also open the Pause sheet
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            closeBig();
-          }
-        }}
-        onClose={() => setBig(null)}
-      >
-        {big && <img src={big} alt={t('statement.figure')} className={styles.bigImg} />}
-        <Button onClick={closeBig} autoFocus>
-          {t('common.close')}
-        </Button>
-      </dialog>
+      <Lightbox src={big} onClose={() => setBig(null)} />
     </>
   );
 }
