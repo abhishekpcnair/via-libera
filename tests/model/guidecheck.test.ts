@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { MARK_CLASS, buildModel, dayState, foundLine, indexBank, markSplit, markText, markUnits, notesFor, readingCause, stems } from '../../src/model';
 
 const find = (name: string) =>
-  [join(process.cwd(), 'content', name), join(homedir(), 'patente-src', 'bank', name)].find((p) => existsSync(p));
+  [join(process.cwd(), 'content', name), join(process.cwd(), 'content', 'lang', 'en', name), join(homedir(), 'patente-src', 'bank', name)].find((p) => existsSync(p));
 const quizFile = find('quiz.json'),
   notesFile = find('notes.json');
 if (!quizFile || !notesFile) throw new Error('quiz.json / notes.json not found in content/ or ~/patente-src/bank/');
