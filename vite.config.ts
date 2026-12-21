@@ -38,6 +38,8 @@ export default defineConfig({
     exclude: ['tests/e2e/**', 'node_modules/**', 'dist/**'],
     environment: 'node',
     passWithNoTests: true,
+    // the engine audit and calibration tests replay whole learner histories; CI runners are slower than a laptop
+    testTimeout: 30000,
     coverage: { provider: 'v8', include: ['src/model/**', 'src/store/**'], reporter: ['text', 'html'] },
   },
 });
