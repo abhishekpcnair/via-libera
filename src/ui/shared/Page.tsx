@@ -7,10 +7,12 @@ export interface PageProps {
   title: Key;
   /** A different visible heading (e.g. the wordmark on Welcome). */
   heading?: ReactNode;
+  /** Check, practice and mock: the <h1> is for screen readers only and takes no room; the column starts higher. */
+  session?: boolean;
   children?: ReactNode;
 }
 
-export function Page({ title, heading, children }: PageProps) {
+export function Page({ title, heading, session = false, children }: PageProps) {
   const { t } = useT();
   const h1 = useRef<HTMLHeadingElement>(null);
   const name = t(title);
@@ -25,8 +27,8 @@ export function Page({ title, heading, children }: PageProps) {
   }, []);
 
   return (
-    <main id="main" className="col" tabIndex={-1}>
-      <h1 ref={h1} tabIndex={-1}>
+    <main id="main" className={session ? 'col session' : 'col'} tabIndex={-1}>
+      <h1 ref={h1} tabIndex={-1} className={session ? 'sr-only' : undefined}>
         {heading ?? name}
       </h1>
       {children}

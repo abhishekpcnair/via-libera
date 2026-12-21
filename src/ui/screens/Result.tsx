@@ -1,6 +1,7 @@
 // UI-SPEC 5.4 Result: where the learner stands and what happens next. Every number is an estimate (D-04, D-05, D-37).
 // Order: headline (range while hi − lo > 2; "more than 10" above 10), "A first guess" when ended early,
-// likely weak chapters, hours, the goal sentence (never a warning card here), the two fixed lines, one button.
+// the one button (kept in view without scrolling), likely weak chapters, hours, the goal sentence (never a warning
+// card here), then the fixed lines in small type.
 import { useEffect, useState } from 'react';
 import { type CheckResultView, getCheckResult, requestPersistOnce } from '../../app/api';
 import { go } from '../../app/router';
@@ -108,6 +109,12 @@ export function Result() {
         <p id="result-headline" className={styles.headline}>
           {headline}
         </p>
+        {/* the one action sits straight under the headline, in view at 1024×640 (UI-SPEC 5.4 short layout) */}
+        <div>
+          <Button variant="filled" onClick={() => go('/today')}>
+            {t('first-run.result.cta')}
+          </Button>
+        </div>
       </section>
 
       <div className={styles.pair}>
@@ -137,16 +144,10 @@ export function Result() {
         </Card>
       </div>
 
-      <Card>
+      <div className={styles.fixed}>
         <p>{t('first-run.result.aim')}</p>
         <p>{t('first-run.result.blank')}</p>
         <p className={styles.muted}>{t('first-run.result.estimates')}</p>
-      </Card>
-
-      <div>
-        <Button variant="filled" onClick={() => go('/today')}>
-          {t('first-run.result.cta')}
-        </Button>
       </div>
     </Page>
   );

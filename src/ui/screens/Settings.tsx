@@ -314,12 +314,20 @@ export function RestoreCopy({ onRestored }: RestoreCopyProps) {
     }
   };
 
+  // Sessions already on this device are not failures; only sessions that failed to parse are "left out".
+  const doneMessage = (r: ImportReport): string => {
+    const head = r.answersAdded > 0 ? t('settings.restore.done', { count: r.answersAdded }) : t('settings.restore.unchanged');
+    const unreadable = r.sessionsUnreadable ?? 0;
+    return unreadable > 0 ? head + ' ' + t('settings.restore.unreadable', { count: unreadable }) : head;
+  };
+
   const busy = state.kind === 'reading' || state.kind === 'restoring';
   const s = state.kind === 'preview' ? state.summary : null;
+  // Nothing in the copy is new here: say so and offer no Restore (a merge would change nothing).
+  const nothingNew = !!s && s.answers > 0 && s.answersNew === 0 && s.sessionsNew === 0 && s.testsNew === 0;
 
   return (
     <div className={styles.group}>
-      <h3 className={styles.legend}>{t('settings.restore')}</h3>
       {!s && (
         <div>
           <input
@@ -343,16 +351,29 @@ export function RestoreCopy({ onRestored }: RestoreCopyProps) {
               ? t('settings.restore.summary', { count: s.answers, date: fmtDate(s.lastAnswerTs ?? s.lastDay ?? s.exportedAt) })
               : t('settings.restore.empty')}
           </p>
-          {s.answers > 0 && <p>{t('settings.restore.newHere', { count: s.answersNew })}</p>}
-          <p className={styles.meta}>{t('settings.restore.merge')}</p>
-          <div className={styles.actions}>
-            <Button ref={confirmBtn} variant="filled" onClick={() => void restore(state.text)}>
-              {t('settings.restore.confirm')}
-            </Button>
-            <Button variant="outlined" onClick={() => setState({ kind: 'idle' })}>
-              {t('settings.restore.cancel')}
-            </Button>
-          </div>
+          {nothingNew ? (
+            <>
+              <p>{t('settings.restore.allHere')}</p>
+              <div className={styles.actions}>
+                <Button ref={confirmBtn} variant="outlined" onClick={() => setState({ kind: 'idle' })}>
+                  {t('settings.restore.close')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              {s.answers > 0 && <p>{t('settings.restore.newHere', { count: s.answersNew })}</p>}
+              <p className={styles.meta}>{t('settings.restore.merge')}</p>
+              <div className={styles.actions}>
+                <Button ref={confirmBtn} variant="filled" onClick={() => void restore(state.text)}>
+                  {t('settings.restore.confirm')}
+                </Button>
+                <Button variant="outlined" onClick={() => setState({ kind: 'idle' })}>
+                  {t('settings.restore.cancel')}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       )}
       <p role="status" className={state.kind === 'refused' ? styles.error : styles.message}>
@@ -360,9 +381,7 @@ export function RestoreCopy({ onRestored }: RestoreCopyProps) {
         {state.kind === 'restoring' && t('settings.restore.restoring')}
         {state.kind === 'refused' && t(state.message)}
         {state.kind === 'done' &&
-          (state.report.sessionsSkipped > 0
-            ? t('settings.restore.skipped', { count: state.report.sessionsSkipped })
-            : t('settings.restore.done', { count: state.report.answersAdded }))}
+          doneMessage(state.report)}
       </p>
     </div>
   );

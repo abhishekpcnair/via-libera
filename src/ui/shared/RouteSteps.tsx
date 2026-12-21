@@ -17,6 +17,8 @@ export interface RouteStep {
   action?: ReactNode;
   /** An inline first-run hint shown under the step. */
   hint?: ReactNode;
+  /** An inline first-run hint shown directly under the reason line. */
+  reasonHint?: ReactNode;
 }
 
 export function RouteSteps({ steps }: { steps: RouteStep[] }) {
@@ -32,6 +34,7 @@ export function RouteSteps({ steps }: { steps: RouteStep[] }) {
             <div className={styles.card}>
               <h2 className={styles.title}>{s.title}</h2>
               {s.reason && <p className={styles.reason}>{s.reason}</p>}
+              {s.reasonHint}
               {s.size && <p className={styles.size}>{s.size}</p>}
               {s.action && <div className={styles.action}>{s.action}</div>}
               {s.hint}

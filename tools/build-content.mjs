@@ -19,7 +19,10 @@ const OUT = resolve(process.env.VIA_LIBERA_CONTENT ?? join(ROOT, 'content'));
 const STRICT = process.argv.includes('--strict');
 const EDITION = '2021 ministry list via Ed0ardo/QuizPatenteB';
 // Top-level entries in content/ owned by other steps; never deleted here.
-const KEEP = new Set(['priors.json', 'priors', 'lang', 'fig']);
+const KEEP = new Set(['priors.json', 'priors', 'lang', 'fig', 'list-check.json']);
+// The SME's last check of the ministry list page (D-17): content/list-check.json { "checkedOn": "YYYY-MM-DD", "source": "<url>" }.
+// Written by the SME only, never by this script; copied into manifest.json as listCheckedOn / listCheckSource.
+const LIST_CHECK = join(OUT, 'list-check.json');
 const FIG = join(OUT, 'fig');
 const FIG_INDEX = join(FIG, 'index.json');
 
@@ -84,8 +87,27 @@ const figs = figureIndex();
 const svgs = new Set(existsSync(FIG) ? readdirSync(FIG).filter((n) => /^\d+\.svg$/.test(n)).map((n) => n.slice(0, -4)) : []);
 const passed = (id) => ['pass', 'fixed'].includes(figs.figures[id]?.check);
 
+// ---- repair: statements whose first word was lost in the source extraction (e.g. "valore della distanza..." for
+// "Il valore della distanza..."). The ministry text is restored word for word from the 2021 list when exactly one
+// official statement ends with the damaged text; its first letter is upper-case. Anything left lower-case fails below.
+const OFFICIAL = join(BANK, 'sources', 'official-ab-2021.json');
+const norm = (t) => String(t).replace(/’/g, "'").replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+const lowerStart = (t) => /^\p{Ll}/u.test(t);
+const repaired = [];
+if (existsSync(OFFICIAL)) {
+  const official = JSON.parse(readFileSync(OFFICIAL, 'utf8')).map((o) => norm(o[1]));
+  for (const r of quiz.q) {
+    if (!Array.isArray(r) || typeof r[COL.text] !== 'string' || !lowerStart(r[COL.text])) continue;
+    const tail = norm(r[COL.text]).toLowerCase();
+    const hits = [...new Set(official.filter((o) => o.toLowerCase().endsWith(tail)))];
+    if (hits.length !== 1) continue;
+    r[COL.text] = hits[0].charAt(0).toUpperCase() + hits[0].slice(1);
+    repaired.push(r[COL.qid]);
+  }
+}
+
 // ---- validate
-const gaps = { noMeaning: [], noWhy: [], missingFigure: [], noAltText: [], badChapter: [], badRow: [], duplicateId: [] };
+const gaps = { noMeaning: [], noWhy: [], missingFigure: [], noAltText: [], badChapter: [], badRow: [], duplicateId: [], lowerStart: [] };
 const seen = new Set();
 const usedFigs = new Set();
 const imgDir = join(BANK, 'img');
@@ -97,6 +119,7 @@ for (const [i, r] of quiz.q.entries()) {
   }
   const id = r[COL.qid];
   if (!quiz.chapters[r[COL.chapter]]) gaps.badChapter.push(id);
+  if (lowerStart(r[COL.text])) gaps.lowerStart.push(id);
   if (r[COL.figure]) usedFigs.add(String(r[COL.figure]));
   if (seen.has(id)) { gaps.duplicateId.push(id); continue; }
   seen.add(id);
@@ -113,6 +136,16 @@ const fallback = [...usedFigs].filter((f) => !svgs.has(f) || !passed(f)).sort(by
 const orphanMeaning = Object.keys(en).filter((k) => !seen.has(k));
 const orphanWhy = Object.keys(why).filter((k) => !seen.has(k));
 const unverified = quiz.q.filter((r) => r[COL.checked] !== 1).length;
+if (gaps.lowerStart.length) fail(`statements start with a lower-case letter (first word lost?): ${gaps.lowerStart.join(', ')}`);
+if (repaired.length) console.log(`build-content: restored the first word of ${repaired.length} statements from the 2021 list`);
+// English chapter names (D-18): lang/en/topics.json holds one distinct name per chapter
+{
+  const p = join(OUT, 'lang', 'en', 'topics.json');
+  const names = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
+  const ok = Array.isArray(names) && names.length === quiz.chapters.length && names.every((n) => typeof n === 'string' && n.trim())
+    && new Set(names.map((n) => n.trim().toLowerCase())).size === names.length;
+  if (!ok) fail(`lang/en/topics.json must hold ${quiz.chapters.length} distinct English chapter names`);
+}
 
 // ---- write
 mkdirSync(OUT, { recursive: true });
@@ -211,8 +244,22 @@ const counts = {
   files: files.length,
   bytes,
 };
+// D-17: the date of the SME's last check of the ministry list. Missing: a warning here, a failure with --strict
+// and in release builds (VL_RELEASE=1, vite.content.ts), so a release never shows an undated "not yet in use".
+let listCheck = null;
+if (existsSync(LIST_CHECK)) {
+  const lc = JSON.parse(readFileSync(LIST_CHECK, 'utf8'));
+  const okDate = typeof lc.checkedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lc.checkedOn);
+  const okSource = typeof lc.source === 'string' && lc.source.trim() !== '';
+  if (!okDate || !okSource) fail('content/list-check.json needs "checkedOn" (YYYY-MM-DD) and "source"');
+  listCheck = { listCheckedOn: lc.checkedOn, listCheckSource: lc.source.trim() };
+} else if (STRICT) {
+  fail('content/list-check.json is missing: the SME records the date and source of the last ministry list check (D-17)');
+} else {
+  console.warn('build-content: content/list-check.json is missing; About shows no check date (release builds fail)');
+}
 // fallback: figure ids for which the app tries content/img/N.png first (it falls back to the SVG when absent)
-writeJson('manifest.json', { edition: EDITION, counts, figures: { fallback: fallback.map(Number) }, gaps, files });
+writeJson('manifest.json', { edition: EDITION, ...(listCheck ?? {}), counts, figures: { fallback: fallback.map(Number) }, gaps, files });
 
 // ---- report
 console.log(`build-content: ${BANK} -> ${OUT}`);

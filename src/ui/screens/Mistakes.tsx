@@ -1,7 +1,7 @@
 // Mistakes (UI-SPEC 5.9, D-38): grouped by topic, topics by exam weight × open mistakes (the facade sorts),
 // rows by due date. "34 learned" at the top; one filled button "Practise due mistakes (12)".
 import { useState } from 'react';
-import { api, startReview, type MistakeRow, type MistakesView } from '../../app/api';
+import { api, REVIEW_MAX, startReview, type MistakeRow, type MistakesView } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -107,7 +107,7 @@ export function Mistakes() {
       )}
       {load.state === 'ready' && load.data.groups.length > 0 && (
         <>
-          <p className={shared.lead}>{t('review.mistakes.learned', { count: load.data.learned })}</p>
+          {load.data.learned > 0 && <p className={shared.lead}>{t('review.mistakes.learned', { count: load.data.learned })}</p>}
           {startError ? (
             <ErrorCard
               message={t('review.startError')}
@@ -123,7 +123,17 @@ export function Mistakes() {
               </Button>
             </div>
           ) : (
-            <p className={shared.empty}>{t('review.mistakes.noneDue')}</p>
+            // nothing due: still one action (US-11), the open mistakes as plain practice
+            <>
+              <p className={shared.empty}>{t('review.mistakes.noneDue')}</p>
+              <div className={shared.actions}>
+                <Button variant="filled" onClick={() => void practise()} disabled={busy}>
+                  {t('review.mistakes.practiseAny', {
+                    count: Math.min(REVIEW_MAX, load.data.groups.reduce((a, g) => a + g.rows.length, 0)),
+                  })}
+                </Button>
+              </div>
+            </>
           )}
           <List view={load.data} />
         </>

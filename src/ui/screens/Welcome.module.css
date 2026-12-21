@@ -105,3 +105,10 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* the dot between the two languages sits outside the underline */
+.sep {
+  display: inline-block;
+  padding: 0 0.4em;
+  text-decoration: none;
+}

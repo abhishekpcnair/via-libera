@@ -106,6 +106,18 @@ a {
   gap: var(--gap);
 }
 
+/* short layout: less room under the last block, so a one-screen page (Result) does not scroll */
+@media (max-height: 700px) {
+  .col {
+    padding-bottom: var(--s-5);
+  }
+}
+
+/* sessions: no visible page heading, so the statement starts just under the session bar */
+.col.session {
+  padding-top: var(--s-4);
+}
+
 @media (max-width: 719px) {
   .col {
     padding-left: var(--s-4);

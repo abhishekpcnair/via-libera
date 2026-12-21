@@ -40,3 +40,19 @@
   font-size: var(--fs-meta);
   font-weight: 600;
 }
+
+/* hangs under its anchor (the Progress tab), notch at the right pointing up at it */
+.floating {
+  position: absolute;
+  top: calc(100% + var(--s-2));
+  right: 0;
+  z-index: 20;
+  width: min(320px, calc(100vw - 2 * var(--s-4)));
+  margin-top: 0;
+  box-shadow: var(--shadow-3);
+}
+
+.floating.arrow::before {
+  left: auto;
+  right: var(--s-5);
+}

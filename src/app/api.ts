@@ -12,6 +12,7 @@ import {
   type Priors,
   ENGINE_VERSION,
   TARGET_E,
+  chapterRanks,
   createEngine,
   dayOf,
   daysFrom,
@@ -30,6 +31,7 @@ import {
   backupFileName,
   exportBackup,
   importBackup,
+  parseBackup,
   previewBackup,
   serializeBackup,
 } from '../store/backup';
@@ -64,7 +66,7 @@ export interface Prefs {
 }
 
 /** One reason sentence per code (i18n key `reason.<code>`). */
-export type ReasonCode = 'shareTop' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading';
+export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading';
 
 export interface StatementView {
   qid: string;
@@ -84,6 +86,8 @@ export interface TodayStep {
   /** Chapter name in the interface language, when the reason names one. */
   topic: string | null;
   chapter: number | null;
+  /** Questions this chapter has in the exam (the rank 1-3 reason sentence), or null. */
+  weight: number | null;
   /** Statements in the step (30 for a mock). */
   size: number;
   minutes: number;
@@ -119,6 +123,8 @@ export interface SessionView {
   stepId: string | null;
   reason: ReasonCode | null;
   topic: string | null;
+  /** Questions the step's chapter has in the exam, or null. */
+  weight: number | null;
   items: StatementView[];
   /** One entry per item: the choice given, or null. */
   answers: (Choice | null)[];
@@ -285,6 +291,8 @@ interface StoredBlock {
   exam: boolean;
   reason: ReasonCode;
   minutes: number;
+  /** The chapter's rank by its share of expected errors when the plan was built (1 = weakest). */
+  rank?: number;
 }
 
 interface StoredPlan {
@@ -294,6 +302,8 @@ interface StoredPlan {
   seed?: number;
   blocks: StoredBlock[];
   secs: number;
+  /** Set by invalidatePlan: rebuild on the next read, but keep the steps already done today (US-12). */
+  stale?: boolean;
 }
 
 interface Live {
@@ -306,6 +316,8 @@ interface Live {
 let store: Store | null = null;
 let B: Bank = null;
 let packEn: Pack | null = null;
+/** English chapter names, one per chapter (content/lang/en/topics.json, D-18). */
+let topicsEn: string[] = [];
 let prefsDoc: PrefsDoc = { id: 'me' };
 let prefs: Prefs = { ...DEFAULT_PREFS };
 let events: EventRow[] = [];
@@ -558,34 +570,80 @@ const qiOf = (qid: string): number => {
 function topicName(ch: number): string {
   const c = B?.chapters?.[ch];
   if (!c) return '';
-  if (getLang() === 'en' && c.topic) {
-    const en = String(c.topic);
-    return `${en.charAt(0).toUpperCase()}${en.slice(1)} (${c.name})`;
-  }
+  const en = topicsEn[ch];
+  if (getLang() === 'en' && en) return `${en} (${c.name})`;
   return String(c.name);
 }
 
-const REASONS = new Set<ReasonCode>(['shareTop', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading']);
+const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading']);
+
+/**
+ * A session belongs to a plan step only when the step id matches and it holds the step's own statements. Step ids
+ * are short ("b1", "b2") and a restored session may carry the id of another device's plan: an id alone never ticks
+ * a step (US-03, D-40).
+ */
+function ownsStep(row: object, b: StoredBlock): boolean {
+  const s = row as { stepId?: unknown; qids?: unknown };
+  if (String(s.stepId ?? '') !== b.id) return false;
+  const q = Array.isArray(s.qids) ? (s.qids as string[]) : null;
+  if (!q || !q.length) return false;
+  if (b.exam) return q.length === b.qids.length && q.every((x, i) => x === b.qids[i]);
+  const own = new Set(b.qids);
+  return q.every((x) => own.has(x));
+}
+
+/** The plan stored in a backup's settings, when it is a usable plan for this day and engine; else null. */
+function planInFile(text: string, day: string): StoredPlan | null {
+  try {
+    const docs = parseBackup(text).file.data.prefs;
+    const doc = docs.find((d) => d.id === 'me') ?? docs[0];
+    const p = doc?.plan as StoredPlan | undefined;
+    if (!p || p.day !== day || p.engine !== ENGINE_VERSION || !Array.isArray(p.blocks)) return null;
+    return { ...p, stale: false };
+  } catch {
+    return null;
+  }
+}
 
 function savePlan(p: StoredPlan): Promise<unknown> {
   prefsDoc = { ...prefsDoc, plan: p };
   return need(store).savePrefs({ plan: null }).then(() => need(store).savePrefs({ plan: p }));
 }
 
-/** Today's plan from the engine, stored with its day and seed; rebuilt on a new day or after invalidatePlan (D-21). */
+/** Minutes spent today in the knowledge check (finished or not); they count against the day's minutes. */
+function checkMinutesToday(day: string): number {
+  const ms = sessions.filter((s) => s.kind === 'check' && s.day === day).reduce((a, s) => a + (s.activeMs ?? 0), 0);
+  return ms / 60000;
+}
+
+/**
+ * Today's plan from the engine, stored with its day and seed; built once a day (D-21). After invalidatePlan the
+ * plan is rebuilt for the steps still to do, but the steps already done today are kept exactly as they were done,
+ * and no topic appears in two steps of one day. A language switch never touches it: only labels are re-rendered.
+ */
 async function currentPlan(): Promise<StoredPlan> {
   const e = need(eng);
   const c = clock();
   const day = dayOf(c.now, c);
   const old = prefsDoc.plan as StoredPlan | undefined;
-  if (old && old.day === day && old.engine === ENGINE_VERSION && Array.isArray(old.blocks)) return old;
+  const sameDay = !!old && old.day === day && old.engine === ENGINE_VERSION && Array.isArray(old.blocks);
+  if (sameDay && !old.stale) return old;
   const st = engState();
-  const plan = e.plan(st, { minutes: prefs.minutes, checkState: prefs.checkState, mockGap: mockGap(derived().miles) }, c);
+  // day one: the check's minutes count against the day, and no full mock on the day the check is done
+  const checkMin = checkMinutesToday(day);
+  const minutes = Math.max(5, prefs.minutes - checkMin);
+  const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(derived().miles);
+  const plan = e.plan(st, { minutes, checkState: prefs.checkState, mockGap: gap }, c);
+  const { rank: ranks } = chapterRanks(e.eb, st, c);
   // the check is its own step on Today (see getToday), so the engine's check block is left out here
-  const blocks: StoredBlock[] = plan.blocks
+  const fresh: StoredBlock[] = plan.blocks
     .filter((b) => b.id !== 'check' && b.items.length > 0)
     .map((b) => {
       const code = b.reasonKey.replace(/^reason\./, '') as ReasonCode;
+      const rank = b.chapter !== undefined ? ranks[b.chapter] : undefined;
+      // a weak-topic block names its rank (1-3) and its exam weight, the same ranking Result uses (UI-SPEC 6)
+      const shared = (code === 'share' || code === 'shareTop') && rank !== undefined && rank <= 3;
+      const reason: ReasonCode = shared ? (rank === 1 ? 'shareTop' : 'shareRank') : REASONS.has(code) ? code : b.reason;
       return {
         id: b.id,
         mode: b.mode,
@@ -593,18 +651,76 @@ async function currentPlan(): Promise<StoredPlan> {
         exam: !!b.exam,
         qids: b.items.slice(),
         modes: b.items.map(() => b.mode),
-        reason: REASONS.has(code) ? code : b.reason,
+        reason,
         minutes: b.minutes,
+        ...(rank !== undefined ? { rank } : {}),
       };
     });
+  const ordered = byRank(fresh, checkMin > 0);
+  const blocks = sameDay ? mergeBlocks(old.blocks, ordered, day) : dedupeTopics(ordered);
   const p: StoredPlan = { day, engine: ENGINE_VERSION, seed: plan.seed, blocks, secs: meanSeconds(e.eb, st) };
   await savePlan(p);
   return p;
 }
 
+/**
+ * Topic blocks in the order of the engine's chapter ranking (the one Result shows), in the slots topic blocks already
+ * take; reviews and the mock keep their place. On day one the top-ranked topic block goes first (D-40).
+ */
+function byRank(blocks: StoredBlock[], dayOne: boolean): StoredBlock[] {
+  const isTopic = (b: StoredBlock) => !b.exam && b.mode !== 'r' && b.ch !== null && b.rank !== undefined;
+  const topics = blocks.filter(isTopic).sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99));
+  let k = 0;
+  const out = blocks.map((b) => (isTopic(b) ? (topics[k++] as StoredBlock) : b));
+  if (dayOne && topics.length) {
+    const top = topics[0] as StoredBlock;
+    return [top, ...out.filter((b) => b !== top)];
+  }
+  return out;
+}
+
+/** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. */
+function dedupeTopics(blocks: StoredBlock[], seen = new Set<number>(), mock = false): StoredBlock[] {
+  const out: StoredBlock[] = [];
+  for (const b of blocks) {
+    if (b.exam) {
+      if (mock) continue;
+      mock = true;
+    } else if (b.ch !== null) {
+      if (seen.has(b.ch)) continue;
+      seen.add(b.ch);
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+/**
+ * A same-day rebuild: steps done today (or open now) stay as they were, in their order and with their topic; the new
+ * steps follow with ids that cannot collide with a kept one, and without a topic or a mock the day already has.
+ */
+function mergeBlocks(prev: StoredBlock[], fresh: StoredBlock[], day: string): StoredBlock[] {
+  const today = sessions.filter((s) => s.day === day && s.stepId);
+  const liveRows = [...live.values()].map((l) => l.row).filter((r) => r.stepId);
+  const kept = prev.filter((b) => today.some((s) => ownsStep(s, b)) || liveRows.some((r) => ownsStep(r, b)));
+  const ids = new Set(prev.map((b) => b.id));
+  const seen = new Set<number>(kept.flatMap((b) => (b.ch !== null && !b.exam ? [b.ch] : [])));
+  const rest = dedupeTopics(fresh, seen, kept.some((b) => b.exam)).map((b) => {
+    let id = b.id;
+    for (let n = 2; ids.has(id); n++) id = `${b.id}-${n}`;
+    ids.add(id);
+    return id === b.id ? b : { ...b, id };
+  });
+  return [...kept, ...rest];
+}
+
 function invalidatePlan(): Promise<unknown> {
-  prefsDoc = { ...prefsDoc, plan: undefined };
-  return need(store).savePrefs({ plan: null });
+  const old = prefsDoc.plan as StoredPlan | undefined;
+  if (!old || !Array.isArray(old.blocks)) {
+    prefsDoc = { ...prefsDoc, plan: undefined };
+    return need(store).savePrefs({ plan: null });
+  }
+  return savePlan({ ...old, stale: true });
 }
 
 /** A practice block in one chapter, picked by the engine's selection policy; topped up at random from the chapter. */
@@ -656,6 +772,7 @@ function view(l: Live): SessionView {
     stepId: r.stepId ?? null,
     reason: r.kind === 'check' ? 'check' : r.kind === 'mock' ? 'mock' : step ? step.reason : null,
     topic: step?.ch != null ? topicName(step.ch) : null,
+    weight: step?.ch != null ? (B.quota[step.ch] ?? null) : null,
     items: r.qids.map((q) => stmt(qiOf(q))),
     answers: l.answers.slice(),
     startedAt: r.start,
@@ -763,6 +880,11 @@ export const api: Api = {
       })),
       // without priors the engine starts every item at difficulty 0 (it still works)
       getJson<Priors>('content/priors.json').catch(() => null),
+      getJson<string[]>('content/lang/en/topics.json')
+        .then((t) => {
+          topicsEn = Array.isArray(t) ? t : [];
+        })
+        .catch(() => undefined),
     ]);
     store = s;
     B = indexBank(bank, notes);
@@ -794,13 +916,13 @@ export const api: Api = {
   async getToday() {
     const plan = await currentPlan();
     const today = plan.day;
-    const doneSteps = new Set(sessions.filter((s) => s.day === today && s.end && s.stepId).map((s) => String(s.stepId)));
+    const doneToday = sessions.filter((s) => s.day === today && s.end && s.stepId);
     const steps: TodayStep[] = [];
     const check = findOpen((l) => l.row.kind === 'check');
     const checkAnswered = check ? check.answers.filter((x) => x !== null).length : 0;
     if (prefs.checkState === 'partial' || check) {
       steps.push({
-        id: 'check', kind: 'check', reason: 'check', topic: null, chapter: null,
+        id: 'check', kind: 'check', reason: 'check', topic: null, chapter: null, weight: null,
         size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * 20) / 60)),
         state: 'later', answered: checkAnswered, msLeft: null,
       });
@@ -813,9 +935,10 @@ export const api: Api = {
         reason: b.reason,
         topic: b.ch !== null ? topicName(b.ch) : null,
         chapter: b.ch,
+        weight: b.ch !== null ? (B.quota[b.ch] ?? null) : null,
         size: b.exam ? MOCK_N : b.qids.length,
         minutes: b.exam ? 20 : Math.max(1, Math.round(b.minutes)),
-        state: doneSteps.has(b.id) ? 'done' : 'later',
+        state: doneToday.some((s) => ownsStep(s, b)) ? 'done' : 'later',
         answered: open ? open.answers.filter((x) => x !== null).length : 0,
         msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,
       });
@@ -1029,12 +1152,28 @@ export const api: Api = {
     preview: (text) => previewBackup(need(store), text),
     async restore(text) {
       const s = need(store);
+      // the day's plan is kept through a restore (US-03, US-12, D-40): the merged answers shape tomorrow's plan.
+      // This device's plan wins only when one of its steps was already started here today; otherwise the plan saved
+      // in the copy (same day, same engine) comes back as it was: steps, topics and done state.
+      const c0 = clock();
+      const day0 = dayOf(c0.now, c0);
+      const localPlan = prefsDoc.plan as StoredPlan | undefined;
+      const localUsable = !!localPlan && Array.isArray(localPlan.blocks) && localPlan.day === day0;
+      const localStarted =
+        localUsable &&
+        localPlan.blocks.some(
+          (b) => sessions.some((x) => x.day === day0 && ownsStep(x, b)) || [...live.values()].some((l) => ownsStep(l.row, b)),
+        );
+      const filePlan = planInFile(text, day0);
+      const keepPlan = localStarted ? localPlan : (filePlan ?? (localUsable ? localPlan : undefined));
       const report = await importBackup(s, text);
       [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
       prefs = readPrefs(prefsDoc);
       live.clear();
       restoreLive(sessions, events);
-      await invalidatePlan();
+      const c = clock();
+      if (keepPlan && Array.isArray(keepPlan.blocks) && keepPlan.day === dayOf(c.now, c)) await savePlan(keepPlan);
+      else await invalidatePlan();
       applyLook(prefs);
       bump();
       return report;
@@ -1048,6 +1187,12 @@ export const api: Api = {
 export function getOpenSession(kind: SessionKind): SessionView | null {
   const l = findOpen((x) => x.row.kind === kind);
   return l ? view(l) : null;
+}
+
+/** Every chapter with its name in the active language, in bank order (Practice tab, "Choose a topic"). */
+export function chapterList(): { chapter: number; name: string }[] {
+  const chs: unknown[] = Array.isArray(B?.chapters) ? B.chapters : [];
+  return chs.map((_, chapter) => ({ chapter, name: topicName(chapter) }));
 }
 
 export interface MockDebriefItem {
@@ -1306,9 +1451,11 @@ export async function getCheckResult(): Promise<CheckResultView> {
     if (e.ok === 1 && !e.dk) c.right++;
     per.set(ch, c);
   }
+  // weakest first by the engine's chapter ranking, the same order Today's plan uses (UI-SPEC 6, D-40)
+  const { rank: ranks } = chapterRanks(need(eng).eb, engState(), clock());
   const weak = [...per.entries()]
     .filter(([, c]) => c.total >= CHECK_WEAK_MIN && c.total - c.right >= CHECK_WEAK_WRONG)
-    .sort(([ca, a], [cb, b]) => a.right / a.total - b.right / b.total || (B.quota[cb] ?? 0) - (B.quota[ca] ?? 0))
+    .sort(([ca, a], [cb, b]) => (ranks[ca] ?? 99) - (ranks[cb] ?? 99) || a.right / a.total - b.right / b.total)
     .slice(0, 3)
     .map(([chapter, c]) => ({ chapter, name: topicName(chapter), ...c }));
 
@@ -1517,7 +1664,8 @@ export function statementOf(qid: string): StatementView | null {
   return qi === undefined ? null : stmt(qi);
 }
 
-const REVIEW_MAX = 20;
+/** Most statements in one review block (Mistakes, Words). */
+export const REVIEW_MAX = 20;
 
 /**
  * Start (or resume) a review practice. 'mistakes': the mistakes due today, by due date.
@@ -1528,20 +1676,21 @@ export async function startReview(kind: 'mistakes' | 'words'): Promise<SessionVi
   const open = findOpen((l) => l.row.stepId === stepId);
   if (open) return view(open);
   let qids: string[];
+  // nothing due today: the open mistakes can still be practised, as plain practice (not counted as a due review)
+  let early = false;
   if (kind === 'mistakes') {
     const mv = await api.getMistakes();
-    qids = mv.groups
-      .flatMap((g) => g.rows)
-      .filter((r) => r.dueToday)
-      .sort((a, b) => a.due.localeCompare(b.due))
-      .map((r) => r.item.qid);
+    const rows = mv.groups.flatMap((g) => g.rows).sort((a, b) => a.due.localeCompare(b.due));
+    const due = rows.filter((r) => r.dueToday);
+    early = due.length === 0;
+    qids = (early ? rows : due).map((r) => r.item.qid);
   } else {
     const words = await api.getWords();
     qids = [...new Set(words.flatMap((w) => w.qids))].filter((q) => B.byQid[q] !== undefined);
   }
   qids = qids.slice(0, REVIEW_MAX);
   if (!qids.length) throw new Error('nothing to review: ' + kind);
-  const mode = kind === 'mistakes' ? 'r' : 'p';
+  const mode = kind === 'mistakes' && !early ? 'r' : 'p';
   return view(await openLive('practice', qids, qids.map(() => mode), { stepId }));
 }
 

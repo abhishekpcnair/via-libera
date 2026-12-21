@@ -35,7 +35,7 @@ type Load = { state: 'loading' } | { state: 'ready'; view: TodayView } | { state
 const OFFLINE_SHOWN_KEY = 'vl.offlineReadyShown';
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-function stepTitle(t: Translator['t'], s: TodayStep): string {
+export function stepTitle(t: Translator['t'], s: TodayStep): string {
   switch (s.kind) {
     case 'check':
       return t('step.check', { n: s.answered, total: s.size });
@@ -50,7 +50,7 @@ function stepTitle(t: Translator['t'], s: TodayStep): string {
   }
 }
 
-function stepSize(t: Translator['t'], s: TodayStep): string {
+export function stepSize(t: Translator['t'], s: TodayStep): string {
   if (s.kind === 'mock') return t('daily.size.mock');
   if (s.kind === 'rules') return t('daily.size.rules', { count: s.minutes });
   const count = s.kind === 'check' ? Math.max(0, s.size - s.answered) : s.size;
@@ -224,6 +224,30 @@ function NoticeSlot({ extras }: { extras: TodayExtras }) {
   return <InstallNotice onGone={hide} />;
 }
 
+// ---------- "Restored: N answers." after a restore from Welcome, shown once ----------
+
+const RESTORED_KEY = 'vl.restored';
+
+/** Welcome calls this after a restore; Today shows the confirmation once, in the restored language. */
+export function noteRestored(answers: number): void {
+  try {
+    sessionStorage.setItem(RESTORED_KEY, String(answers));
+  } catch {
+    /* private mode: no confirmation line */
+  }
+}
+
+function peekRestored(): number | null {
+  try {
+    const v = sessionStorage.getItem(RESTORED_KEY);
+    if (v === null) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- the screen ----------
 
 export function Today() {
@@ -237,6 +261,21 @@ export function Today() {
   const hint = useCurrentHint();
   const offline = useOfflineLine();
   const errorRef = useRef<HTMLDivElement>(null);
+  const [restored] = useState(peekRestored);
+  const restoredText =
+    restored === null ? null : restored > 0 ? t('settings.restore.done', { count: restored }) : t('settings.restore.unchanged');
+
+  const said = useRef(false);
+  useEffect(() => {
+    if (!restoredText || said.current) return;
+    said.current = true;
+    try {
+      sessionStorage.removeItem(RESTORED_KEY);
+    } catch {
+      /* ignore */
+    }
+    announce(restoredText);
+  }, [restoredText]);
 
   useEffect(() => {
     let alive = true;
@@ -331,19 +370,16 @@ export function Today() {
     if (s.state !== 'next') return base;
     return {
       ...base,
-      reason: reasonText(t, s.reason, s.topic),
+      // the title already names the topic: the reason line does not say it again
+      reason: reasonText(t, s.reason, s.topic, s.weight, { withTopic: !(s.topic && base.title.includes(s.topic)) }),
       size: stepSize(t, s),
       action: (
         <Button variant="filled" onClick={() => void start(s)} disabled={busy}>
           {stepAction(t, s)}
         </Button>
       ),
-      hint: (
-        <>
-          <FirstRunHint at="next" />
-          <FirstRunHint at="reason" />
-        </>
-      ),
+      hint: <FirstRunHint at="next" />,
+      reasonHint: <FirstRunHint at="reason" />,
     };
   });
 
@@ -351,6 +387,7 @@ export function Today() {
     <Page title="screen.today">
       <div className={styles.stack}>
         {welcome}
+        {restoredText && <p className={styles.quiet}>{restoredText}</p>}
         <p className={styles.lead}>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</p>
         {startError && (
           <div ref={errorRef}>
@@ -364,8 +401,6 @@ export function Today() {
           </div>
         )}
         <RouteSteps steps={steps} />
-        {/* The shell does not place the third hint under the Progress tab yet, so it shows here (see report). */}
-        <FirstRunHint at="progress" />
         {extras?.pace && (
           <p className={styles.pace}>
             {t('daily.pace', { planned: extras.pace.planned, studied: extras.pace.studied, date: fmtDate(extras.pace.readyAround) })}

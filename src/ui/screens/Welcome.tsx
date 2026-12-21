@@ -7,6 +7,7 @@ import { go } from '../../app/router';
 import { type Lang, getLang, tIn, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Page } from '../shared/Page';
+import { noteRestored } from './Today';
 import { closeDialog, openDialog, readFileText } from './firstRunDialog';
 import styles from './Welcome.module.css';
 
@@ -70,7 +71,7 @@ export function Welcome() {
   const doRestore = async (text: string) => {
     setRestore({ state: 'busy' });
     try {
-      await api.backup.restore(text);
+      const report = await api.backup.restore(text);
       const p = api.prefs.get();
       // a restore skips setup and lands on Today; with no check in the file, "Finish the check" is step 1 (D-25)
       await api.prefs.set({
@@ -79,6 +80,8 @@ export function Welcome() {
         checkState: p.checkState === 'none' ? 'partial' : p.checkState,
       });
       closeDialog(dialog.current);
+      // Today confirms it once, in the restored language (UI-SPEC 5.12)
+      noteRestored(report.answersAdded);
       go('/today');
     } catch (err) {
       setRestore({ state: 'error', message: restoreError(err) });
@@ -130,9 +133,13 @@ export function Welcome() {
         <div>
           <Button variant="text" className={styles.restore} onClick={() => file.current?.click()} disabled={busy !== null}>
             {ORDER.map((l, i) => (
-              <span key={l} lang={l}>
-                {i > 0 && ' · '}
-                {tIn(l, 'first-run.welcome.restore')}
+              <span key={l}>
+                {i > 0 && (
+                  <span className={styles.sep} aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <span lang={l}>{tIn(l, 'first-run.welcome.restore')}</span>
               </span>
             ))}
           </Button>

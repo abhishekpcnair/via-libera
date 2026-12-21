@@ -44,6 +44,14 @@
   color: var(--ink-2);
 }
 
+/* the three fixed lines: small, no card, below the facts */
+.fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--fs-meta);
+}
+
 .weak {
   display: flex;
   flex-direction: column;

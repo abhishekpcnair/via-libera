@@ -9,6 +9,7 @@ import { ErrorCard } from '../shared/ErrorCard';
 import { Page } from '../shared/Page';
 import shared from './Review.module.css';
 import { ReviewSkeleton, ReviewTabs, useReviewData } from './reviewShared';
+import { coachNext } from './Practice';
 import { showSession } from './Session';
 import styles from './Words.module.css';
 
@@ -59,6 +60,20 @@ export function Words() {
     }
   };
 
+  // empty list: one action (US-11), the coach's next step
+  const practise = async () => {
+    setBusy(true);
+    setStartError(null);
+    try {
+      const v = await coachNext();
+      if (v) showSession(v.id);
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const words = load.state === 'ready' ? [...load.data].sort((a, b) => a.word.localeCompare(b.word, 'it')) : [];
   const canReview = words.some((w) => w.qids.some((q) => statementOf(q) !== null));
 
@@ -72,6 +87,14 @@ export function Words() {
       {load.state === 'ready' && words.length === 0 && (
         <Card>
           <p>{t('review.words.empty')}</p>
+          {startError && (
+            <ErrorCard message={t('review.startError')} safe actionLabel={t('common.tryAgain')} onAction={() => void practise()} details={startError} />
+          )}
+          <div className={shared.actions}>
+            <Button variant="outlined" onClick={() => void practise()} disabled={busy}>
+              {t('review.words.startBlock')}
+            </Button>
+          </div>
         </Card>
       )}
       {load.state === 'ready' && words.length > 0 && (

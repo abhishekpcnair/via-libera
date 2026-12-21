@@ -440,7 +440,7 @@ describe('first-run hints', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(await screen.findByText(/This says why the coach chose it/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(await screen.findByText(/Here you see how close you are to the exam/)).toBeTruthy();
+    expect(await screen.findByText(/The Progress tab shows how close you are to the exam/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
     expect(h.api.prefs.set).toHaveBeenCalledWith({ hintsSeen: true });

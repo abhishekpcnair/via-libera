@@ -9,9 +9,11 @@ import { announce } from '../shared/LiveRegion';
 import styles from './SessionBar.module.css';
 
 export interface SessionBarProps {
-  /** Answers given (or the current position) and the total. */
+  /** Answers given and the total: they fill the thin track under the bar. */
   n: number;
   total: number;
+  /** The counter text, e.g. the 1-based position ("12 of 60"); defaults to n of total. */
+  countText?: string;
   /** A short label after the count, e.g. the block reason. */
   label?: string;
   exit: 'pause' | 'leaveMock';
@@ -31,7 +33,7 @@ const mmss = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function SessionBar({ n, total, label, exit, onStop, onSeeResult, onLeave, deadline = null, onTimeUp }: SessionBarProps) {
+export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResult, onLeave, deadline = null, onTimeUp }: SessionBarProps) {
   const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -72,12 +74,16 @@ export function SessionBar({ n, total, label, exit, onStop, onSeeResult, onLeave
   const close = () => dialog.current?.close();
 
   return (
-    <header className={styles.bar}>
+    <header className={styles.bar} data-session-bar>
       <div className={styles.road} aria-hidden="true" />
-      <div className={styles.inner}>
+      <div className={left !== null ? `${styles.inner} ${styles.withTimer}` : styles.inner}>
         <p className={styles.progress}>
-          <span>{t('session.progress', { n, total })}</span>
-          {label && <span className={styles.label}>{label}</span>}
+          <span className={styles.count}>{countText ?? t('session.progress', { n, total })}</span>
+          {label && (
+            <span className={styles.label} title={label}>
+              {label}
+            </span>
+          )}
         </p>
         {left !== null && (
           <p className={`${styles.timer} ${left <= 5 * 60_000 ? styles.warn : ''}`} aria-live="off">
@@ -86,7 +92,7 @@ export function SessionBar({ n, total, label, exit, onStop, onSeeResult, onLeave
             <span aria-hidden="true">{mmss(left)}</span>
           </p>
         )}
-        <Button variant="outlined" onClick={() => dialog.current?.showModal()}>
+        <Button variant="outlined" className={styles.exit} onClick={() => dialog.current?.showModal()}>
           {exit === 'pause' ? t('session.pause') : t('session.leaveMock')}
         </Button>
       </div>

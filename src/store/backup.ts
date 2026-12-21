@@ -85,7 +85,10 @@ export interface BackupSummary {
 export interface ImportReport {
   sessionsAdded: number;
   sessionsReplaced: number;
+  /** Sessions already on this device (same id, not longer): kept as they are. Not a failure. */
   sessionsSkipped: number;
+  /** Sessions that failed to parse or validate and were left out. */
+  sessionsUnreadable: number;
   answersAdded: number;
   testsAdded: number;
   testsKept: number;
@@ -339,6 +342,7 @@ export async function importBackup(store: Store, input: string | unknown): Promi
     sessionsAdded: 0,
     sessionsReplaced: 0,
     sessionsSkipped: 0,
+    sessionsUnreadable: 0,
     answersAdded: 0,
     testsAdded: 0,
     testsKept: 0,
@@ -388,5 +392,6 @@ export async function importBackup(store: Store, input: string | unknown): Promi
     }
     await db.itemState.clear();
   });
+  report.sessionsUnreadable = problems.filter((p) => p.kind === 'session').length;
   return report;
 }

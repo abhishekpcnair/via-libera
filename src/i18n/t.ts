@@ -95,7 +95,8 @@ export function fmtNumber(n: number, l: Lang = lang): string {
 /** "12 March" / "12 marzo". `day` is YYYY-MM-DD or a timestamp. */
 export function fmtDate(day: string | number, l: Lang = lang): string {
   const d = typeof day === 'number' ? new Date(day) : new Date(`${day}T12:00:00`);
-  return new Intl.DateTimeFormat(l, { day: 'numeric', month: 'long' }).format(d);
+  // day first in both languages (UI-SPEC 7): en-GB, not en-US ("16 January", not "January 16")
+  return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long' }).format(d);
 }
 
 export interface Translator {

@@ -142,6 +142,28 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
     shownAt.current = Date.now();
   }, []);
 
+  // when the statement still runs under the pinned buttons, show a visible edge and cue (UI-SPEC 4 fit rule, D-11)
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = document.scrollingElement ?? document.documentElement;
+      setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 2);
+    };
+    check();
+    const raf = requestAnimationFrame(check);
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    // the figure loads after the first paint and changes the height
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null;
+    ro?.observe(document.body);
+    return () => {
+      ro?.disconnect();
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [index]);
+
   const item = session.items[index];
   const answered = answers.filter((a) => a !== null).length;
   const blank = total - answered;
@@ -204,10 +226,18 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
 
   return (
     <>
-      <SessionBar n={answered} total={total} exit="leaveMock" deadline={session.deadline} onTimeUp={onTimeUp} onLeave={onLeave} />
-      <Page title="screen.mock">
+      <SessionBar
+        n={answered}
+        total={total}
+        countText={t('mock.statement', { n: index + 1, total })}
+        exit="leaveMock"
+        deadline={session.deadline}
+        onTimeUp={onTimeUp}
+        onLeave={onLeave}
+      />
+      {/* the bar already names the mock and the position: the heading stays for screen readers only (UI-SPEC 4) */}
+      <Page title="screen.mock" session>
         <div className={styles.run} aria-busy={busy}>
-          <h2 className={styles.count}>{t('mock.statement', { n: index + 1, total })}</h2>
           <Statement
             key={item.qid}
             ref={textRef}
@@ -218,7 +248,12 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
               figDialog.current?.showModal();
             }}
           />
-          <div className={styles.pinned}>
+          <div className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
+            {more && (
+              <p className={styles.moreCue} aria-hidden="true">
+                {t('mock.moreBelow')}
+              </p>
+            )}
             <AnswerButtons mode="mock" chosen={answers[index] ?? null} onAnswer={choose} disabled={busy} keys={api.prefs.get().keys} />
             <div className={styles.actions}>
               {!last && (

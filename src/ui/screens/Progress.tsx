@@ -163,8 +163,10 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
 // ---------- (3) mock chart ----------
 
 const W = 600;
-const H = 180;
-const PAD = { top: 12, right: 12, bottom: 24, left: 28 };
+const H = 140;
+const PAD = { top: 18, right: 12, bottom: 12, left: 28 };
+/** The scale stops here; a taller bar is clipped and carries its number (one 27-error mock must not dwarf the rest). */
+const SCALE_MAX = 12;
 
 function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
   const { t, fmtDate } = useT();
@@ -179,7 +181,7 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
       </section>
     );
   }
-  const top = Math.max(6, ...shown.map((m) => m.errors + 1));
+  const top = Math.min(SCALE_MAX, Math.max(6, ...shown.map((m) => m.errors + 1)));
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const y = (v: number) => PAD.top + plotH - (v / top) * plotH;
@@ -197,11 +199,17 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
           </text>
           {shown.map((m, i) => {
             const x = PAD.left + slot * i + (slot - barW) / 2;
-            const h = Math.max(2, y(0) - y(m.errors));
+            const clipped = m.errors > top;
+            const h = Math.max(2, y(0) - y(Math.min(m.errors, top)));
             return (
               <g key={m.id}>
                 <title>{t('review.chart.bar', { date: fmtDate(m.day), count: m.errors })}</title>
                 <rect className={m.errors > PASS_LINE ? styles.barOver : styles.bar} x={x} y={y(0) - h} width={barW} height={h} rx={4} />
+                {clipped && i !== shown.length - 1 && (
+                  <text className={styles.onBar} x={x + barW / 2} y={y(top) + 14} textAnchor="middle">
+                    {m.errors}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -209,9 +217,15 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
           <text className={styles.tick} x={PAD.left - 8} y={y(PASS_LINE) + 4} textAnchor="end">
             {PASS_LINE}
           </text>
-          <text className={styles.tick} x={PAD.left + slot * (shown.length - 1) + slot / 2} y={y(last.errors) - 6} textAnchor="middle">
-            {last.errors}
-          </text>
+          {last.errors > top ? (
+            <text className={styles.onBar} x={PAD.left + slot * (shown.length - 1) + slot / 2} y={y(top) + 14} textAnchor="middle">
+              {last.errors}
+            </text>
+          ) : (
+            <text className={styles.tick} x={PAD.left + slot * (shown.length - 1) + slot / 2} y={y(last.errors) - 6} textAnchor="middle">
+              {last.errors}
+            </text>
+          )}
         </svg>
         <figcaption className={styles.caption}>
           <span className={styles.key} aria-hidden="true" />
@@ -253,16 +267,19 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
       <ul className={styles.topics}>
         {sorted.map((x) => {
           const score = x.total > 0 ? t('review.topics.right', { right: x.right, total: x.total }) : t('review.topics.none');
+          // one compact row (UI-SPEC 5.10): name and score on one line, a thin bar under them
           const body = (
             <>
-              <span className={styles.topicName}>{x.name}</span>
+              <span className={styles.topicLine}>
+                <span className={styles.topicName}>{x.name}</span>
+                <span className={styles.topicMeta}>
+                  {score}
+                  {' · '}
+                  {t('review.topics.weight', { count: x.weight })}
+                </span>
+              </span>
               <span className={styles.track} aria-hidden="true">
                 <span className={styles.fill} style={{ width: `${x.total ? Math.round((x.right / x.total) * 100) : 0}%` }} />
-              </span>
-              <span className={styles.topicMeta}>
-                {score}
-                {' · '}
-                {t('review.topics.weight', { count: x.weight })}
               </span>
             </>
           );
@@ -275,7 +292,10 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
                   onClick={() => go(pathOf('revision', { chapter: x.chapter }))}
                 >
                   {body}
-                  <span className={styles.open}>{t('review.topics.open')}</span>
+                  <span className="sr-only">{t('review.topics.open')}</span>
+                  <span className={styles.chevron} aria-hidden="true">
+                    ›
+                  </span>
                 </button>
               ) : (
                 <div className={styles.topic}>{body}</div>
@@ -303,13 +323,14 @@ export function Progress() {
         <>
           <Road stops={load.data.progress.stops} />
           <GoalBlock goal={load.data.goal} />
-          <MockChart mocks={load.data.progress.mocks} />
-          <TopicBars topics={load.data.progress.topics} rules={load.data.rules} />
+          {/* the one filled action sits above the chart and the topic list, so it is reached without scrolling */}
           <div className={shared.actions}>
             <Button variant="filled" onClick={() => go('/today')}>
               {t('review.today')}
             </Button>
           </div>
+          <MockChart mocks={load.data.progress.mocks} />
+          <TopicBars topics={load.data.progress.topics} rules={load.data.rules} />
         </>
       )}
     </Page>

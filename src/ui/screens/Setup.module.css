@@ -54,8 +54,11 @@
   font-size: var(--fs-s);
 }
 
-.option:hover {
-  background: var(--panel-2);
+/* hover only with a real pointer, so a touch or a scripted click leaves no stuck fill */
+@media (hover: hover) {
+  .option:hover {
+    background: var(--panel-2);
+  }
 }
 
 .on {

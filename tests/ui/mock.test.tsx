@@ -203,7 +203,7 @@ describe('Mock: running', () => {
     fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
     const dlg = screen.getByRole('dialog', { name: 'Hand in the mock?' });
-    expect(within(dlg).getByText('29 not answered. They count as errors. Hand in?')).toBeTruthy();
+    expect(within(dlg).getByText('29 not answered. They count as errors.')).toBeTruthy();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Go back' }));
     expect(h.api.finishSession).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));

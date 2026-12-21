@@ -17,8 +17,9 @@
   cursor: zoom-in;
 }
 
+/* the figure gives way first (220px down to 180px) before the statement has to scroll (UI-SPEC 4, D-11) */
 .img {
-  height: 220px;
+  height: clamp(180px, calc(100vh - 580px), 220px);
   min-height: 180px;
   width: auto;
   max-width: 100%;
@@ -51,6 +52,35 @@
   outline: none;
 }
 
+/* compact (review lists): figure as an 88px thumbnail on the left, statement at body size */
+.compact {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-3);
+}
+
+.compact.withFig {
+  grid-template-columns: 88px 1fr;
+  align-items: start;
+}
+
+.compact .img {
+  width: 88px;
+  height: auto;
+  min-height: 0;
+  max-height: 88px;
+}
+
+.compact .missing {
+  width: 88px;
+  height: 88px;
+  font-size: var(--fs-min);
+}
+
+.compact .text {
+  font-size: var(--fs-s);
+}
+
 /* short layout: figure left (180px), statement right */
 @media (max-height: 700px) and (min-width: 720px) {
   .withFig {
@@ -64,4 +94,26 @@
     width: 180px;
     min-height: 0;
   }
+}
+
+/* practice after the answer: figure as a 112px thumbnail beside the statement, at every height, so the verdict
+   and the start of the Why fit above the pinned "Next" (UI-SPEC 5.6) */
+.wrap.thumb.withFig {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: start;
+  gap: var(--s-4);
+}
+
+.thumb .img {
+  width: 112px;
+  height: auto;
+  min-height: 0;
+  max-height: 112px;
+}
+
+.thumb .missing {
+  width: 112px;
+  height: 112px;
+  font-size: var(--fs-min);
 }

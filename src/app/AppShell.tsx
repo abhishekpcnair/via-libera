@@ -39,9 +39,12 @@ export function AppShell({ route, tabs, progressHint, children }: AppShellProps)
       <header className={styles.header}>
         <RoadStrip />
         <div className={styles.bar}>
-          <a className={styles.wordmark} href="#/today" aria-label={t('shell.wordmark')}>
-            {t('app.name')}
-          </a>
+          {/* Welcome has the name as its page title: the bar does not repeat it */}
+          {route !== 'welcome' && (
+            <a className={styles.wordmark} href="#/today" aria-label={t('shell.wordmark')}>
+              {t('app.name')}
+            </a>
+          )}
           {tabs && (
             <nav className={styles.nav} aria-label={t('nav.label')}>
               <ul className={styles.tabs}>

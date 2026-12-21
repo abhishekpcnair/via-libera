@@ -210,11 +210,12 @@ export function Check() {
       <SessionBar
         n={answered}
         total={run.items.length}
+        countText={t('session.progress', { n: index + 1, total: run.items.length })}
         exit="pause"
         onStop={() => go('/today')}
         onSeeResult={answered >= CHECK_MIN_RESULT ? () => void finish(run) : undefined}
       />
-      <Page title="screen.check" heading={<span className="sr-only">{t('screen.check')}</span>}>
+      <Page title="screen.check" session>
         {item && (
           <div className={styles.stage}>
             <p className="sr-only" aria-live="off">

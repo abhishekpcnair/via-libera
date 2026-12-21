@@ -170,9 +170,25 @@
   background: var(--panel);
 }
 
+/* about 160px high; 112px in the short layout (the viewBox keeps the proportions) */
 .svg {
   width: 100%;
   height: auto;
+  max-height: 160px;
+}
+
+@media (max-height: 700px) {
+  .svg {
+    max-height: 112px;
+  }
+}
+
+/* the number on a bar clipped at the top of the scale */
+.onBar {
+  fill: var(--panel);
+  font-family: var(--ui);
+  font-size: var(--fs-min);
+  font-weight: 600;
 }
 
 .axis {
@@ -231,28 +247,50 @@
 .topics {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel);
+  overflow: hidden;
 }
 
+.topics > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* one row per topic, about 48 to 56px: name and score on one line, a thin bar under them */
 .topic {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--s-1);
+  gap: 6px;
   width: 100%;
   min-height: var(--tap);
-  padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-2);
-  background: var(--panel);
+  /* the chevron column is reserved in every row, so bars and text end at the same edge */
+  padding: var(--s-2) calc(var(--s-4) + 16px) var(--s-2) var(--s-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
 }
 
 .topicButton {
-  border-color: var(--line-ctl);
+  cursor: pointer;
 }
 
 .topicButton:hover {
   background: var(--panel-2);
+}
+
+/* name, then the count line under it, the same in every row */
+.topicLine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .topicName {
@@ -261,10 +299,9 @@
 
 .track {
   display: block;
-  height: var(--s-2);
+  height: 4px;
   border-radius: var(--r-pill);
   background: var(--sunk);
-  border: 1px solid var(--line-ctl);
   overflow: hidden;
 }
 
@@ -279,9 +316,12 @@
   color: var(--ink-2);
 }
 
-.open {
-  font-size: var(--fs-meta);
-  color: var(--blu);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--s-3);
+  transform: translateY(-50%);
+  font-size: var(--fs-title);
+  line-height: 1;
+  color: var(--ink-3);
 }

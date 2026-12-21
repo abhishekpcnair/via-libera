@@ -21,6 +21,7 @@ import { AnswerButtons } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { clearAnnouncement } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
 import { Verdict } from '../shared/Verdict';
@@ -55,9 +56,31 @@ function clearActive() {
   }
 }
 
-/** The reason sentence for a reason code (`reason.<code>`), or '' without one. */
-export function reasonText(t: Translator['t'], reason: string | null, topic: string | null): string {
-  return reason ? t(`reason.${reason}` as Key, { topic: topic ?? '' }) : '';
+/** Reasons that are about one topic: the topic name goes in front ("Safe distance: one of your weakest topics."). */
+const TOPIC_REASONS: ReadonlySet<string> = new Set(['shareTop', 'shareRank', 'share', 'explore', 'contrast', 'rules']);
+
+/**
+ * The reason sentence for a reason code (`reason.<code>`), or '' without one.
+ * `withTopic: false` leaves the topic out, for places where the title just above already names it (Today).
+ */
+export function reasonText(
+  t: Translator['t'],
+  reason: string | null,
+  topic: string | null,
+  weight: number | null = null,
+  { withTopic = true }: { withTopic?: boolean } = {},
+): string {
+  if (!reason) return '';
+  // the rank sentences need the exam weight; without it they fall back to the plain weak-topic sentence
+  const code = (reason === 'shareTop' || reason === 'shareRank') && weight === null ? 'share' : reason;
+  const sentence = t(`reason.${code}` as Key, { count: weight ?? 0 });
+  if (!topic || !withTopic || !TOPIC_REASONS.has(code)) return sentence;
+  return `${topic}: ${sentence.charAt(0).toLocaleLowerCase()}${sentence.slice(1)}`;
+}
+
+/** The topic without its Italian name in brackets, for the one-line session bar ("Right-of-way signs"). */
+export function shortTopic(topic: string | null): string | null {
+  return topic ? topic.replace(/\s*\([^)]*\)\s*$/, '') : null;
 }
 
 /** A grey block skeleton of the column, shown only after 300ms (UI-SPEC section 4). No spinner. */
@@ -128,6 +151,9 @@ export function Session() {
   const lightbox = useRef<HTMLDialogElement>(null);
   const report = useRef<HTMLDialogElement>(null);
   const moved = useRef(false);
+  const verdictRef = useRef<HTMLDivElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
 
   const finish = useCallback(
     (v: SessionView) =>
@@ -152,14 +178,45 @@ export function Session() {
 
   // focus: "Next" after the answer; the statement after "Next"; the one button on the end card
   useEffect(() => {
-    if (shown) nextRef.current?.focus();
+    if (!shown) return;
+    nextRef.current?.focus({ preventScroll: true });
+    // When the verdict runs under the pinned "Next", scroll it up (at most until the verdict line sits just under
+    // the session bar) so the verdict, the English meaning and the start of the Why are read before "Next".
+    const v = verdictRef.current;
+    if (!v) return;
+    const box = v.getBoundingClientRect();
+    const floor = pinRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+    const bar = document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
+    const over = box.bottom - floor;
+    if (over > 0) {
+      const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      window.scrollBy({ top: Math.min(over, box.top - bar - 12), behavior: smooth ? 'smooth' : 'auto' });
+    }
+  }, [shown]);
+  // the fade above "Next" shows only while part of the page is still below the fold
+  useEffect(() => {
+    if (!shown) return;
+    const check = () => {
+      const root = document.documentElement;
+      setMore(window.scrollY + window.innerHeight < root.scrollHeight - 4);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
   }, [shown]);
   useEffect(() => {
+    clearAnnouncement(); // the last verdict belongs to the previous statement
     if (moved.current) textRef.current?.focus();
     shownAt.current = Date.now();
   }, [index]);
   useEffect(() => {
-    if (load.state === 'ended') endRef.current?.focus();
+    if (load.state !== 'ended') return;
+    clearAnnouncement(); // the session is over: no verdict outlives it
+    endRef.current?.focus();
   }, [load.state]);
 
   if (load.state === 'loading')
@@ -254,14 +311,15 @@ export function Session() {
 
   return (
     <>
-      <SessionBar n={answered} total={total} label={reasonText(t, view.reason, view.topic) || undefined} exit="pause" onStop={() => go('/today')} />
-      <Page title="screen.session" heading={<span className="sr-only">{t('screen.session')}</span>}>
-        <div className={styles.stage}>
-          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={enlarge} />
+      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={reasonText(t, view.reason, shortTopic(view.topic), view.weight) || undefined} exit="pause" onStop={() => go('/today')} />
+      <Page title="screen.session" session>
+        <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
+          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={enlarge} thumb={!!shown} />
           <div className={styles.answers}>
             <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} keys={keys} />
           </div>
           {shown && (
+            <div ref={verdictRef}>
             <Verdict correct={shown.correct} answerTrue={shown.answerTrue}>
               <WhyLine
                 key={item.qid}
@@ -271,10 +329,11 @@ export function Session() {
                 onReport={() => report.current?.showModal?.()}
               />
             </Verdict>
+            </div>
           )}
         </div>
         {shown && (
-          <div className={styles.pin}>
+          <div ref={pinRef} className={more ? `${styles.pin} ${styles.more}` : styles.pin}>
             <Button ref={nextRef} variant="filled" onClick={onNext} disabled={finishing}>
               {isLast ? t('common.finish') : t('common.next')}
             </Button>

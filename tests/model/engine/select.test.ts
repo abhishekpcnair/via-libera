@@ -111,8 +111,8 @@ describe('select: plan caps', () => {
 describe('select: reasons in plain words, en and it', () => {
   const en = JSON.parse(readFileSync(join(process.cwd(), 'src/i18n/en.json'), 'utf8')),
     it_ = JSON.parse(readFileSync(join(process.cwd(), 'src/i18n/it.json'), 'utf8'));
-  it('every reason key, and reason.shareTop, exists in both languages as one line', () => {
-    for (const k of [...Object.values(REASON_KEY), 'reason.shareTop']) {
+  it('every reason key, and the rank 1-3 sentences, exist in both languages as one line', () => {
+    for (const k of [...Object.values(REASON_KEY), 'reason.shareTop_one', 'reason.shareTop_other', 'reason.shareRank_one', 'reason.shareRank_other']) {
       for (const L of [en, it_]) {
         expect(typeof L[k]).toBe('string');
         expect(L[k]).not.toMatch(/\n/);

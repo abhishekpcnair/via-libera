@@ -16,7 +16,10 @@
   border-top: 1px solid var(--line);
 }
 
+/* floated so a fieldset legend sits in the content, not on the group rule above it: every group label looks the same */
 .legend {
+  float: left;
+  width: 100%;
   padding: 0;
   margin: 0 0 var(--s-2);
   font-size: var(--fs-title);

@@ -12,11 +12,15 @@ export interface StatementProps {
   onEnlarge?: (src: string) => void;
   /** Called once when the figure cannot be shown (the check asks for a replacement statement). */
   onFigureError?: () => void;
+  /** Review lists: statement at body size, figure as a small thumbnail on the left. */
+  compact?: boolean;
+  /** Practice after the answer: the figure shrinks to a thumbnail beside the statement (still opens enlarged). */
+  thumb?: boolean;
 }
 
 /** The ref goes to the statement text (tabIndex -1): the check moves focus there on each new statement. */
 export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(function Statement(
-  { text, figure, onEnlarge, onFigureError },
+  { text, figure, onEnlarge, onFigureError, compact = false, thumb = false },
   ref,
 ) {
   const { t } = useT();
@@ -36,7 +40,7 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
   const img = src ? <img className={styles.img} src={src} alt={t('statement.figure')} onError={onError} decoding="async" /> : null;
 
   return (
-    <div className={figure !== null ? `${styles.wrap} ${styles.withFig}` : styles.wrap}>
+    <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : '', thumb && !compact ? styles.thumb : ''].filter(Boolean).join(' ')}>
       {figure !== null && (
         <figure className={styles.fig}>
           {img && onEnlarge ? (

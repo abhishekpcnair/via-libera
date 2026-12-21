@@ -1,0 +1,52 @@
+/* Practice tab (UI-SPEC 5.6). Tokens only. */
+
+/* 16px between the cards (UI-SPEC 4); in the short layout the cards are tighter so all three fit at 1024x640 */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+@media (max-height: 700px) {
+  .stack.stack > * {
+    padding: var(--s-4);
+  }
+
+  .stack h2 {
+    margin-bottom: var(--s-1);
+  }
+
+  .lead,
+  .next {
+    margin-bottom: var(--s-3);
+  }
+}
+
+.next {
+  margin: 0 0 var(--s-4);
+  font-weight: 600;
+}
+
+.lead {
+  margin: 0 0 var(--s-4);
+  color: var(--ink-2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.select {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-2);
+}

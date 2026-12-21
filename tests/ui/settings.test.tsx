@@ -101,6 +101,7 @@ const REPORT = {
   sessionsAdded: 30,
   sessionsReplaced: 0,
   sessionsSkipped: 0,
+  sessionsUnreadable: 0,
   answersAdded: 412,
   testsAdded: 2,
   testsKept: 0,
@@ -247,7 +248,7 @@ describe('Settings', () => {
     render(<Settings />);
     pickFile('{"app":"via-libera"}');
     expect(await screen.findByText(/^This copy holds 412 answers, the last one on (3 March|March 3)\.$/)).toBeTruthy();
-    expect(screen.getByText('400 of them are not on this device yet.')).toBeTruthy();
+    expect(screen.getByText('400 of them are new to this device.')).toBeTruthy();
     expect(screen.getByText('Nothing is replaced: the copy is added to what is already here.')).toBeTruthy();
     expect(api.backup.restore).not.toHaveBeenCalled();
 
@@ -267,13 +268,37 @@ describe('Settings', () => {
     expect(api.backup.restore).not.toHaveBeenCalled();
   });
 
-  it('reports skipped study sessions', async () => {
+  it('reports only sessions that failed to parse as left out', async () => {
     api.backup.preview.mockResolvedValueOnce(SUMMARY);
-    api.backup.restore.mockResolvedValueOnce({ ...REPORT, sessionsSkipped: 2 });
+    api.backup.restore.mockResolvedValueOnce({ ...REPORT, sessionsSkipped: 5, sessionsUnreadable: 2 });
     render(<Settings />);
     pickFile('{}');
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
-    expect(await screen.findByText('Restored. 2 study sessions could not be read and were left out.')).toBeTruthy();
+    expect(
+      await screen.findByText('Restored: 412 answers. 2 study sessions could not be read and were left out.'),
+    ).toBeTruthy();
+  });
+
+  it('does not call sessions already on this device a failure', async () => {
+    api.backup.preview.mockResolvedValueOnce(SUMMARY);
+    api.backup.restore.mockResolvedValueOnce({ ...REPORT, sessionsAdded: 27, sessionsSkipped: 3, answersAdded: 80 });
+    render(<Settings />);
+    pickFile('{}');
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    expect(await screen.findByText('Restored: 80 answers.')).toBeTruthy();
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+  });
+
+  it('offers no Restore when everything in the copy is already here', async () => {
+    api.backup.preview.mockResolvedValueOnce({ ...SUMMARY, answers: 80, answersNew: 0, sessionsNew: 0, testsNew: 0 });
+    render(<Settings />);
+    pickFile('{}');
+    expect(
+      await screen.findByText('Everything in this copy is already on this device. Nothing was changed.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+    expect(api.backup.restore).not.toHaveBeenCalled();
   });
 
   it('refuses a file that is not a copy, or from a newer app', async () => {

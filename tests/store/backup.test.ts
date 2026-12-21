@@ -54,7 +54,7 @@ describe('export / import', () => {
     await importBackup(b, file);
     const once = strip(await exportBackup(b));
     const rep = await importBackup(b, file);
-    expect(rep).toMatchObject({ sessionsAdded: 0, sessionsSkipped: 3, answersAdded: 0, testsAdded: 0, testsKept: 1 });
+    expect(rep).toMatchObject({ sessionsAdded: 0, sessionsSkipped: 3, sessionsUnreadable: 0, answersAdded: 0, testsAdded: 0, testsKept: 1 });
     expect(strip(await exportBackup(b))).toEqual(once);
     expect(await b.countEvents()).toBe(4);
   });

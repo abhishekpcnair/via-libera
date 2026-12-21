@@ -48,3 +48,30 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* "Why?" is a disclosure row: chevron left, 44px target, same in practice and the Debrief */
+summary.title {
+  list-style: none;
+  gap: var(--s-2);
+  user-select: none;
+}
+
+summary.title::-webkit-details-marker {
+  display: none;
+}
+
+summary.title::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--s-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--t-1) var(--e-out);
+}
+
+details[open] > summary.title::before {
+  transform: rotate(45deg);
+}

@@ -1,12 +1,14 @@
 // Root: boot (store, content, window lock), first-run guards (D-03), shell and screen switch.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/t';
 import { About } from '../ui/screens/About';
 import { Check } from '../ui/screens/Check';
 import { Debrief } from '../ui/screens/Debrief';
+import { FirstRunHint } from '../ui/screens/FirstRunHints';
 import { Help } from '../ui/screens/Help';
 import { Mistakes } from '../ui/screens/Mistakes';
 import { Mock } from '../ui/screens/Mock';
+import { Practice } from '../ui/screens/Practice';
 import { Progress } from '../ui/screens/Progress';
 import { Result } from '../ui/screens/Result';
 import { Session } from '../ui/screens/Session';
@@ -16,7 +18,7 @@ import { Today } from '../ui/screens/Today';
 import { Welcome } from '../ui/screens/Welcome';
 import { Words } from '../ui/screens/Words';
 import { ErrorCard } from '../ui/shared/ErrorCard';
-import { LiveRegion } from '../ui/shared/LiveRegion';
+import { LiveRegion, clearAnnouncement } from '../ui/shared/LiveRegion';
 import { Page, Todo } from '../ui/shared/Page';
 import { api, type Prefs } from './api';
 import { AppShell, RoadStrip } from './AppShell';
@@ -70,12 +72,7 @@ function Screen({ name }: { name: RouteName }) {
     case 'help':
       return <Help />;
     case 'practice':
-      // TODO: UI-SPEC 5.6 Practice tab (coach suggestion, choose a topic, full mock)
-      return (
-        <Page title="nav.practice">
-          <Todo />
-        </Page>
-      );
+      return <Practice />;
     case 'revision':
       // TODO: UI-SPEC 5.13 Rules for this topic
       return (
@@ -97,9 +94,19 @@ function Ready() {
     if (redirect) go(`/${redirect}`, { replace: true });
   }, [redirect]);
 
+  // Empty the live region on every route change, before the new screen's own effects can announce (UI-SPEC 11):
+  // a practice verdict or "Saved" must never be read on the next screen, least of all in a mock or the check.
+  useLayoutEffect(() => {
+    clearAnnouncement();
+  }, [route.path]);
+
   if (SESSION_ROUTES.has(name)) return <Screen name={name} />;
   return (
-    <AppShell route={name} tabs={!!prefs.lang && prefs.checkState !== 'none'}>
+    <AppShell
+      route={name}
+      tabs={!!prefs.lang && prefs.checkState !== 'none'}
+      progressHint={name === 'today' ? <FirstRunHint at="progress" /> : undefined}
+    >
       <Screen name={name} />
     </AppShell>
   );

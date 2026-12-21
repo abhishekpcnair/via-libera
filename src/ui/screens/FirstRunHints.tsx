@@ -76,7 +76,7 @@ export function FirstRunHint({ at }: { at: HintAt }) {
   if (now !== at) return null;
   const n = HINT_ORDER.indexOf(at) + 1;
   return (
-    <Popover onDone={() => void nextHint()}>
+    <Popover onDone={() => void nextHint()} floating={at === 'progress'}>
       <span className="sr-only">{t('first-run.hint.count', { n, total: HINT_ORDER.length })} </span>
       {t(TEXT[at])}
     </Popover>

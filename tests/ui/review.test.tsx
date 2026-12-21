@@ -363,7 +363,7 @@ describe('Progress', () => {
     const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
     const items = within(region).getAllByRole('listitem');
     expect(items[0]!.textContent).toContain('Right of way (Precedenza e incroci)');
-    expect(items[0]!.textContent).toContain('6 of 10 right · 2 questions in the exam');
+    expect(items[0]!.textContent).toContain('6 of 10 right · about 2 questions in the exam');
     expect(items[1]!.textContent).toContain('9 of 10 right · 1 question in the exam');
     expect(items[2]!.textContent).toContain('Not practised yet');
     expect(within(items[1]!).queryByRole('button')).toBeNull();

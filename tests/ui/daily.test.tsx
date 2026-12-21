@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { GoalStatus, MockDebriefView, SessionView, TodayExtras, TodayStep, TodayView } from '../../src/app/api';
 import { setLang } from '../../src/i18n/t';
 import { Debrief } from '../../src/ui/screens/Debrief';
-import { resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
+import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
 import { Session } from '../../src/ui/screens/Session';
 import { Today } from '../../src/ui/screens/Today';
 
@@ -80,6 +80,7 @@ function step(over: Partial<TodayStep>): TodayStep {
     reason: 'shareTop',
     topic: 'Right of way (Precedenza e incroci)',
     chapter: 4,
+    weight: 2,
     size: 10,
     minutes: 4,
     state: 'next',
@@ -173,7 +174,7 @@ describe('Today', () => {
     expect(items).toHaveLength(3);
     expect(items[1]?.getAttribute('aria-current')).toBe('step');
     expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'Practice: Right of way (Precedenza e incroci)' })).toBeTruthy();
-    expect(screen.getByText('Right of way (Precedenza e incroci): your weakest topic. 2 questions in the exam.')).toBeTruthy();
+    expect(screen.getByText('Your weakest topic. About 2 questions in the exam.')).toBeTruthy();
     expect(screen.getByText('10 statements, about 4 minutes')).toBeTruthy();
     expect(within(items[0] as HTMLElement).getByText('Done')).toBeTruthy();
     expect(within(items[2] as HTMLElement).getByText('Later')).toBeTruthy();
@@ -269,13 +270,19 @@ describe('Today', () => {
   it('walks the three first-run hints and stores that they were seen', async () => {
     m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false });
     m.getToday.mockResolvedValue(todayView([step({})]));
-    render(<Today />);
+    // the third hint hangs under the Progress tab, which the shell renders (App passes it to AppShell)
+    render(
+      <>
+        <Today />
+        <FirstRunHint at="progress" />
+      </>,
+    );
     await flush();
     expect(screen.getByText('This is your next step. Do the steps in order.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(screen.getByText('Here you see how close you are to the exam.')).toBeTruthy();
+    expect(screen.getByText('The Progress tab shows how close you are to the exam.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
     expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
