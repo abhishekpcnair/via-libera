@@ -200,18 +200,21 @@ describe('Settings', () => {
   it('refuses a past exam date inline and saves a future one', () => {
     render(<Settings />);
     fireEvent.click(screen.getByRole('radio', { name: 'Pick a date' }));
-    const field = screen.getByLabelText('Date of your exam');
-    fireEvent.change(field, { target: { value: '2020-01-01' } });
+    const field = screen.getByRole('group', { name: 'Date of your exam' });
+    const list = (name: string) => within(field).getByRole('combobox', { name });
+    const set = (name: string, value: number) => fireEvent.change(list(name), { target: { value: String(value) } });
+    const now = new Date(); // today is not in the future
+    set('Day', now.getDate());
+    set('Month', now.getMonth() + 1);
+    expect(api.prefs.set).not.toHaveBeenCalled(); // no year yet
+    set('Year', now.getFullYear());
     expect(screen.getByText('Pick a date in the future.')).toBeTruthy();
-    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(list('Day').getAttribute('aria-invalid')).toBe('true');
     expect(api.prefs.set).not.toHaveBeenCalled();
 
-    const next = new Date();
-    next.setFullYear(next.getFullYear() + 1);
-    const day = `${next.getFullYear()}-03-03`;
-    fireEvent.change(field, { target: { value: day } });
+    set('Year', now.getFullYear() + 1);
     expect(screen.queryByText('Pick a date in the future.')).toBeNull();
-    expect(api.prefs.set).toHaveBeenCalledWith({ examDate: day });
+    expect(api.prefs.set).toHaveBeenCalledWith({ examDate: expect.stringMatching(new RegExp(`^${now.getFullYear() + 1}-`)) });
 
     fireEvent.click(screen.getByRole('radio', { name: 'No date yet' }));
     expect(api.prefs.set).toHaveBeenLastCalledWith({ examDate: null });

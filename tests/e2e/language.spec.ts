@@ -26,7 +26,7 @@ test('language switch to Italian @full', async ({ page }) => {
   await startFirstStep(page);
   await expect(page.getByRole('button', { name: 'VERO', exact: true })).toBeVisible();
   expect(await answerUntilWrong(page, IT), 'no wrong answer in the block').toBe(true);
-  await expect(page.getByText(IT.wrong)).toBeVisible();
+  await expect(page.locator('main').getByText(IT.wrong)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Avanti', exact: true })).toBeFocused();
   // Italian learners never get the English meaning panel
   await expect(page.getByText('English meaning')).toHaveCount(0);

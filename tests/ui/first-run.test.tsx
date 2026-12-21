@@ -224,13 +224,32 @@ describe('Setup', () => {
   it('refuses a past date inline and stays', async () => {
     render(<Setup />);
     fireEvent.click(screen.getByLabelText('Pick a date'));
-    const field = screen.getByLabelText('Exam date');
-    fireEvent.change(field, { target: { value: '2020-01-01' } });
+    const field = screen.getByRole('group', { name: 'Exam date' });
+    const now = new Date(); // today is not in the future
+    [now.getDate(), now.getMonth() + 1, now.getFullYear()].forEach((value, i) =>
+      fireEvent.change(within(field).getAllByRole('combobox')[i]!, { target: { value: String(value) } }),
+    );
+    const day = within(field).getByRole('combobox', { name: 'Day' });
     fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Pick a date in the future.');
-    expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(field.getAttribute('aria-describedby')).toBe('exam-date-error');
+    expect(day.getAttribute('aria-invalid')).toBe('true');
+    expect(day.getAttribute('aria-describedby')).toBe('exam-date-error');
     expect(h.api.prefs.set).not.toHaveBeenCalled();
+  });
+
+  it('names the months in the interface language and keeps the day inside the month', async () => {
+    setLang('it');
+    render(<Setup />);
+    fireEvent.click(screen.getByLabelText('Scegli una data'));
+    const [day, month, year] = within(screen.getByRole('group', { name: "Data dell'esame" })).getAllByRole('combobox') as HTMLSelectElement[];
+    expect(within(month!).getByRole('option', { name: 'febbraio' })).toBeTruthy();
+    const next = String(new Date().getFullYear() + 1);
+    fireEvent.change(day!, { target: { value: '31' } });
+    fireEvent.change(month!, { target: { value: '4' } });
+    fireEvent.change(year!, { target: { value: next } });
+    expect(day!.value).toBe('30');
+    fireEvent.click(screen.getByRole('button', { name: 'Inizia il test' }));
+    await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith(expect.objectContaining({ examDate: `${next}-04-30` })));
   });
 
   it('adds whole months and clamps to a shorter month', () => {

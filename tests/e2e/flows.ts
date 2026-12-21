@@ -40,7 +40,11 @@ export async function setup(page: Page, opts: SetupChoice = {}): Promise<void> {
   await expect(page.getByText('Two quick choices. You can change both later in Settings.')).toBeVisible();
   if (opts.examDate) {
     await page.getByRole('radio', { name: 'Pick a date' }).check();
-    await page.getByLabel('Exam date', { exact: true }).fill(opts.examDate);
+    const [year, month, day] = opts.examDate.split('-').map((x) => String(Number(x))) as [string, string, string];
+    const field = page.getByRole('group', { name: 'Exam date', exact: true });
+    await field.getByLabel('Day').selectOption(day);
+    await field.getByLabel('Month').selectOption(month);
+    await field.getByLabel('Year').selectOption(year);
   }
   if (opts.minutes) await page.getByRole('radio', { name: `${opts.minutes} minutes`, exact: true }).check();
   await page.getByRole('button', { name: 'Start the check' }).click();

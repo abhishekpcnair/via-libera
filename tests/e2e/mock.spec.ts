@@ -45,11 +45,11 @@ test('mock exam handed in early leads to the debrief @smoke', async ({ page }) =
   expect(errors).toBeGreaterThanOrEqual(TOTAL - ANSWERED);
   expect(errors).toBeLessThanOrEqual(TOTAL);
   await expect(page.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeVisible();
-  await expect(page.getByText(`${TOTAL - ANSWERED} not answered`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${TOTAL - ANSWERED} statements not answered: they count as errors` })).toBeVisible();
   await expect(page.getByText(/^Most of your errors were in: .+\.$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Practise (these \d+|this one)$/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Back to today' }).click();
+  await tab(page, 'Today');
   await expect(page).toHaveURL(/#\/today$/);
 
   // the mock is on the Progress chart

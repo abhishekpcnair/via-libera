@@ -290,14 +290,16 @@ describe('Debrief', () => {
     expect(await screen.findByText('Passed: 2 errors.')).toBeTruthy();
     expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
     expect(screen.queryByText(/all'esame/)).toBeNull(); // IT only
-    // answered-wrong statements in one list; the blank ones grouped under a folded "1 not answered"
-    const [list, blankList] = screen.getAllByRole('list', { hidden: true });
+    // answered-wrong statements in one list; the blank ones in a second one, open, under their own title
+    const [list, blankList] = screen.getAllByRole('list');
     expect(within(list!).getAllByRole('listitem')).toHaveLength(1);
     expect(within(list!).getByText('Your answer: VERO')).toBeTruthy();
     expect(within(list!).getByText('The answer is FALSO.')).toBeTruthy();
-    expect(blankList!.closest('details')?.querySelector('summary')?.textContent).toBe('1 not answered');
-    expect(within(blankList!).getAllByRole('listitem', { hidden: true })).toHaveLength(1);
-    expect(within(blankList!).getByText('Not answered (counts as an error)')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '1 statement not answered: it counts as an error' })).toBeTruthy();
+    expect(within(blankList!).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(blankList!).getByText('You did not answer')).toBeTruthy();
+    expect(within(blankList!).getByText('The answer is VERO.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull(); // one next step
     // Why is folded
     const why = within(list!).getByText('Why?').closest('details') as HTMLDetailsElement;
     expect(why.open).toBe(false);

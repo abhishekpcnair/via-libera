@@ -1,0 +1,137 @@
+// Short window (the Windows app, 1024x640): figures fit whole above the answers, the lightbox enlarges, Esc closes only
+// the top layer, words can be kept, and Progress leads to real rules.
+import { expect, test, type Page } from '@playwright/test';
+import { CHECK_SIZE, tab, watchErrors } from './flows';
+
+test.use({ viewport: { width: 1024, height: 640 } });
+
+const dialogs = (page: Page) => page.locator('dialog[open]');
+const enlarge = (page: Page) => page.getByRole('button', { name: 'Ingrandisci la figura' });
+const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** The figure (if any) is whole: above the answers and inside the window. Returns true when there is one. */
+async function figureWhole(page: Page): Promise<boolean> {
+  const img = page.locator('main figure img');
+  if (!(await img.count())) return false;
+  await expect.poll(async () => (await img.boundingBox())?.height ?? 0).toBeGreaterThan(60);
+  const fig = (await img.boundingBox())!;
+  const ans = (await btn(page, 'VERO').boundingBox())!;
+  expect(fig.y + fig.height, 'figure bottom against the answers').toBeLessThanOrEqual(ans.y);
+  expect(Math.max(fig.width, fig.height)).toBeGreaterThanOrEqual(178);
+  return true;
+}
+
+/** Enlarge, check the size, Esc: no dialog is left and focus is back on the figure. */
+async function lightbox(page: Page): Promise<void> {
+  const before = (await page.locator('main figure img').boundingBox())!;
+  await enlarge(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialogs(page)).toHaveCount(1);
+  const big = (await dialogs(page).locator('img').boundingBox())!;
+  expect(big.height).toBeGreaterThan(before.height);
+  expect(big.height).toBeGreaterThanOrEqual(0.7 * 640);
+  await page.keyboard.press('Escape');
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(enlarge(page)).toBeFocused();
+}
+
+test('short window: figures, Esc, words and rules @full', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: /^Italiano/ }).click();
+  await page.getByRole('radio', { name: 'Scegli una data' }).check();
+  await expect(btn(page, 'Inizia il test')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('radio', { name: 'Nessuna data' }).check();
+  await btn(page, 'Inizia il test').click();
+  await btn(page, 'Comincia').click();
+
+  let looked = false;
+  for (let i = 0; i < CHECK_SIZE; i++) {
+    await expect(page.getByText(`${i + 1} di ${CHECK_SIZE}`, { exact: true }).first()).toBeAttached();
+    if ((await figureWhole(page)) && !looked) {
+      looked = true;
+      await lightbox(page);
+    }
+    await btn(page, 'VERO').click();
+  }
+  await expect(page).toHaveURL(/#\/result$/, { timeout: 20_000 });
+
+  // practice on the traffic lights
+  await page.goto('./#/practice');
+  const label = await page.locator('#practice-topic-select option').evaluateAll((o) => o.map((x) => x.textContent ?? '').find((x) => /semafor/i.test(x)) ?? '');
+  await page.locator('#practice-topic-select').selectOption({ label });
+  await btn(page, 'Esercitati su questo argomento').click();
+  await expect(page).toHaveURL(/#\/session$/);
+  let pinned: { x: number; y: number } | null = null;
+  looked = false;
+  let kept = false;
+  for (let i = 0; i < 9; i++) {
+    const has = await figureWhole(page);
+    if (has && !looked) {
+      looked = true;
+      await lightbox(page);
+    }
+    const before = has ? await page.locator('main figure img').boundingBox() : null;
+    await btn(page, 'VERO').click();
+    const next = btn(page, 'Avanti');
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    const at = (await next.boundingBox())!;
+    if (pinned) expect(at).toMatchObject(pinned); // Next never moves
+    pinned = { x: at.x, y: at.y };
+    if (before) {
+      const after = (await page.locator('main figure img').boundingBox())!;
+      expect([after.width, after.height]).toEqual([before.width, before.height]);
+    }
+    if (!kept) {
+      kept = true;
+      // the report sheet: Esc closes it and nothing else opens
+      const why = page.locator('summary', { hasText: 'Perché?' });
+      if (!(await page.locator('details[open]').count())) await why.click();
+      await btn(page, 'Questa spiegazione sembra sbagliata').click();
+      await expect(dialogs(page)).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(dialogs(page)).toHaveCount(0);
+      await expect(btn(page, 'Questa spiegazione sembra sbagliata')).toBeFocused();
+      await page.locator('main p[lang=it] [role=button]').last().click();
+      await btn(page, 'Aggiungi alle mie parole').click();
+      await expect(btn(page, 'Togli dalle mie parole')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialogs(page)).toHaveCount(0);
+    }
+    await next.click();
+  }
+  // nothing open: Esc is Pause
+  await page.keyboard.press('Escape');
+  await expect(dialogs(page)).toHaveCount(1);
+  await btn(page, 'Basta per ora').click();
+
+  await page.goto('./#/mistakes/words');
+  await expect(page.getByRole('list', { name: 'Parole', exact: false }).last().getByRole('listitem')).toHaveCount(1);
+
+  // the mock: every figure whole, and Esc on the lightbox does not open "Leave"
+  await page.goto('./#/mock');
+  await btn(page, 'Inizia la simulazione').click();
+  looked = false;
+  for (let i = 0; i < 30; i++) {
+    await expect(page.locator('button[aria-current=step]')).toHaveText(String(i + 1));
+    if ((await figureWhole(page)) && !looked) {
+      looked = true;
+      await lightbox(page);
+    }
+    if (i < 29) await btn(page, 'Avanti').click();
+  }
+  await btn(page, 'Esci dalla simulazione').click();
+  await btn(page, 'Esci').click();
+  await expect(page).toHaveURL(/#\/today$/);
+
+  // Progress: a topic opens its rules; Fatto comes back
+  await tab(page, 'Progressi');
+  await page.getByRole('button', { name: /Regole di questo argomento/ }).first().click();
+  await expect(page).toHaveURL(/#\/revision\/\d+$/);
+  await expect(page.getByText(/^Regola scritta per questa app\./)).toBeVisible();
+  while (await btn(page, 'Avanti').count()) await btn(page, 'Avanti').click();
+  await btn(page, 'Fatto').click();
+  await expect(page).toHaveURL(/#\/progress$/);
+  noErrors();
+});

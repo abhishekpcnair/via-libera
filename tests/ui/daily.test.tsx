@@ -31,6 +31,8 @@ const m = vi.hoisted(() => ({
   figuresReady: vi.fn(),
   getMockDebrief: vi.fn(),
   startMockReview: vi.fn(),
+  getWordHelp: vi.fn(),
+  setWordSaved: vi.fn(),
 }));
 
 vi.mock('../../src/app/api', () => ({
@@ -59,6 +61,10 @@ vi.mock('../../src/app/api', () => ({
   figuresReady: m.figuresReady,
   getMockDebrief: m.getMockDebrief,
   startMockReview: m.startMockReview,
+  getWordHelp: m.getWordHelp,
+  setWordSaved: m.setWordSaved,
+  wordUnits: (text: string) =>
+    text.split(/(\s+)/).map((t) => ({ t, key: /\p{L}/u.test(t) ? t.toLowerCase() : null, mark: t === 'sempre' })),
 }));
 
 const PREFS = {
@@ -618,6 +624,87 @@ describe('Session (practice)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'This explanation looks wrong' })).getByRole('button', { name: 'Hide this explanation for me' }));
     expect(m.hideWhy).toHaveBeenCalledWith('q1');
+  });
+});
+
+describe('Session: words, sheets and Esc', () => {
+  const start = async () => {
+    const v = sessionView();
+    v.items[0] = { qid: 'q1', text: 'Il casco va sempre allacciato', figure: 43, chapter: 4 };
+    m.getLatestOpenSession.mockReturnValue(v);
+    m.answer.mockReturnValue(answerResult(false, false, { why: 'Because.' }));
+    render(<Session />);
+    await flush();
+  };
+  const answer = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+  };
+  const open = () => document.querySelectorAll('dialog[open]');
+
+  it('marks trap words and makes words tappable only after the answer', async () => {
+    await start();
+    expect(screen.queryByRole('button', { name: 'sempre' })).toBeNull();
+    expect(document.querySelector('[data-mark]')).toBeNull();
+    await answer();
+    expect(screen.getByRole('button', { name: 'sempre' }).hasAttribute('data-mark')).toBe(true);
+    expect(screen.getByRole('button', { name: 'casco' }).hasAttribute('data-mark')).toBe(false);
+    // the whole statement is one tab stop; the arrows move inside it
+    const words = ['Il', 'casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
+    expect(words.filter((w) => w.tabIndex === 0)).toHaveLength(1);
+    fireEvent.keyDown(words[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(words[1]);
+  });
+
+  it('a tapped word shows its help and can be kept', async () => {
+    m.getWordHelp.mockResolvedValue({ word: 'casco', meaning: 'helmet', trap: null, saved: false });
+    m.setWordSaved.mockResolvedValue(undefined);
+    await start();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'casco' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'casco' });
+    expect(within(sheet).getByText('helmet')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add to my words' }));
+    await flush();
+    expect(m.setWordSaved).toHaveBeenCalledWith('casco', 'q1', true);
+    expect(within(sheet).getByRole('button', { name: 'Remove from my words' })).toBeTruthy();
+  });
+
+  it('Italian: a trap word shows the true example first and ends with the fixed line', async () => {
+    setLang('it');
+    m.getWordHelp.mockResolvedValue({
+      word: 'sempre',
+      meaning: null,
+      trap: { does: 'Non ammette eccezioni.', vero: 'Frase vera', falso: 'Frase falsa', rate: 'spesso falso, non sempre', end: 'Non basta la parola: leggi tutta la frase.' },
+      saved: false,
+    });
+    await start();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'sempre' }));
+    await flush();
+    const text = screen.getByRole('dialog', { name: 'sempre' }).textContent ?? '';
+    const at = ['Frase vera', 'Frase falsa', 'spesso falso, non sempre', 'Non basta la parola: leggi tutta la frase.'].map((x) => text.indexOf(x));
+    expect(at.every((x) => x > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it('Esc with the lightbox or the report sheet open does not open Pause', async () => {
+    await start();
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge the figure' }));
+    expect(open()).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull();
+    expect(open().length).toBeLessThanOrEqual(1);
+    screen.getByRole('dialog', { name: 'Enlarged figure' }).querySelector('button')?.click();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(open()).toHaveLength(1);
+    open().forEach((d) => (d as HTMLDialogElement).close());
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(open()).toHaveLength(1); // nothing open: Esc is Pause
+    expect(open()[0]?.getAttribute('aria-labelledby')).toBe('session-sheet-title');
   });
 });
 
