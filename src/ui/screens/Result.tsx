@@ -9,6 +9,7 @@ import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
+import { GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
 import { useDelayed } from './useDelayed';
 import styles from './Result.module.css';
@@ -97,7 +98,12 @@ export function Result() {
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'
           ? t('first-run.result.goalPast')
-          : t('first-run.result.goalHard');
+          : // D-49: tight gets its own sentence; not reachable the plan sentence, then that it is checked again
+            r.goal.kind === 'tight'
+            ? t('review.goal.tight', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })
+            : `${t('review.goal.behind', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })} ${t('first-run.result.checkAgain')}`;
+  const goalState: GoalStateKind | null =
+    r.goal.kind === 'reachable' ? 'onTrack' : r.goal.kind === 'tight' ? 'tight' : r.goal.kind === 'hard' ? 'behind' : null;
 
   const guess = r.studyDays < RESULT_GUESS_DAYS;
 
@@ -143,6 +149,7 @@ export function Result() {
         <Card aria-labelledby="result-hours">
           <h2 id="result-hours">{t('first-run.result.hoursTitle')}</h2>
           <p>{t(guess ? 'first-run.result.hoursGuess' : 'first-run.result.hours', { lo: r.hours.lo, hi: r.hours.hi })}</p>
+          {goalState && <GoalState kind={goalState} />}
           <p>{goal}</p>
         </Card>
       </div>

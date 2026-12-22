@@ -1,0 +1,12 @@
+/* the state word sits on its own line above the sentence; ink, never the on-track or warning colour alone */
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.icon {
+  flex: none;
+}

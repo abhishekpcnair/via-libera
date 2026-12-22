@@ -394,7 +394,7 @@ describe('About', () => {
     expect(screen.getByText(/It is not affiliated with, or approved by, the Ministero delle Infrastrutture e dei Trasporti/)).toBeTruthy();
     expect(screen.getByText(/taken from the open project Ed0ardo\/QuizPatenteB \(MIT licence\)/)).toBeTruthy();
     expect(screen.getByText(/written for this app with AI assistance and checked on samples/)).toBeTruthy();
-    expect(await screen.findByText(/When we last checked \((18 December|December 18)\) it was not yet in use/)).toBeTruthy();
+    expect(await screen.findByText(/When we last checked \((18 December 20\d\d|December 18, 20\d\d)\) it was not yet in use/)).toBeTruthy();
     // no Windows app before v0.6, so no sentence about its update check; the web host is named (D-27 amended)
     expect(screen.queryByText(/The Windows app asks GitHub/)).toBeNull();
     // About keeps the summary and the link; the host and the rest are on Privacy only (v05-r2 review)

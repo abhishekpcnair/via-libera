@@ -69,6 +69,8 @@ const goal = (over: Partial<GoalStatus> = {}): GoalStatus => ({
   needMinutes: null,
   moveTo: null,
   studied: null,
+  firstGuess: false,
+  startsToday: false,
   kept: false,
   ...over,
 });
@@ -173,11 +175,23 @@ describe('Mistakes', () => {
     expect(screen.getByRole('button', { name: 'Practise 20 of these mistakes' })).toBeTruthy();
   });
 
-  it('empty state', async () => {
+  it('empty state: one action, a first practice block (US-11, w4-r1 B3)', async () => {
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [] });
     render(<Mistakes />);
     expect(await screen.findByText('No mistakes yet. They appear here after your first practice.')).toBeTruthy();
     expect(screen.queryByText(/learned/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start a practice block' }).className).toMatch(/outlined/);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('every mistake learned: no "No mistakes yet", and "Practise more" (w4-r1 B3)', async () => {
+    h.getMistakes.mockResolvedValue({ learned: 4, dueToday: 0, groups: [] });
+    render(<Mistakes />);
+    expect(await screen.findByText('4 learned')).toBeTruthy();
+    expect(screen.getByText('No open mistakes. New ones appear here after practice.')).toBeTruthy();
+    expect(screen.queryByText(/No mistakes yet/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Practise more' }));
+    expect(location.hash).toBe('#/practice');
   });
 
   it('error state with Try again reloads', async () => {
@@ -367,6 +381,70 @@ describe('Progress', () => {
     expect(await screen.findByText(`At this pace you are ready between ${fmtDate('2027-03-10')} and ${fmtDate('2027-04-02')}.`)).toBeTruthy();
   });
 
+  it('goal: before 5 study days the window "could be" so; from today it gives its end only', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ firstGuess: true }));
+    render(<Progress />);
+    expect(await screen.findByText(`At this pace you could be ready between ${fmtDate('2027-03-10')} and ${fmtDate('2027-04-02')}.`)).toBeTruthy();
+    cleanup();
+    h.getGoalStatus.mockResolvedValue(goal({ startsToday: true }));
+    render(<Progress />);
+    expect(await screen.findByText(`At this pace you are ready by about ${fmtDate('2027-04-02')}.`)).toBeTruthy();
+  });
+
+  it('on track: tick and "On track" before the sentence, no card (D-49)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'onTrack', examDate: '2027-04-20' }));
+    render(<Progress />);
+    expect(await screen.findByText(`Your date, ${fmtDate('2027-04-20')}, looks reachable.`)).toBeTruthy();
+    expect(document.querySelector('[data-goal-state="onTrack"]')?.textContent).toBe('On track');
+    expect(screen.queryByRole('button', { name: 'Keep my plan' })).toBeNull();
+  });
+
+  for (const lang of ['en', 'it'] as const)
+    it(`tight (${lang}): its own sentence, clock and state word, minutes option first, move, keep (D-49, w4-r1 B1 B2)`, async () => {
+      setLang(lang);
+      h.getProgress.mockResolvedValue(progress());
+      h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', minutes: 60, examDate: '2027-02-26', needMinutes: 65, moveTo: '2027-03-05' }));
+      h.setPrefs.mockResolvedValue({});
+      render(<Progress />);
+      const date = fmtDate('2027-02-26', lang);
+      const text =
+        lang === 'en'
+          ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
+          : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`;
+      expect(await screen.findByText(text)).toBeTruthy();
+      // never the not-reachable sentence, never an on-track word
+      expect(document.body.textContent).not.toMatch(lang === 'en' ? /will not be ready|reachable|on track/i : /non sarai pronto|raggiungibile|in linea/i);
+      const state = document.querySelector('[data-goal-state="tight"]')!;
+      expect(state.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
+      expect(state.querySelector('svg')).toBeTruthy();
+      const opts = screen.getAllByRole('button').filter((b) => /outlined/.test(b.className));
+      expect(opts.map((b) => b.textContent)).toEqual(
+        lang === 'en'
+          ? ['Study 65 minutes a day', `Ask to move your exam to about ${fmtDate('2027-03-05', lang)}`]
+          : ['Studia 65 minuti al giorno', `Chiedi di spostare l'esame verso il ${fmtDate('2027-03-05', lang)}`],
+      );
+      fireEvent.click(opts[0]!);
+      await waitFor(() => expect(h.setPrefs).toHaveBeenCalledWith({ minutes: 65 }));
+      expect(screen.getByRole('button', { name: lang === 'en' ? 'Keep my plan' : 'Tieni il mio piano' })).toBeTruthy();
+    });
+
+  it('tight and not reachable differ by icon and word (D-49)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`);
+    const behind = document.querySelector('[data-goal-state="behind"]')!;
+    expect(behind.textContent).toBe('Not reachable');
+    const behindIcon = behind.querySelector('svg')!.innerHTML;
+    cleanup();
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    await screen.findByText(/is tight/);
+    expect(document.querySelector('[data-goal-state="tight"] svg')!.innerHTML).not.toBe(behindIcon);
+  });
+
   it('goal warning when behind: study more, move the date, keep my plan', async () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(
@@ -392,6 +470,17 @@ describe('Progress', () => {
     render(<Progress />);
     expect(await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Keep my plan' })).toBeNull();
+    // the collapsed line keeps its state, and the options stay one link away (w4-r1 review)
+    expect(document.querySelector('[data-goal-state="behind"]')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change the date or minutes' }).getAttribute('href')).toBe('#/settings');
+  });
+
+  it('after Keep my plan a tight date still says tight (D-49)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', kept: true }));
+    render(<Progress />);
+    expect(await screen.findByText(`Your date, ${fmtDate('2027-03-12')}, is tight. At 30 minutes a day you may not be ready in time.`)).toBeTruthy();
+    expect(document.querySelector('[data-goal-state="tight"]')).toBeTruthy();
   });
 
   it('date passed offers a new date', async () => {

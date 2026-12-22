@@ -99,11 +99,18 @@ export function fmtDate(day: string | number, l: Lang = lang): string {
   return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long' }).format(d);
 }
 
+/** "22 December 2026" / "22 dicembre 2026": a date read long after it was written (About's list check, D-17). */
+export function fmtDateYear(day: string | number, l: Lang = lang): string {
+  const d = typeof day === 'number' ? new Date(day) : new Date(`${day}T12:00:00`);
+  return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+}
+
 export interface Translator {
   t: (key: Key, params?: Params) => string;
   lang: Lang;
   fmtNumber: (n: number) => string;
   fmtDate: (day: string | number) => string;
+  fmtDateYear: (day: string | number) => string;
 }
 
 /** The translator for the current language (stable until the language changes); the component re-renders on a switch. */
@@ -115,6 +122,7 @@ export function useT(): Translator {
       lang: l,
       fmtNumber: (n: number) => fmtNumber(n, l),
       fmtDate: (day: string | number) => fmtDate(day, l),
+      fmtDateYear: (day: string | number) => fmtDateYear(day, l),
     }),
     [l],
   );

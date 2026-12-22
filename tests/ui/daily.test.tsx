@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GoalStatus, MockDebriefView, SessionView, TodayExtras, TodayStep, TodayView } from '../../src/app/api';
-import { setLang } from '../../src/i18n/t';
+import { fmtDate, setLang } from '../../src/i18n/t';
 import { Debrief } from '../../src/ui/screens/Debrief';
 import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
 import { Session } from '../../src/ui/screens/Session';
@@ -122,7 +122,10 @@ function sessionView(over: Partial<SessionView> = {}): SessionView {
 }
 
 function goal(over: Partial<GoalStatus> = {}): GoalStatus {
-  return { kind: 'noDate', minutes: 30, examDate: null, lo: null, hi: null, needMinutes: null, moveTo: null, studied: null, kept: false, ...over };
+  return {
+    kind: 'noDate', minutes: 30, examDate: null, lo: null, hi: null, needMinutes: null, moveTo: null, studied: null, firstGuess: false, startsToday: false, kept: false,
+    ...over,
+  };
 }
 
 function extras(over: Partial<TodayExtras> = {}): TodayExtras {
@@ -178,6 +181,8 @@ describe('Today', () => {
     render(<Today />);
     await flush();
     expect(screen.getByText('2 steps, about 30 minutes')).toBeTruthy();
+    // a full stop also without the check line (w4-r1 review)
+    expect(screen.getByText('2 steps, about 30 minutes').parentElement?.textContent).toBe('2 steps, about 30 minutes.');
     const route = screen.getByRole('list', { name: "Today's steps" });
     const items = within(route).getAllByRole('listitem');
     expect(items).toHaveLength(3);
@@ -398,6 +403,47 @@ describe('Today', () => {
     // the step keeps the one filled button
     expect(screen.getByRole('button', { name: 'Start' }).className).toMatch(/filled/);
     expect(study.className).not.toMatch(/filled/);
+  });
+
+  for (const lang of ['en', 'it'] as const)
+    it(`tight date (${lang}): tight sentence and state, minutes option first, above the route (D-49, w4-r1 B1 B2)`, async () => {
+      setLang(lang);
+      m.getToday.mockResolvedValue(todayView([step({})]));
+      m.getTodayExtras.mockResolvedValue(
+        extras({ notice: 'goal', goal: goal({ kind: 'tight', minutes: 60, examDate: '2027-02-26', needMinutes: 65, moveTo: '2027-03-05' }) }),
+      );
+      render(<Today />);
+      await flush();
+      const card = screen.getByRole('complementary', { name: lang === 'en' ? 'Notice' : 'Avviso' });
+      const date = fmtDate('2027-02-26', lang);
+      expect(
+        within(card).getByText(
+          lang === 'en'
+            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`,
+        ),
+      ).toBeTruthy();
+      expect(card.textContent).not.toMatch(/will not be ready|non sarai pronto/);
+      expect(card.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
+      const opts = within(card).getAllByRole('button');
+      expect(opts[0]?.textContent).toBe(lang === 'en' ? 'Study 65 minutes a day' : 'Studia 65 minuti al giorno');
+      expect(opts[1]?.textContent).toMatch(lang === 'en' ? /^Ask to move your exam to about/ : /^Chiedi di spostare l'esame/);
+      // in view on a long day: before the route in the page order
+      const route = screen.getByRole('list');
+      expect(card.compareDocumentPosition(route) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+  it('two review blocks are named part 1 of 2 and part 2 of 2 (w4-r1 review)', async () => {
+    m.getToday.mockResolvedValue(
+      todayView([
+        step({ id: 'rev0', kind: 'due', reason: 'due', topic: null, part: { n: 1, of: 2 } }),
+        step({ id: 'rev1', kind: 'due', reason: 'due', topic: null, state: 'later', part: { n: 2, of: 2 } }),
+      ]),
+    );
+    render(<Today />);
+    await flush();
+    expect(screen.getByRole('heading', { name: 'Mistakes to review, part 1 of 2' })).toBeTruthy();
+    expect(screen.getByText('Mistakes to review, part 2 of 2')).toBeTruthy();
   });
 
   it('goal warning when the date has passed: one way to set a new date', async () => {

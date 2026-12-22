@@ -40,8 +40,10 @@ test('a full journey makes no third-party request @smoke', async ({ page, contex
   await expect(page.getByRole('link', { name: 'Download the installer' })).toHaveCount(0);
   await page.getByRole('link', { name: 'About Via Libera' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
-  // the build carries its real version (About, error card and the prefilled GitHub report), never "dev"
-  await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+  // the build carries its real version (About, error card and the prefilled GitHub report), never "dev"; an untagged
+  // build (package.json 0.0.0) says so (D-50)
+  await expect(page.getByText(/^(Version \d+\.\d+\.\d+|Development build)$/)).toBeVisible();
+  await expect(page.getByText('Version 0.0.0')).toHaveCount(0);
   await expect(page.getByText('Version dev')).toHaveCount(0);
   await page.getByRole('link', { name: 'All licences and libraries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Licences' })).toBeVisible();

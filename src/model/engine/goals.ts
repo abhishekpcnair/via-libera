@@ -111,21 +111,34 @@ export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Mat
  *  named in a DECISIONS entry before the run. */
 export const NOT_REACHABLE_K = 1.3;
 const isIsoDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z'));
+/** A move of the exam date shorter than this is not worth a call to the driving school (w4-r1 SME review, D-50). */
+export const MIN_MOVE_DAYS = 7;
 /** Reachability is judged on the top of the hours range (with the far-date margin) and the effective minutes.
  *  A date that is not on track is "not reachable" or "tight" (D-49); the on-track test itself is unchanged.
- *  One or two options, never zero. */
+ *  With no date the window ends on the first day that passes that same test, so a date on or after the end of the
+ *  window is always shown on track (D-50). One or two options, never zero. */
 export function planGoal(g: GoalInput): GoalStatus {
   const eff = Number.isFinite(g.effective) ? Math.max(1, g.effective) : 1,
-    daysFor = (h: number) => Math.ceil((h * 60) / eff);
+    daysFor = (h: number) => Math.ceil((h * 60) / eff),
+    fits = (L: number) => g.hours.hi * 60 * farMargin(L) <= L * eff,
+    // the test only gets easier with more days (the margin grows slower than the days and is capped), so the first
+    // day that fits is found by walking forward; the margin is capped at FAR.max, so one exists by then
+    cap = Math.max(FAR.start + FAR.per * (FAR.max - 1), FAR.max * daysFor(g.hours.hi)) + 1,
+    firstFit = (from: number) => {
+      let L = Math.max(0, from);
+      while (!fits(L) && L < cap) L++;
+      return L;
+    };
   // a date that cannot be read is no date: the status must never throw into the screen
-  if (!g.examDate || !isIsoDay(g.examDate)) return { kind: 'noDate', lo: addDay(g.today, daysFor(g.hours.lo)), hi: addDay(g.today, daysFor(g.hours.hi)) };
+  if (!g.examDate || !isIsoDay(g.examDate)) {
+    const lo = daysFor(g.hours.lo);
+    return { kind: 'noDate', lo: addDay(g.today, lo), hi: addDay(g.today, Math.max(lo, firstFit(daysFor(g.hours.hi)))) };
+  }
   if (g.examDate < g.today) return { kind: 'past', date: g.examDate };
-  const left = daysFrom(g.today, g.examDate),
-    fits = (L: number) => g.hours.hi * 60 * farMargin(L) <= L * eff;
+  const left = daysFrom(g.today, g.examDate);
   if (fits(left)) return { kind: 'onTrack', date: g.examDate };
-  // the first later date that fits (the margin is capped, so one exists by 3 × the plain days)
-  let move = Math.max(left + 1, daysFor(g.hours.hi));
-  while (!fits(move) && move < 3 * daysFor(g.hours.hi) + 1) move++;
+  // the first later date that fits, and at least a week later
+  const move = Math.max(left + MIN_MOVE_DAYS, firstFit(Math.max(left + 1, daysFor(g.hours.hi))));
   // exactly NOT_REACHABLE_K × the time left is tight
   const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
   const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, move) };

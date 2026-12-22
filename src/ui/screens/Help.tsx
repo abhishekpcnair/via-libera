@@ -82,7 +82,7 @@ function WindowsApp() {
     <Card aria-labelledby="help-windows">
       <h2 id="help-windows">{t(published ? 'settings.help.windows' : 'settings.help.windowsWeb')}</h2>
 
-      <section className={styles.part} aria-labelledby={published ? 'help-install' : 'help-windows'}>
+      <section className={styles.part} aria-labelledby={published ? 'help-install' : undefined}>
         {published && (
           <h3 id="help-install" className={styles.h3}>
             {t('settings.help.installTitle')}

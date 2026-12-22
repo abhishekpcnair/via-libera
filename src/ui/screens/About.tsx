@@ -15,7 +15,7 @@ import styles from './About.module.css';
 import { ExternalLink } from './Help';
 
 export function About() {
-  const { t, fmtDate } = useT();
+  const { t, fmtDateYear } = useT();
   const [info, setInfo] = useState<AboutInfo | null>(null);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function About() {
         <h2 id="about-sources">{t('settings.about.sources')}</h2>
         <p>{t('settings.about.list')}</p>
         <p aria-busy={info === null || undefined}>
-          {checked ? t('settings.about.newList', { date: fmtDate(checked) }) : t('settings.about.newListNoDate')}
+          {checked ? t('settings.about.newList', { date: fmtDateYear(checked) }) : t('settings.about.newListNoDate')}
         </p>
         <p>{t('settings.about.quota')}</p>
       </Card>
@@ -102,7 +102,12 @@ export function About() {
         </p>
       </Card>
 
-      {info && <p className={styles.meta}>{t('settings.about.version', { version: info.version })}</p>}
+      {/* an untagged build has no real number (package.json 0.0.0, or dev): say so rather than "Version 0.0.0" */}
+      {info && (
+        <p className={styles.meta}>
+          {/^(0\.0\.0|dev)$/.test(info.version) ? t('settings.about.devBuild') : t('settings.about.version', { version: info.version })}
+        </p>
+      )}
     </Page>
   );
 }

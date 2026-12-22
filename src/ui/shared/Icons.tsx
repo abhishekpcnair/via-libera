@@ -42,3 +42,13 @@ export function GearIcon({ size = 22, className }: IconProps) {
     </svg>
   );
 }
+
+export function WarningIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M10 2.8L18 16.8H2z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M10 8v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="10" cy="14.4" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}

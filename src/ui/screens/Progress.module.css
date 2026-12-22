@@ -345,3 +345,10 @@
   line-height: 1;
   color: var(--ink-3);
 }
+
+/* "Change the date or minutes" after "Keep my plan": a 44px text link to Settings */
+.change {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}

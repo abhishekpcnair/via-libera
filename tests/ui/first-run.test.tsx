@@ -420,13 +420,32 @@ describe('Result', () => {
   });
 
   it('labels an early end "A first guess" and handles no weak topic and a date', async () => {
-    h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], goal: { kind: 'hard' } }));
+    h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], goal: { kind: 'hard', date: '2027-03-12' } }));
     render(<Result />);
     expect(await screen.findByText('A first guess')).toBeTruthy();
     expect(screen.getByText(/Finish the check for a better one\./)).toBeTruthy();
     expect(screen.getByText('No clear weak topic yet.')).toBeTruthy();
-    expect(screen.getByText('Your date looks hard to reach. We will check again after a few days of study.')).toBeTruthy();
+    const date = fmtDate('2027-03-12'); // the nbsp is normalized to a space by the matcher
+    expect(screen.getByText(`At 30 minutes a day you will not be ready by ${date}. We will check again after a few days of study.`)).toBeTruthy();
+    expect(document.querySelector('[data-goal-state="behind"]')?.textContent).toBe('Not reachable');
   });
+
+  for (const lang of ['en', 'it'] as const)
+    it(`a tight date (${lang}) gets the tight sentence and state, never the on-track one (D-49, w4-r1 B1)`, async () => {
+      setLang(lang);
+      h.getCheckResult.mockResolvedValue(result({ minutes: 60, goal: { kind: 'tight', date: '2027-02-26' } }));
+      render(<Result />);
+      const date = fmtDate('2027-02-26', lang);
+      expect(
+        await screen.findByText(
+          lang === 'en'
+            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`,
+        ),
+      ).toBeTruthy();
+      expect(document.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
+      expect(document.body.textContent).not.toMatch(/looks reachable|sembra raggiungibile/);
+    });
 
   it('shows no number below 25 answers', async () => {
     h.getCheckResult.mockResolvedValue(result({ ready: false, early: true, answered: 12 }));

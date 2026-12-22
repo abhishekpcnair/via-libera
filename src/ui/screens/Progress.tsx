@@ -1,16 +1,17 @@
 // Progress (UI-SPEC 5.10, 5.11): (1) the road with six stops, the current one marked with a tick-and-label cue;
-// (2) goal status, one sentence that always tells the truth, with the goal warning card when behind;
+// (2) goal status, one sentence that always tells the truth, with the goal card when tight or not reachable (D-49);
 // (3) mock chart, errors per handed-in mock against a line at 3; (4) topic bars, weakest first.
 // One filled button: "Go to today's plan". No pass-% headline anywhere.
-import { useState } from 'react';
-import { api, chaptersWithRules, getGoalStatus, keepGoalPlan, type GoalStatus, type ProgressView } from '../../app/api';
+import { api, chaptersWithRules, getGoalStatus, type GoalStatus, type ProgressView } from '../../app/api';
 import { go, pathOf } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { TickIcon } from '../shared/Icons';
+import { GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
+import { dateSentence, GoalCard } from './GoalCard';
 import styles from './Progress.module.css';
 import shared from './Review.module.css';
 import { ReviewSkeleton, useReviewData } from './reviewShared';
@@ -80,15 +81,6 @@ function Road({ stops }: { stops: ProgressView['stops'] }) {
 
 function GoalBlock({ goal }: { goal: GoalStatus }) {
   const { t, fmtDate } = useT();
-  const [busy, setBusy] = useState(false);
-  const act = (f: () => Promise<unknown>) => async () => {
-    setBusy(true);
-    try {
-      await f();
-    } finally {
-      setBusy(false);
-    }
-  };
 
   let line: string;
   switch (goal.kind) {
@@ -99,61 +91,52 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
       line = t('review.goal.past');
       break;
     case 'onTrack':
-      line = t('review.goal.onTrack', { date: fmtDate(goal.examDate ?? '') });
-      break;
+    case 'tight':
     case 'behind':
-      line = t('review.goal.behind', { minutes: goal.minutes, date: fmtDate(goal.examDate ?? '') });
+      line = dateSentence(t, fmtDate, goal) ?? '';
       break;
     case 'noDate':
+      // the window ends on the first day that passes the on-track test (D-50); before 5 study days "could be"
       line =
         goal.lo && goal.hi
-          ? t('review.goal.noDate', { lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
+          ? goal.startsToday || goal.lo === goal.hi
+            ? t(goal.firstGuess ? 'review.goal.noDateByGuess' : 'review.goal.noDateBy', { hi: fmtDate(goal.hi) })
+            : t(goal.firstGuess ? 'review.goal.noDateGuess' : 'review.goal.noDate', { lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
           : t('review.goal.noDateYet');
       break;
   }
   const pace = goal.studied !== null ? <p>{t('review.goal.pace', { planned: goal.minutes, actual: goal.studied })}</p> : null;
+  const notOnTrack = goal.kind === 'tight' || goal.kind === 'behind';
+  const state = goal.kind === 'onTrack' || notOnTrack ? <GoalState kind={goal.kind as GoalStateKind} /> : null;
 
-  const warn = goal.kind === 'past' || (goal.kind === 'behind' && !goal.kept);
   return (
     <section className={styles.section} aria-labelledby="progress-goal">
       <h2 id="progress-goal">{t('review.goal.title')}</h2>
-      {warn ? (
+      {goal.kind === 'past' ? (
         <Card tone="check" as="div" className={styles.warning}>
           <p className={styles.goalLine}>{line}</p>
           {pace}
-          {goal.kind === 'past' ? (
-            <div className={shared.actions}>
-              <Button variant="outlined" onClick={() => go('/settings')}>
-                {t('review.goal.setDate')}
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className={shared.actions}>
-                {goal.needMinutes !== null && (
-                  <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ minutes: goal.needMinutes as number }))}>
-                    {t('review.goal.study', { minutes: goal.needMinutes })}
-                  </Button>
-                )}
-                {goal.moveTo && (
-                  <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
-                    {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
-                  </Button>
-                )}
-              </div>
-              {goal.moveTo && <p className={styles.helper}>{t('review.goal.moveHelp')}</p>}
-              <div>
-                <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)}>
-                  {t('review.goal.keep')}
-                </Button>
-              </div>
-            </>
-          )}
+          <div className={shared.actions}>
+            <Button variant="outlined" onClick={() => go('/settings')}>
+              {t('review.goal.setDate')}
+            </Button>
+          </div>
         </Card>
+      ) : notOnTrack && !goal.kept ? (
+        <GoalCard goal={goal as GoalStatus & { kind: 'tight' | 'behind' }} t={t} fmtDate={fmtDate} extra={pace} />
       ) : (
         <>
+          {state}
           <p className={styles.goalLine}>{line}</p>
           {pace}
+          {/* after "Keep my plan" the line keeps its state; the options stay one tap away in Settings */}
+          {notOnTrack && (
+            <p>
+              <a href="#/settings" className={styles.change}>
+                {t('review.goal.change')}
+              </a>
+            </p>
+          )}
         </>
       )}
     </section>

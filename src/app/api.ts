@@ -21,6 +21,7 @@ import {
   errorDist,
   hash32,
   meanSeconds,
+  farMargin,
   planGoal,
   seededRng,
   studyDays as engineStudyDays,
@@ -98,6 +99,8 @@ export interface TodayStep {
   answered: number;
   /** For a mock in progress: ms left on the clock. */
   msLeft: number | null;
+  /** Mistakes to review split over more than one block: this block's place ("part 1 of 2"). */
+  part?: { n: number; of: number };
 }
 
 export interface TodayView {
@@ -996,6 +999,17 @@ export const api: Api = {
         msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,
       });
     });
+    // two review blocks get "part 1 of 2", so two steps never carry the same name (w4-r1 review)
+    const dues = steps.filter((s) => s.kind === 'due');
+    if (dues.length > 1) dues.forEach((s, k) => (s.part = { n: k + 1, of: dues.length }));
+    // after a long break the due mistakes come before the mock (w4-r1 SME review): the mock then measures the
+    // learner after the reviews, not after the gap
+    const mockAt = steps.findIndex((s) => s.kind === 'mock' && s.state !== 'done' && s.answered === 0 && s.msLeft === null);
+    if (mockAt >= 0 && dues.length && idleBefore(today) >= IDLE_WELCOME_DAYS) {
+      const [mock] = steps.splice(mockAt, 1);
+      const lastDue = steps.reduce((k, s, i) => (s.kind === 'due' ? i : k), -1);
+      steps.splice(Math.max(mockAt, lastDue + 1), 0, mock!);
+    }
     const next = steps.find((s) => s.state !== 'done');
     if (next) next.state = 'next';
     const left = steps.filter((s) => s.state !== 'done');
@@ -1121,10 +1135,14 @@ export const api: Api = {
 
   async getProgress() {
     const d = derived();
-    const stops = d.miles.map((x, i, all) => {
-      const cur = all.findIndex((y) => !y.done);
-      return { id: x.id, state: x.done ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const), progress: x.progress };
-    });
+    // the road reads in order: stops are ticked only up to "You are here". A later stop already reached on its own
+    // stays open until the ones before it are done (w4-r1 review: "Mistakes under control" ticked before "Trap words")
+    const cur = d.miles.findIndex((y) => !y.done);
+    const stops = d.miles.map((x, i) => ({
+      id: x.id,
+      state: cur === -1 || i < cur ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const),
+      progress: x.progress,
+    }));
     const per = B.chapters.map(() => ({ right: 0, total: 0 }));
     for (const e of events) {
       if (e.mode === 'r' || e.mode === 's' || e.mode === 'k') continue;
@@ -1499,8 +1517,13 @@ export interface CheckResultView {
   /** Study days so far; before 5 the hours line is "a first guess" (D-05). */
   studyDays: number;
   minutes: number;
-  /** Goal sentence: no date → the ready window (YYYY-MM-DD); with a date → reachable or hard. */
-  goal: { kind: 'noDate'; from: string; to: string } | { kind: 'reachable' } | { kind: 'hard' } | { kind: 'past' };
+  /** Goal sentence: no date → the ready window (YYYY-MM-DD); with a date → on track, tight or not reachable (D-49). */
+  goal:
+    | { kind: 'noDate'; from: string; to: string }
+    | { kind: 'reachable' }
+    | { kind: 'tight'; date: string }
+    | { kind: 'hard'; date: string }
+    | { kind: 'past' };
 }
 
 const CHECK_WEAK_MIN = 3;
@@ -1575,7 +1598,8 @@ export async function getCheckResult(): Promise<CheckResultView> {
         ? { kind: 'past' }
         : status.kind === 'onTrack'
           ? { kind: 'reachable' }
-          : { kind: 'hard' };
+          : // D-49: a tight first-run result gets the tight sentence, never the on-track one
+            { kind: status.state === 'tight' ? 'tight' : 'hard', date: status.date };
 
   const answered = mine.length;
   const done = prefs.checkState === 'done';
@@ -1676,21 +1700,27 @@ export async function hideWhy(qid: string): Promise<void> {
 
 /** Goal status for Progress (and the goal warning card). Dates are YYYY-MM-DD. */
 export interface GoalStatus {
-  /** ready: every stop reached; past: the exam date has passed; onTrack / behind: a date is set; noDate: no date yet. */
-  kind: 'ready' | 'past' | 'onTrack' | 'behind' | 'noDate';
+  /** ready: every stop reached; past: the exam date has passed; noDate: no date yet. With a date: onTrack, tight or
+   *  behind (not reachable), the three states of D-49. Tight is never shown or counted as on track. */
+  kind: 'ready' | 'past' | 'onTrack' | 'tight' | 'behind' | 'noDate';
   /** Minutes a day in Settings. */
   minutes: number;
   examDate: string | null;
   /** Ready range at the current pace. */
   lo: string | null;
   hi: string | null;
-  /** behind: minutes a day needed to be ready by the date, rounded up to 5; null when over 120 or not higher. */
+  /** tight / behind: minutes a day that pass the on-track test by the date, rounded up to 5 (the engine's options,
+   *  from the top of the hours range with the far-date margin); null when over 120 (D-09, D-49). */
   needMinutes: number | null;
-  /** behind: a date to ask the driving school for. */
+  /** tight / behind: a date to ask the driving school for, at least a week after the exam date. */
   moveTo: string | null;
+  /** Before 5 study days the window is a first guess ("could be ready"). */
+  firstGuess: boolean;
+  /** noDate: the window starts today, so the sentence gives its end only ("ready by about {hi}"). */
+  startsToday: boolean;
   /** Measured minutes a day; set only after 5 study days when it is below the plan (D-09). */
   studied: number | null;
-  /** behind, and "Keep my plan" chosen under 7 days ago with the gap not grown by 10 minutes a day or more. */
+  /** tight / behind, and "Keep my plan" chosen under 7 days ago with the gap not grown by 10 minutes a day or more. */
   kept: boolean;
 }
 
@@ -1714,6 +1744,8 @@ function reviewGoal(): GoalStatus & { gap: number } {
     needMinutes: null as number | null,
     moveTo: null as string | null,
     studied: null as number | null,
+    firstGuess: g.hours.firstGuess,
+    startsToday: false,
     kept: false,
     gap: 0,
   };
@@ -1726,19 +1758,22 @@ function reviewGoal(): GoalStatus & { gap: number } {
   if (win.kind === 'noDate') {
     base.lo = win.lo;
     base.hi = win.hi;
+    base.startsToday = win.lo <= today;
   }
   if (!prefs.examDate) return base;
   const left = daysBetween(today, prefs.examDate);
   if (left <= 0 || g.status.kind === 'past') return { ...base, kind: 'past' };
-  if (g.status.kind !== 'unreachable') return { ...base, kind: 'onTrack' };
-  const needed = Math.ceil((g.hours.hi * 60) / left / 5) * 5;
+  const st = g.status;
+  if (st.kind !== 'unreachable') return { ...base, kind: 'onTrack' };
+  // one calculation for the card and the gap: the on-track test of planGoal (top of the range, far-date margin)
+  const needed = Math.ceil((g.hours.hi * 60 * farMargin(left)) / left / 5) * 5;
   const gap = Math.max(0, needed - prefs.minutes);
   const kept = prefsDoc.goalKept as GoalKept | undefined;
   return {
     ...base,
-    kind: 'behind',
-    needMinutes: needed <= 120 && needed > prefs.minutes ? needed : null,
-    moveTo: g.status.moveTo,
+    kind: st.state === 'tight' ? 'tight' : 'behind',
+    needMinutes: st.addMinutes !== undefined ? st.effective + st.addMinutes : null,
+    moveTo: st.moveTo,
     kept: !!kept && daysBetween(kept.day, today) < 7 && gap - kept.gap < 10,
     gap,
   };
@@ -1952,6 +1987,13 @@ async function storageMayBeCleared(): Promise<boolean> {
   }
 }
 
+/** Days since the last study day before `today` (0 when there is none). */
+function idleBefore(today: string): number {
+  const before = engineStudyDays(engState().days).filter((d) => d < today);
+  const last = before[before.length - 1];
+  return last ? daysBetween(last, today) : 0;
+}
+
 /** Everything Today shows around the route: the pace line, "Welcome back" and the one notice. */
 export async function getTodayExtras(): Promise<TodayExtras> {
   const today = dayAt();
@@ -1977,7 +2019,7 @@ export async function getTodayExtras(): Promise<TodayExtras> {
   let notice: TodayNotice | null = null;
   // none on day one (the check counts toward day one)
   if (studyDays > 1 || (studyDays === 1 && days[0] !== today)) {
-    if ((goal.kind === 'past' || (goal.kind === 'behind' && !goal.kept)) && !snoozed('goal')) notice = 'goal';
+    if ((goal.kind === 'past' || ((goal.kind === 'behind' || goal.kind === 'tight') && !goal.kept)) && !snoozed('goal')) notice = 'goal';
     else if (!snoozed('backup')) {
       const firstAt = (await storageMayBeCleared()) ? 1 : BACKUP_FIRST_DAYS;
       const due = doc.lastBackup ? daysBetween(doc.lastBackup, today) >= BACKUP_EVERY_DAYS : before.length >= firstAt;

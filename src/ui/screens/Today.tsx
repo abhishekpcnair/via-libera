@@ -8,7 +8,6 @@ import {
   dismissTodayNotice,
   figuresReady,
   getTodayExtras,
-  keepGoalPlan,
   markBackupSaved,
   promptInstall,
   saveBackupFile,
@@ -28,6 +27,7 @@ import { Page } from '../shared/Page';
 import { RouteSteps, type RouteStep } from '../shared/RouteSteps';
 import { CHECK_MIN_RESULT } from './Check';
 import { FirstRunHint, holdHints, useCurrentHint } from './FirstRunHints';
+import { GoalCard } from './GoalCard';
 import { useRestored } from './restoredNote';
 import { Loading, reasonText, showSession } from './Session';
 import styles from './Today.module.css';
@@ -45,7 +45,7 @@ export function stepTitle(t: Translator['t'], s: TodayStep): string {
     case 'practice':
       return s.topic ? t('daily.step.practiceTopic', { topic: s.topic }) : t('step.practice');
     case 'due':
-      return t('step.due');
+      return s.part ? t('step.duePart', { n: s.part.n, total: s.part.of }) : t('step.due');
     case 'mock':
       return t('step.mock');
     case 'rules':
@@ -102,45 +102,23 @@ function useOfflineLine(): 'pending' | 'ready' | null {
 
 function GoalNotice({ goal }: { goal: GoalStatus }) {
   const { t, fmtDate } = useT();
-  const [busy, setBusy] = useState(false);
-  const act = (f: () => Promise<unknown>) => async () => {
-    setBusy(true);
-    try {
-      await f();
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (goal.kind === 'past')
+  if (goal.kind === 'tight' || goal.kind === 'behind')
     return (
-      <Card tone="check" as="aside" aria-label={t('daily.notice.label')} data-testid="notice-goal">
-        <p>{t('review.goal.past')}</p>
-        <div className={styles.actions}>
-          <Button variant="outlined" onClick={() => go('/settings')}>
-            {t('review.goal.setDate')}
-          </Button>
-        </div>
-      </Card>
+      <GoalCard
+        goal={goal as GoalStatus & { kind: 'tight' | 'behind' }}
+        t={t}
+        fmtDate={fmtDate}
+        as="aside"
+        label={t('daily.notice.label')}
+        testId="notice-goal"
+      />
     );
   return (
     <Card tone="check" as="aside" aria-label={t('daily.notice.label')} data-testid="notice-goal">
-      <p>{t('review.goal.behind', { minutes: goal.minutes, date: fmtDate(goal.examDate ?? '') })}</p>
+      <p>{t('review.goal.past')}</p>
       <div className={styles.actions}>
-        {goal.needMinutes !== null && (
-          <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ minutes: goal.needMinutes as number }))}>
-            {t('review.goal.study', { minutes: goal.needMinutes })}
-          </Button>
-        )}
-        {goal.moveTo && (
-          <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
-            {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
-          </Button>
-        )}
-      </div>
-      {goal.moveTo && <p className={styles.helper}>{t('review.goal.moveHelp')}</p>}
-      <div>
-        <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)}>
-          {t('review.goal.keep')}
+        <Button variant="outlined" onClick={() => go('/settings')}>
+          {t('review.goal.setDate')}
         </Button>
       </div>
     </Card>
@@ -321,6 +299,7 @@ export function Today() {
   const { view } = load;
   const left = view.steps.filter((s) => s.state !== 'done');
   const showNotice = hint === null && extras !== null;
+  const goalFirst = showNotice && extras.notice === 'goal';
   const offlineLine = offline && (
     <p className={styles.quiet} role="status">
       {offline === 'pending' ? t('daily.offline.pending') : t('daily.offline.ready')}
@@ -376,14 +355,10 @@ export function Today() {
         {welcome}
         <p className={styles.lead}>
           <span>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</span>
-          {view.checkToday && (
-            <>
-              {'.'}
-              {/* its own line, always: it stays clear of the floating Progress hint, and the page never moves when
-                  the hint opens or closes */}
-              <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>
-            </>
-          )}
+          {'.'}
+          {/* its own line, always: it stays clear of the floating Progress hint, and the page never moves when
+              the hint opens or closes */}
+          {view.checkToday && <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>}
         </p>
         {startError && (
           <div ref={errorRef}>
@@ -396,13 +371,15 @@ export function Today() {
             />
           </div>
         )}
+        {/* the goal notice sits under the step count, above the route, so it is in view on a long day (D-50) */}
+        {goalFirst && <NoticeSlot extras={extras} />}
         <RouteSteps steps={steps} />
         {extras?.pace && (
           <p className={styles.pace}>
             {t('daily.pace', { planned: extras.pace.planned, studied: extras.pace.studied, date: fmtDate(extras.pace.readyAround) })}
           </p>
         )}
-        {showNotice && <NoticeSlot extras={extras} />}
+        {showNotice && !goalFirst && <NoticeSlot extras={extras} />}
         {offlineLine}
       </div>
     </Page>

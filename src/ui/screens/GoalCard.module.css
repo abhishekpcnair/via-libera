@@ -1,0 +1,15 @@
+.card {
+  gap: var(--s-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.helper {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}

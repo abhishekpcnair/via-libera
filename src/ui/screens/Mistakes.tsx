@@ -2,6 +2,7 @@
 // rows by due date. "34 learned" at the top; one filled button "Practise due mistakes (12)".
 import { useLayoutEffect, useRef, useState } from 'react';
 import { api, figureSources, REVIEW_MAX, startReview, type MistakeRow, type MistakesView } from '../../app/api';
+import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -10,6 +11,7 @@ import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import styles from './Mistakes.module.css';
 import shared from './Review.module.css';
+import { coachNext } from './Practice';
 import { ReviewSkeleton, ReviewTabs, useReviewData } from './reviewShared';
 import { showSession } from './Session';
 
@@ -140,6 +142,20 @@ export function Mistakes() {
     }
   };
 
+  // empty list: the coach's next block, as on Words
+  const startBlock = async () => {
+    setBusy(true);
+    setStartError(null);
+    try {
+      const v = await coachNext();
+      if (v) showSession(v.id);
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Page title="screen.mistakes">
       <ReviewTabs current="mistakes" />
@@ -150,8 +166,24 @@ export function Mistakes() {
       {load.state === 'ready' && load.data.groups.length === 0 && (
         <>
           {load.data.learned > 0 && <p className={shared.lead}>{t('review.mistakes.learned', { count: load.data.learned })}</p>}
+          {/* one action in every state (US-11): a first block when nothing is practised yet, more practice once every
+              mistake is learned */}
           <Card>
-            <p>{t('review.mistakes.empty')}</p>
+            <p>{t(load.data.learned > 0 ? 'review.mistakes.emptyLearned' : 'review.mistakes.empty')}</p>
+            {startError && (
+              <ErrorCard message={t('review.startError')} safe actionLabel={t('common.tryAgain')} onAction={() => void startBlock()} details={startError} />
+            )}
+            <div className={shared.actions}>
+              {load.data.learned > 0 ? (
+                <Button variant="outlined" onClick={() => go('/practice')}>
+                  {t('review.mistakes.practiseMore')}
+                </Button>
+              ) : (
+                <Button variant="outlined" onClick={() => void startBlock()} disabled={busy}>
+                  {t('review.mistakes.startBlock')}
+                </Button>
+              )}
+            </div>
           </Card>
         </>
       )}
