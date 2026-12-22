@@ -15,13 +15,14 @@
   --fig-max: calc(100vh - 360px);
 }
 
-/* the statement area keeps at least three lines, so the answers below it do not jump between short statements; in a
-   tall window it also keeps the height of a figure beside the text (182px), so a figure does not move them (D-51) */
+/* the statement area keeps at least three lines, so the answers below it do not jump between short statements; it
+   also keeps the height of a figure beside the text (182px), so a figure does not move them, in the tall window (D-51)
+   and the short one (D-52) */
 .stage {
   min-height: calc(3 * var(--fs-statement) * var(--lh-read));
 }
 
-@media (min-height: 701px) and (min-width: 720px) {
+@media (min-width: 720px) {
   .stage {
     min-height: max(182px, calc(3 * var(--fs-statement) * var(--lh-read)));
   }

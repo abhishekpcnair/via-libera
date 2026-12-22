@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Review screens (UI-SPEC 5.9, 5.10, 5.11): Mistakes, Words, Progress. The facade is mocked; screens never import model or store.
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GoalStatus, MistakeRow, MistakesView, ProgressView, WordView } from '../../src/app/api';
@@ -504,6 +505,48 @@ describe('Progress', () => {
     await screen.findByRole('heading', { name: 'Your goal' });
     expect(document.activeElement?.tagName).toBe('H1');
   });
+
+  // w4-r3 B1 (D-52): the focused "Your goal" heading clears the sticky top bar when it is scrolled into view
+  it('the focusable "Your goal" heading gets the scroll margin that clears the top bar', async () => {
+    const base = readFileSync('src/styles/base.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = /main :is\(([^)]*)\)\s*\{\s*scroll-margin:\s*calc\(var\(--bar-h\) \+ var\(--s-5\)\)/.exec(base);
+    expect(rule, 'base.css has the top-bar scroll margin').toBeTruthy();
+    expect(rule![1]).toContain("[tabindex='-1']");
+    location.hash = '#/progress/goal';
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    const heading = await screen.findByRole('heading', { name: 'Your goal' });
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  // w4-r3 issues (D-52): a failed last mock is said next to a ready date, in en and it
+  for (const lang of ['en', 'it'] as const)
+    it(`a failed last mock adds a line under the ready date (${lang})`, async () => {
+      setLang(lang);
+      const line =
+        lang === 'en'
+          ? 'Your last mock was not passed. Pass one before you trust this date.'
+          : "L'ultima simulazione non è stata superata. Superane una prima di fidarti di questa data.";
+      h.getProgress.mockResolvedValue(progress({ mocks: [{ id: 'a', day: '2026-12-20', errors: 25 }] }));
+      h.getGoalStatus.mockResolvedValue(goal({ startsToday: true, firstGuess: true }));
+      render(<Progress />);
+      expect(await screen.findByText(line)).toBeTruthy();
+      cleanup();
+      // passed (3 errors or fewer): no line
+      h.getProgress.mockResolvedValue(progress({ mocks: [{ id: 'a', day: '2026-12-20', errors: 25 }, { id: 'b', day: '2026-12-21', errors: 3 }] }));
+      render(<Progress />);
+      await screen.findByRole('heading', { name: lang === 'en' ? 'Your goal' : 'Il tuo obiettivo' });
+      expect(screen.queryByText(line)).toBeNull();
+      cleanup();
+      // the tight card already warns: no second line
+      h.getProgress.mockResolvedValue(progress({ mocks: [{ id: 'a', day: '2026-12-20', errors: 25 }] }));
+      h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+      render(<Progress />);
+      await screen.findByRole('heading', { name: lang === 'en' ? 'Your goal' : 'Il tuo obiettivo' });
+      expect(screen.queryByText(line)).toBeNull();
+      setLang('en');
+    });
 
   // w4-r2 issues (D-51): the helper belongs to the move button only, and shares its row with "Keep my plan"
   it('goal card: the helper sits with the move button, not with the minutes button', async () => {

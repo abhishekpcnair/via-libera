@@ -48,6 +48,17 @@ async function startInView(page: Page): Promise<void> {
   expect(Math.abs(hb.x - m.x)).toBeLessThanOrEqual(1);
 }
 
+/** w4-r3 B1 (D-52): the focused goal heading is wholly below the sticky top bar, so the focus is not covered. */
+async function headingClearOfBar(page: Page, name: string): Promise<void> {
+  const heading = page.getByRole('heading', { name, exact: true });
+  await expect(heading).toBeInViewport();
+  // the scroll is instant (no smooth behaviour); give the effect one frame to run
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+  const bar = (await page.getByRole('banner').boundingBox())!;
+  const h = (await heading.boundingBox())!;
+  expect(h.y, `"${name}" starts below the ${Math.round(bar.y + bar.height)}px top bar`).toBeGreaterThanOrEqual(bar.y + bar.height);
+}
+
 const CASES = [
   // [exam date in days, minutes, the state a week later]
   // tight with the minutes option: the tallest card (two buttons and a two-line Italian sentence)
@@ -78,9 +89,13 @@ test.describe('goal card fit and options link @full', () => {
       noErrors();
     });
 
-  test('the Result of a date that is not on track opens the options on Progress', async ({ page }) => {
+  for (const size of [
+    { width: 1024, height: 640 },
+    { width: 1280, height: 800 },
+  ])
+  test(`the Result of a date that is not on track opens the options on Progress at ${size.width}x${size.height}`, async ({ page }) => {
     const noErrors = watchErrors(page);
-    await page.setViewportSize({ width: 1024, height: 640 });
+    await page.setViewportSize(size);
     await page.clock.install();
     await welcome(page, 'en');
     await setup(page, { examDate: daysAhead(14), minutes: 30 });
@@ -92,10 +107,17 @@ test.describe('goal card fit and options link @full', () => {
     await expect(page).toHaveURL(/#\/progress\/goal$/);
     const goal = page.getByRole('region', { name: 'Your goal' });
     await expect(goal.getByRole('heading', { name: 'Your goal' })).toBeFocused();
+    await headingClearOfBar(page, 'Your goal');
     await expect(goal.getByRole('button', { name: /^Ask to move your exam to about .+/ })).toBeInViewport();
     await expect(goal.getByRole('button', { name: 'Keep my plan' })).toBeVisible();
     // the Progress tab is the current one
     await expect(page.getByRole('banner').getByRole('link', { name: 'Progress', exact: true })).toHaveAttribute('aria-current', 'page');
+    // Italian: the same landing, "Il tuo obiettivo" clear of the bar too
+    await toItalian(page);
+    await page.goto(page.url().replace(/#.*$/, '#/today'));
+    await page.goto(page.url().replace(/#.*$/, '#/progress/goal'));
+    await expect(page.getByRole('heading', { name: 'Il tuo obiettivo' })).toBeFocused();
+    await headingClearOfBar(page, 'Il tuo obiettivo');
     noErrors();
   });
 });

@@ -12,7 +12,7 @@ export function Privacy() {
   return (
     <Page title="screen.privacy">
       <p>
-        <a className={styles.link} href="#/about">
+        <a className={`${styles.link} ${styles.back}`} href="#/about">
           {t('nav.backAbout')}
         </a>
       </p>

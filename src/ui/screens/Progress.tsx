@@ -80,7 +80,13 @@ function Road({ stops }: { stops: ProgressView['stops'] }) {
 
 // ---------- (2) goal status and warning (5.11) ----------
 
-function GoalBlock({ goal }: { goal: GoalStatus }) {
+/** The last handed-in mock had more errors than the exam allows (3). */
+function lastMockFailed(mocks: ProgressView['mocks']): boolean {
+  const last = mocks[mocks.length - 1];
+  return last !== undefined && last.errors > PASS_LINE;
+}
+
+function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean }) {
   const { t, fmtDate } = useT();
   const heading = useRef<HTMLHeadingElement>(null);
   const atGoal = useRoute().path === GOAL_PATH;
@@ -114,6 +120,9 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
       break;
   }
   const pace = goal.studied !== null ? <p>{t('review.goal.pace', { planned: goal.minutes, actual: goal.studied })}</p> : null;
+  // a ready date next to a failed mock reads as a promise: say the mock comes first (D-52)
+  const mockLine =
+    mockFailed && (goal.kind === 'onTrack' || goal.kind === 'noDate') ? <p data-testid="goal-mock-failed">{t('review.goal.mockFailed')}</p> : null;
   const notOnTrack = goal.kind === 'tight' || goal.kind === 'behind';
   const state = goal.kind === 'onTrack' || notOnTrack ? <GoalState kind={goal.kind as GoalStateKind} /> : null;
 
@@ -138,6 +147,7 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
         <>
           {state}
           <p className={styles.goalLine}>{line}</p>
+          {mockLine}
           {pace}
           {/* after "Keep my plan" the line keeps its state; the options stay one tap away in Settings */}
           {notOnTrack && (
@@ -337,7 +347,7 @@ export function Progress() {
               {t('review.today')}
             </Button>
           </div>
-          <GoalBlock goal={load.data.goal} />
+          <GoalBlock goal={load.data.goal} mockFailed={lastMockFailed(load.data.progress.mocks)} />
           <MockChart mocks={load.data.progress.mocks} />
           <TopicBars topics={load.data.progress.topics} rules={load.data.rules} />
         </>

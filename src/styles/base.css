@@ -83,8 +83,8 @@ a {
   outline-offset: 2px;
 }
 
-/* a control scrolled into view clears the sticky top bar */
-main :is(a, button, input, select, summary) {
+/* a control or a focused heading scrolled into view clears the sticky top bar (D-52: "Your goal" from the Result) */
+main :is(a, button, input, select, summary, [tabindex='-1']) {
   scroll-margin: calc(var(--bar-h) + var(--s-5)) 0 var(--s-4);
 }
 

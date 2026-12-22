@@ -419,6 +419,7 @@
   "review.goal.moveHelp": "Your driving school can tell you if this is possible.",
   "review.goal.keep": "Keep my plan",
   "review.goal.change": "Change the date or minutes",
+  "review.goal.mockFailed": "Your last mock was not passed. Pass one before you trust this date.",
   "review.chart.title": "Your mocks",
   "review.chart.empty": "Your first mock appears here.",
   "review.chart.line": "Dashed line: 3 errors, the most you can make and still pass.",

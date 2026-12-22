@@ -32,7 +32,7 @@ export function About() {
     <Page title="screen.about">
       {/* Help and About are reached from Settings: one way back besides the gear */}
       <p>
-        <a className={styles.link} href="#/settings">
+        <a className={`${styles.link} ${styles.back}`} href="#/settings">
           {t('nav.backSettings')}
         </a>
       </p>

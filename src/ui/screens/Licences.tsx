@@ -23,7 +23,7 @@ export function Licences() {
   return (
     <Page title="screen.licences">
       <p>
-        <a className={styles.link} href="#/about">
+        <a className={`${styles.link} ${styles.back}`} href="#/about">
           {t('nav.backAbout')}
         </a>
       </p>
