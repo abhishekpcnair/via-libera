@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Content pipeline: source bank -> content/ (quiz.json, lang/en/*, licence, sources, manifest).
-// Figures are our own drawings: content/fig/N.svg (committed, MIT) and content/fig/index.json (alt text and the SME
+// Figures are our own drawings: content/fig/N.svg (committed) and content/fig/index.json (alt text and the SME
 // check of each figure). The source PNGs (bank/img) are copied to content/img/ only for figures whose check is not
 // 'pass', as a local fallback. content/img/ is never committed and never listed in the manifest, so public builds
 // work with the SVGs alone; a figure with no SVG shows a text placeholder in the app.
@@ -211,7 +211,27 @@ writeJson('lang/en/why.json', why);
 writeJson('lang/en/gloss.json', gloss);
 cpSync(join(BANK, 'LICENSE-QuizPatenteB'), join(OUT, 'LICENSE-QuizPatenteB'));
 
+// D-17: the date of the SME's last check of the ministry list. Missing: a warning here, a failure with --strict
+// and in release builds (VL_RELEASE=1, vite.content.ts), so a release never shows an undated "not yet in use".
+let listCheck = null;
+if (existsSync(LIST_CHECK)) {
+  const lc = JSON.parse(readFileSync(LIST_CHECK, 'utf8'));
+  const okDate = typeof lc.checkedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lc.checkedOn);
+  const okSource = typeof lc.source === 'string' && lc.source.trim() !== '';
+  if (!okDate || !okSource) fail('content/list-check.json needs "checkedOn" (YYYY-MM-DD) and "source"');
+  listCheck = { listCheckedOn: lc.checkedOn, listCheckSource: lc.source.trim() };
+} else if (STRICT) {
+  fail('content/list-check.json is missing: the SME records the date and source of the last ministry list check (D-17)');
+} else {
+  console.warn('build-content: content/list-check.json is missing; About shows no check date (release builds fail)');
+}
 const checkCount = (k) => [...usedFigs].filter((f) => figs.figures[f]?.check === k).length;
+const d47 = figs.recheck?.d47;
+const figRecheck = d47
+  ? `- SME check against every statement that uses the figure: ${checkCount('pass')} passed as drawn, ${checkCount('fixed')} fixed and passed, ${checkCount('fail')} open.
+- SME re-check of the ${d47.figures} figures redrawn in D-47 (bundled Archivo, fixed text width), ${d47.date}: ${d47.statements} statements, no drawing contradicts an answer. See \`${d47.audit}\`.`
+  : `- SME check against every statement that uses the figure, before the text-width change of D-47: ${checkCount('pass')} passed as drawn, ${checkCount('fixed')} fixed and passed, ${checkCount('fail')} open.
+- The SME re-check of the 166 figures redrawn in D-47 (bundled Archivo, fixed text width) is open; it is not recorded in \`fig/index.json\` yet.`;
 const perChapter = quiz.chapters.map((c, i) => `- ${i} ${c.name}: ${quiz.q.filter((r) => r[COL.chapter] === i).length}`);
 writeFileSync(join(OUT, 'SOURCES.md'), `# Content sources
 
@@ -224,8 +244,8 @@ ${EDITION}.
 | File | What | Origin | Licence |
 |---|---|---|---|
 | \`quiz.json\` | ${quiz.q.length} true/false statements in Italian, ${quiz.chapters.length} chapters | github.com/Ed0ardo/QuizPatenteB, taken from the Ministry of Infrastructure and Transport list | MIT, see \`LICENSE-QuizPatenteB\` |
-| \`fig/*.svg\` | ${svgs.size} figures (signs and scenes) | Original drawings made for this project (the SME re-check of the 166 figures changed in D-47 is open) | Project licence (MIT) |
-| \`fig/index.json\` | Short Italian and English description of each figure, and its SME check | Written for this project | Project licence (MIT) |
+| \`fig/*.svg\` | ${svgs.size} figures (signs and scenes) | Original drawings made for this project; see Figures for the SME check | |
+| \`fig/index.json\` | Short Italian and English description of each figure, and its SME check | Written for this project | |
 | \`lang/en/meaning.json\` | English meaning of each statement | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
 | \`lang/en/gloss.json\` | Italian word to English gloss, ${Object.keys(gloss).length} words | Written for this project | Project licence (MIT) |
@@ -239,7 +259,7 @@ The ministry's own figure images are not in this repository. \`content/img/\` is
 
 ## Figures
 - ${svgs.size} SVGs for ${usedFigs.size} figures used by the bank; ${gaps.missingFigure.length} without an SVG (the app shows "Figure not available").
-- SME check against every statement that uses the figure: ${checkCount('pass')} passed as drawn, ${checkCount('fixed')} fixed and passed, ${checkCount('fail')} open.
+${figRecheck}
 - Local PNG fallback: ${fallback.length ? fallback.join(', ') : 'none'}.
 
 ## Verification
@@ -249,11 +269,10 @@ The ministry's own figure images are not in this repository. \`content/img/\` is
 
 ## Ministry sources
 - In use: "Patenti AB (italiano)", 26/09/2021, https://www.ilportaledellautomobilista.it/web/portale-automobilista/listati-quiz-patenti
-- Next list, not yet in use: circolare 19281 of 05/07/2024, https://www.mit.gov.it/normativa/circolare-protocollo-19281-del-05072024
+- ${listCheck ? `Next list: circolare 19281 of 05/07/2024. When last checked (${listCheck.listCheckedOn}) it was not yet in use` : 'A new list was published in 2024 (circolare 19281 of 05/07/2024). This content uses the 2021 list; no dated check of which list the exam uses is recorded'}, https://www.mit.gov.it/normativa/circolare-protocollo-19281-del-05072024
 
 ## Known risks
 - AI-assisted explanations may contain mistakes; the app has a "This explanation looks wrong" link.
-- Figure text (for example the word STOP) is SVG text in a generic sans-serif font, so letter shapes depend on the device.
 
 ## Rows per chapter
 ${perChapter.join('\n')}
@@ -286,20 +305,6 @@ const counts = {
   files: files.length,
   bytes,
 };
-// D-17: the date of the SME's last check of the ministry list. Missing: a warning here, a failure with --strict
-// and in release builds (VL_RELEASE=1, vite.content.ts), so a release never shows an undated "not yet in use".
-let listCheck = null;
-if (existsSync(LIST_CHECK)) {
-  const lc = JSON.parse(readFileSync(LIST_CHECK, 'utf8'));
-  const okDate = typeof lc.checkedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lc.checkedOn);
-  const okSource = typeof lc.source === 'string' && lc.source.trim() !== '';
-  if (!okDate || !okSource) fail('content/list-check.json needs "checkedOn" (YYYY-MM-DD) and "source"');
-  listCheck = { listCheckedOn: lc.checkedOn, listCheckSource: lc.source.trim() };
-} else if (STRICT) {
-  fail('content/list-check.json is missing: the SME records the date and source of the last ministry list check (D-17)');
-} else {
-  console.warn('build-content: content/list-check.json is missing; About shows no check date (release builds fail)');
-}
 // fallback: figure ids for which the app tries content/img/N.png first (it falls back to the SVG when absent)
 writeJson('manifest.json', { edition: EDITION, ...(listCheck ?? {}), counts, figures: { fallback: fallback.map(Number) }, gaps, files });
 
