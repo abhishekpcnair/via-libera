@@ -2,7 +2,7 @@
 
 # Via Libera: UI spec (agreed in round 1)
 
-Owner: UX. Updated to D-50 (22/12/2026); where this page and a later DECISIONS entry differ, the entry wins. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.
+Owner: UX. Updated to D-51 (22/12/2026); where this page and a later DECISIONS entry differ, the entry wins. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.
 
 ## 1. Direction
 
@@ -75,7 +75,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 - Column 720px, centred, on `--ground`. Cards on `--panel` with `--line` and `--r-3`.
 - **1280×800**: 48px top padding under the bar, 24px between cards, statements at `--fs-q`.
-- **Short layout (height ≤ 700px, e.g. 1024×640)**: 24px top padding, 16px between cards, statements at `--fs-q-short`, page titles at 24px, the road strip at 4px. This is the normal case in the Windows app (window 1100×680), so it is designed first.
+- **Short layout (height ≤ 700px, e.g. 1024×640)**: 24px top padding, 16px between cards, statements at `--fs-q-short`, page titles at 24px, the road strip at 4px. This is the normal case in the Windows app (window 1100×680), so it is designed first. Today's open step has 16px padding here, so its "Start" stays in view under the goal card (D-51).
 - **Narrow layout (width < 720px)**: one fluid column with 16px gutters, the figure above the statement, tabs wrap to a second row. No new components. Usable, not tuned (D-11). Under 600px Welcome adds one line: "Via Libera is made for a computer screen. It also works here."
 - **Fit rule**: before the answer, the statement, the figure and the answer buttons fit with no page scrolling at 1280×800 and 1024×640 at all 3 text sizes. If they cannot fit, the figure shrinks first (minimum **180px**), then the statement area scrolls; the buttons stay pinned. After the answer the page may scroll and "Next" stays pinned.
 - Pinning (session bar, answer buttons, dot grid, Next) applies only when the viewport is at least 560px high. Below that, and at 200% zoom, the page scrolls normally and nothing is clipped or covered.
@@ -121,12 +121,12 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
   3. "Likely weak so far" / "Probabili punti deboli": up to three chapters as rows with a bar each ("2 of 5 right"). A chapter is listed only with at least 3 answers and 2 wrong, in the engine's one ranking (D-44). With none: "No clear weak topic yet."
   4. Hours: "A first guess: 14 to 24 hours of study to be ready." No single number and no date before 5 study days.
   5. Goal sentence, one of (D-49, D-50):
-     - no date: "At 30 minutes a day you could be ready between 16 January and 21 March." The end is the first date that passes the on-track test.
+     - no date: "At 30 minutes a day: 16 January at the earliest. Today a date from 21 March on looks reachable. This narrows as you study." / "Con 30 minuti al giorno: non prima del 16 gennaio. Oggi una data dal 21 marzo in poi sembra raggiungibile. La stima si restringe man mano che studi." The far date is the first date that passes the on-track test: the safe date, not the forecast (D-51).
      - on track: state line (tick, "On track") and "Your date looks reachable."
-     - tight: state line (clock, "Tight") and "Your date, 26 February, is tight. At 30 minutes a day you may not be ready in time."
+     - tight: state line (clock, "Tight") and "Your date, 26 February, is tight. At 30 minutes a day you may not be ready in time. We will check again after a few days of study."
      - not reachable: state line (warning, "Not reachable") and "At 30 minutes a day you will not be ready by 12 March. We will check again after a few days of study."
      - date passed: "Your exam date has passed. You can set a new one in Settings."
-     No goal card and no options on this screen.
+     No goal card and no option buttons on this screen. Tight and not reachable end with one ink text link, "See your options on Progress" / "Vedi le opzioni in Progressi", that opens Progress at "Your goal" with focus on its heading, where the goal card carries the options the same day (D-51).
   6. Fixed lines: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni." and "At the exam, a blank answer counts as an error." / "All'esame, una risposta lasciata in bianco conta come errore."
 - **Primary**: "See today's plan" / "Vedi il piano di oggi". The hints appear on the next screen.
 - In the short layout, items 3 and 4 sit in two columns inside the 720px column.
@@ -134,14 +134,14 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.5 Today
 - **Purpose**: the daily route.
 - **Layout**: greeting line with what is left today ("3 steps, about 30 minutes."). On the day of the check, "The check counts toward today." on its own line under it (D-44, D-48). A numbered vertical route (the road, drawn as a line with stops). Only the next step is an open card: title, reason in one line, size ("10 statements, about 4 minutes"), and the filled button. Done steps collapse to a ticked line; later steps are closed lines in `--ink-3`.
-- **Reason line**: one sentence per reason code (section 6), no decimals. Example: "Right of way: your weakest topic. 2 questions in the exam."
+- **Reason line**: one sentence per reason code (section 6), no decimals. Example: "This costs you the most errors. About 2 questions in the exam."
 - **Step types**: practice block · due mistakes · mock · "Rules for this topic" (5.13) · "Take the knowledge check" (0 answers) or "Finish the check (12 of 60)" (D-45). Due mistakes split over two blocks are "Mistakes to review, part 1 of 2" and "part 2 of 2". After 7 or more idle days the due mistakes come before the mock (D-50).
-- On the day of the check the route starts with Result's weak topics in Result's order, the first called "Your weakest topic" (D-44).
+- On the day of the check the route starts with Result's weak topics in Result's order; the first one's reason is "This costs you the most errors." (D-44, D-51).
 - **Primary**: "Start" / "Inizia", or "Continue" / "Continua" when a step is half done (for a mock: "Continue: 12 minutes left").
 - **Empty (all done)**: "Done for today. See you tomorrow." with one outlined "Practise more" link. No filled button.
 - **Pace line** (once, after 5 study days, when the learner studies less than planned): "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April." with the goal options (5.11).
-- **Welcome back** (after 7 or more idle days): "Welcome back. Your plan is updated for today." No count of missed days.
-- **Notice slot**: one notice at most. Priority: goal card (5.11) → "New version ready" [Update] → backup card → install card. None on day one or while the hints are open. A dismissed notice stays away at least 7 days. The goal card sits under the step count, above the route, so it is in view on a long day; the other notices sit below the route (D-50).
+- **Welcome back** (after 7 or more idle days): "Welcome back. Your plan is updated for today." No count of missed days. It sits 8px above the step count (D-51).
+- **Notice slot**: one notice at most. Priority: goal card (5.11) → "New version ready" [Update] → backup card → install card. None on day one or while the hints are open. A dismissed notice stays away at least 7 days. The goal card sits under the step count, above the route, so it is in view on a long day; the other notices sit below the route (D-50). On Today the goal card is compact: 16px padding, 8px gaps, and the state icon and word lead the sentence on its first line. With the card, "Start" stays wholly in view at 1024×640 in both languages (D-51).
   - **Backup card** (`--giallo-w`): "Save a copy of your progress" [Save a copy] [Not now]. First after 3 study days (after the first finished day if the browser may clear storage), then monthly.
   - **Install card**: "Use Via Libera like an app" [Install] [Not now]. Only after 3 study days; "Not now" removes it for good.
   - **Content notice** (rare, with an update): one sentence, shown once.
@@ -153,7 +153,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Session layout**: as the Check, without "I don't know". Session bar: "8 of 10" and the block reason.
 - **Chosen answer**: 3px `--ink` border and a tick icon (`aria-pressed`); it does not change colour. Once the verdict shows, the tick is replaced by the label "Your answer" / "La tua risposta" (D-45).
 - **Verdict panel**: slides in 8px under the buttons (does not move them). The page may scroll so the verdict and the open Why end above the pinned "Next" (D-44, D-45). Top line in ink: icon + "Correct. The answer is VERO." / "Giusto. La risposta è VERO." on `--verde-w`, or "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO." on `--rosso-w`. The answer word stays Italian.
-- **Why** (Perché), inside the panel: open when wrong, folded when right. Blue left rule. After a wrong answer the Why comes first and the English meaning after it (D-45). The fixed small line "Explanation written for this app. The official answer is above." / "Spiegazione scritta per questa app. La risposta ufficiale è qui sopra." shows once, at the end of the panel.
+- **Why** (Perché), inside the panel: open when wrong, folded when right. Blue left rule. After a wrong answer the Why comes first and the English meaning after it (D-45). The fixed small line "Explanation written for this app. The official answer is above." / "Spiegazione scritta per questa app. La risposta ufficiale è qui sopra." shows once, at the end of the panel, after the report link, in both languages (D-51).
 - **No Why** (hidden by the learner or withdrawn): "No explanation yet." / "Nessuna spiegazione per ora."
 - **EN users only**: "English meaning" inside the verdict panel, with the same fixed line; glossary words tappable after the answer. IT users: trap-word explanation and "Add to my words" on tap.
 - **"This explanation looks wrong"**: a small link at the end of Why. It opens a sheet:
@@ -164,7 +164,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.7 Mock
 - **Confirm**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Primary: "Start the mock" / "Inizia la simulazione".
 - **Layout**: session bar with the timer (mm:ss) centred and "Leave the mock" right. Statement area as the Check, at least three lines high, so the buttons and dots stay in place for most statements (D-47). Below: the 30-dot grid (2 rows of 15, numbered 1–30; filled = answered, a rounded square with a 3px border = current, hollow = open; each dot has a 44px hit area, D-44, D-45); dots jump to a statement. No "I don't know".
-- At Large and Larger the figure is 180px beside the statement; if the text still does not fit, only the statement scrolls, in a box of whole lines (D-44).
+- In a window taller than 700px the figure is 180px beside the statement at every text size, and the statement area keeps at least 182px, so VERO / FALSO stay in place between text and figure statements (D-51). If the text still does not fit, only the statement scrolls, in a box of whole lines (D-44).
 - **Answering**: a tap marks the button as chosen and stays on the statement; the answer can be changed. **"Next" / "Avanti" is the filled button** until the last statement.
 - **Hand in** / Consegna: outlined until all 30 are answered, then filled. It always asks: "Hand in the mock?" or "4 not answered. They count as errors. Hand in?" [Go back] [Hand in].
 - **Leave the mock**: "The mock ends and is not counted. Your answers still help the plan." [Go back] [Leave]. A left mock is not on the mock chart.
@@ -173,7 +173,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - English help and Why are off. A figure that fails to load shows "Figure not available"; the statement can still be answered.
 
 ### 5.8 Debrief
-- **Layout**: verdict in words: "Passed: 2 errors." / "Superato: 2 errori." or "Not passed: 6 errors. You pass with 3 at most." / "Non superato: 6 errori. Si passa con al massimo 3." Always, small, on its own line under the verdict: "(all'esame: idoneo / respinto)" (D-45). Then the one next step with the weakest-topic line as its reason, directly under the verdict (D-40). Then the fixed line "To be safe, aim for about 2 errors or fewer in your mocks." Then the wrong and the unanswered statements ("You did not answer"), the first five open, each with the answer as plain bold ink ("The answer is FALSO.") and Why folded; "Show all N wrong" / "Show all N not answered" (D-43, D-44, D-47).
+- **Layout**: verdict in words: "Passed: 2 errors." / "Superato: 2 errori." or "Not passed: 6 errors. You pass with 3 at most." / "Non superato: 6 errori. Si passa con al massimo 3." Always, small, on its own line under the verdict: "(all'esame: idoneo / respinto)"; in English "(at the exam: idoneo / respinto)", the Italian word with `lang="it"` (D-45, D-51). Then the one next step with the weakest-topic line as its reason, directly under the verdict (D-40). Then the fixed line "To be safe, aim for about 2 errors or fewer in your mocks." Then the wrong and the unanswered statements ("You did not answer"), the first five open, each with the answer as plain bold ink ("The answer is FALSO.") and Why folded; "Show all N wrong" / "Show all N not answered" (D-43, D-44, D-47).
 - **Primary**: one next step, chosen by the engine: "Practise these 6" or, with no errors, back to today.
 - **Empty**: no errors → "No errors. Nothing to review."
 
@@ -185,13 +185,13 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Words** (IT: "Parole che non conosco"): word, meaning (EN) or the trap-word text (IT), the statement it came from; app-written text is marked "Meanings written for this app." / "Spiegazioni scritte per questa app."; a word with no text shows "No explanation yet." (D-48). Primary: "Review words". Empty: "Tap a word after answering to keep it here." [Start a practice block].
 
 ### 5.10 Progress
-- **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. Stops are ticked only up to "You are here": a later stop reached on its own stays open until the ones before it are done (D-50). "Check" is reached when the check is finished, or ended with 25 answers or more. "Go to today's plan" sits directly under the road (D-44). (2) Goal status (5.11); it always tells the truth, also after "Keep my plan". (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars: topics with 3 or more answers first, weakest first, "6 of 10 right" and the exam weight ("About 2 questions in the exam"); then the rest under "Too few answers yet", with an empty dashed bar (D-45, D-47). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
+- **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. Stops are ticked only up to "You are here": a later stop reached on its own stays open until the ones before it are done (D-50). "Check" is reached when the check is finished, or ended with 25 answers or more. "Go to today's plan" sits directly under the road (D-44). (2) Goal status (5.11); it always tells the truth, also after "Keep my plan". `#/progress/goal` opens Progress scrolled to "Your goal", with focus on its heading (the Result's link, D-51). (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars: topics with 3 or more answers first, weakest first, "6 of 10 right" and the exam weight ("About 2 questions in the exam"); then the rest under "Too few answers yet", with an empty dashed bar (D-45, D-47). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
 - **Book the exam** shows: "To be safe, aim for about 2 errors or fewer in your mocks."
 - **Primary**: "Go to today's plan".
 - **Empty**: chart shows "Your first mock appears here." In the short layout the road is horizontal, about 96px high, and grows with long names and text size (D-43).
 - No pass-% headline anywhere.
 
-### 5.11 Goal status and goal card (Today and Progress; never in Settings; the Result shows the sentence only)
+### 5.11 Goal status and goal card (Today and Progress; never in Settings; the Result shows the sentence and a link to the options, D-51)
 - **Three states with a date** (D-49). Each starts with a state line, an icon and a word, then the sentence. They differ by icon and text, never by colour alone. The SME owns the text.
 
   | State | Icon, word | Sentence |
@@ -204,12 +204,13 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Goal card** (tight and not reachable, `--giallo-w`), in this order:
   1. The state line and the sentence.
   2. "Study 65 minutes a day" / "Studia 65 minuti al giorno": whenever that total is 120 or less. It changes the minutes. The total passes the on-track test by the date: the top of the hours range with the far-date margin, the same calculation as the state (D-50).
-  3. "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile", always, with the helper "Your driving school can tell you if this is possible." / "La tua autoscuola ti dice se è possibile." The date is the first one that passes the on-track test, and at least a week after the exam date (D-50). It only changes the date stored in the app.
-  4. Text link: "Keep my plan" / "Tieni il mio piano".
-- **After "Keep my plan"**: the card collapses to the state line and the sentence (tight still says tight), with a text link "Change the date or minutes" / "Cambia la data o i minuti" to Settings. The card returns after 7 days or when the gap grows by 10 minutes a day or more.
-- The target is never lowered, and a tight or not-reachable card never has zero options.
+  3. "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile", always, with the helper "Your driving school can tell you if this is possible." / "La tua autoscuola ti dice se è possibile." directly under the move button, never under both buttons (D-51). The date is the first one that passes the on-track test, and at least a week after the exam date (D-50). It only changes the date stored in the app. When the minutes option is hidden (over 120), the line "Even 120 minutes a day would not make this date safe." / "Neanche 120 minuti al giorno renderebbero sicura questa data." sits under the move button (D-51).
+  4. Text link: "Keep my plan" / "Tieni il mio piano", on the helper's row.
+  The two buttons sit side by side when they fit and stack when they do not (Italian at 1024×640). Today uses the compact card (5.5).
+- **After "Keep my plan"**: the card collapses to the state line and the sentence (tight still says tight), with an ink text link "Change the date or minutes" / "Cambia la data o i minuti" to Settings (blue means help only, D-51). The card returns after 7 days or when the gap grows by 10 minutes a day or more.
+- The target is never lowered, and a tight or not-reachable card never has zero options. The first-run Result has no card; it links to this one (D-51).
 - **Date passed**: "Your exam date has passed." [Set a new date].
-- **No date**: "At this pace you are ready between 10 March and 2 April." Before 5 study days: "you could be ready between". When the window starts today: "you are ready by about 2 April". The end of the window is the first date that passes the on-track test, so any date on or after it is shown on track (D-50).
+- **No date**: "At this pace you are ready between 10 March and 2 April." Before 5 study days, as on the Result: "At 30 minutes a day: 10 March at the earliest. Today a date from 2 April on looks reachable. This narrows as you study." (D-51). When the window starts today: "you are ready by about 2 April". The end of the window is the first date that passes the on-track test, so any date on or after it is shown on track (D-50).
 - **Ready** (Book the exam reached): "You are ready to book the exam." / "Puoi prenotare l'esame."
 
 ### 5.12 Settings
@@ -253,7 +254,8 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 | Code | EN | IT |
 |---|---|---|
-| `share`, rank 1–3 | {topic}: your weakest topic. 2 questions in the exam. | {topic}: il tuo punto più debole. 2 domande all'esame. |
+| `share`, rank 1 | This costs you the most errors. About 2 questions in the exam. | Qui rischi più errori. Circa 2 domande all'esame. |
+| `share`, rank 2–3 | One of your weakest topics. About 2 questions in the exam. | Uno dei tuoi punti più deboli. Circa 2 domande all'esame. |
 | `share`, other | {topic}: you often get this wrong. | {topic}: qui sbagli spesso. |
 | `due` | Mistakes that are due again today. | Errori da ripassare oggi. |
 | `explore` | {topic}: we have not seen enough of this yet. | {topic}: l'abbiamo visto ancora poco. |
@@ -271,7 +273,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - EN users see chapter names in English with the Italian name: "Right of way (Precedenza e incroci)". Subtopic titles stay Italian with `lang="it"`.
 - IT users get Why in simple Italian and trap-word explanations.
 - IT uses informal "tu". Layouts must hold strings 35% longer than English. No text in images.
-- Dates and numbers follow the interface language ("12 March" / "12 marzo").
+- Dates and numbers follow the interface language ("12 March" / "12 marzo"). Italian puts the right article before a day: "il 12 marzo", "l'8 marzo", "l'11 marzo", "il 1° marzo"; "del", "dell'", "dal", "dall'" the same way. The first of the month is "1°" (D-51).
 
 ## 8. First-run hints
 
