@@ -20,6 +20,17 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Views**: po M8, sme S-03 (blocker), S-04.
 - **Decision**: before v0.2 the SME counts statements per chapter in the 61 collected mocks and writes `docs/audits/quota-<date>.md`. The table is accepted if at least 95% of mocks have exactly 2 in each of the five chapters and 1 elsewhere; otherwise the SME sets the table from the counts and records it here. The same file classifies the 25 unmatched statements; if more than 5 are excluded rows, Step 0 (rebuild from the PDF) is mandatory in v0.2. The SME also confirms the 25 chapters map one to one to ministry topics. About names the table's source.
 - **Why**: SME veto. E, the mock draw and selection all rest on this table.
+- **Amended (22/12/2026, DEF-05)**, from `docs/audits/quota-2026-12-21.md` section 7, proposed by the SME and asked for by the Tester:
+  - The table is accepted on documentary evidence: the DG Motorizzazione table for the 30-statement exam from 20/12/2021 as published by SIDA, and the MIT summary sheet with circular 19281 of 05/07/2024. Both give the same 25 rows: 2 in ministry chapters 5, 12, 13, 17 and 22, 1 elsewhere, total 30. No code change. The SME veto S-03 on the table is lifted.
+  - The count on the 61 collected mocks is no longer due before v0.2 and no longer blocks a tag. It moves to when the data exists: the sheets are on another machine, not in the source folder here. It stays owed as a confirmation. Owner: SME, with BE for the matching. The repo owner supplies the export; the SME adds the result to the audit in the wave in which it arrives. Until then it is listed as open at every release sign-off.
+  - The acceptance rule does not change: at least 95% of the mocks with exactly 2 in each of the five chapters and 1 elsewhere. If the count fails it, the SME sets the table from the counts and records it here.
+  - The 25 unmatched mock statements are classified in the same run. "More than 5 excluded rows makes Step 0 mandatory" stays, for the version then open instead of v0.2.
+  - The mock sheets are one learner's own data. Only the per-chapter counts go into the audit; no sheet and no statement list from them enters the repo.
+  - Done under D-02: the audit file, and the 25 chapters confirmed one to one with the ministry topics. The row-level finding (459 rows, 6.8%, under a neighbouring chapter title in the 2021 extraction) is open as Minor, for Step 0. Owner: SME and BE.
+  - Wording: the soft counts of D-42 ("About N questions in the exam", "Usually 1 question in the exam") stay until the mock count is in; they become plain statements then. About names the source as "the ministry's table for the 30-statement exam in use since 20 December 2021" / "la tabella ministeriale per l'esame a 30 domande in uso dal 20 dicembre 2021" and keeps "still being checked against real exams" until the count is in (FE). EXAM-AND-CONTENT section 2 names the December 2021 table first, then the 2024 summary sheet (SME).
+  - At each release the SME re-reads the MIT summary sheet and the MIT list page. A start date for the 2024 list does not change the table.
+  - This replaces the last sentence of the D-42 exam-counts point: the audit exists and no longer blocks release.
+  - Why: two independent documents agree on all 25 rows and one is the ministry's own. The data for the count cannot be reached now, and a rule that cannot be applied should not hold every tag. The risk stays written down: the counts rest on two documents, not on counted sheets.
 
 ### D-03 First run and leaving the check early
 - **Issue**: a 60-statement check cannot meet "plan within 2 minutes"; no early exit; the route guard locks the learner in the check.
@@ -424,6 +435,18 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - Mistakes: rows with a figure show the 88px thumbnail (opens the lightbox); a folded statement ends in an ellipsis and opens whole on click or Enter.
 - Rules for this topic: the same soft fade above the pinned "Next" while the card goes on below it; the "written for this app" line sits under the card title, so it is seen without scrolling.
 - **Why**: review blockers and issues of the third wave 2 round; each fix is the one the reviewers proposed, except where noted in the table below.
+
+### D-46 The learner's notes are out of the repo (DEF-18 closed)
+- **Issue**: `content/lang/en/notes.json` was a copy of one learner's own study notes from the source app. It was in the public repo and in the build, against D-18 (DEF-18, S1).
+- **Views**: Tester (veto, S1), PO, SME; the repo owner for the git history.
+- **Decision**:
+  - DEF-18 is closed. The notes are removed from the tree, from the build and from the whole git history.
+  - Tree and build: `build-content` never reads the source app's notes and writes no `lang/en/notes.json`. `tests/model/content.test.ts` fails if the file comes back or holds that text.
+  - History: rewritten and force-pushed to GitHub on 21/12/2026, approved by the repo owner. Checked on 22/12/2026: no commit reachable from a branch or tag holds the file.
+  - Commit ids from before the rewrite are no longer valid references. Reports that cite them (`a8b3aee`, `ef1e24d`, `581ce7e`) keep the ids as written.
+  - Left over: old commit ids may still resolve on GitHub until its own cleanup runs. A clone made before the push still holds the old history.
+  - This replaces the sentence in D-43 that says the file still holds the notes. English still has no rules for a topic until `notes.en` is rebuilt from `notes.it` (DEF-21, D-18).
+- **Why**: Tester veto; personal content does not belong in a public repo. The history was the owner's call and the owner made it.
 
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
