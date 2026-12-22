@@ -5,7 +5,7 @@
 <path id="d" d="M0-18V16M-13 3L0 16L13 3" fill="none" stroke="#22C04A" stroke-width="7"/>
 <path id="g" d="M-13-13L12 12M12 12H-4M12 12V-4" fill="none" stroke="#F2C200" stroke-width="7"/>
 </defs>
-<g font-size="24"><text x="280" y="56">A</text><text x="292" y="114">B</text></g>
+<g font-size="24"><text x="280" y="56" textLength="17.5" lengthAdjust="spacingAndGlyphs">A</text><text x="292" y="114" textLength="17.3" lengthAdjust="spacingAndGlyphs">B</text></g>
 <rect x="30" y="10" width="226" height="76" fill="#fff" stroke="#000" stroke-width="2"/>
 <g fill="#000"><circle cx="78" cy="48" r="32"/><circle cx="143" cy="48" r="32"/><circle cx="208" cy="48" r="32"/></g>
 <use href="#x" x="78" y="48"/><use href="#d" x="143" y="48"/><use href="#g" x="208" y="48"/>

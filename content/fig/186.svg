@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 420" font-family="sans-serif" font-weight="bold">
 <title>Inizio area pedonale con pannello dei veicoli ammessi</title>
 <rect x="3" y="3" width="214" height="196" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
-<text x="110" y="40" font-size="26" text-anchor="middle">area</text>
-<text x="110" y="72" font-size="26" text-anchor="middle">pedonale</text>
+<text x="110" y="40" font-size="26" text-anchor="middle" textLength="54.8" lengthAdjust="spacingAndGlyphs">area</text>
+<text x="110" y="72" font-size="26" text-anchor="middle" textLength="115.5" lengthAdjust="spacingAndGlyphs">pedonale</text>
 <circle cx="110" cy="138" r="50" fill="#0B4EA2" stroke="#fff" stroke-width="3"/>
 <g fill="#fff">
 <circle cx="113" cy="104" r="7"/>
@@ -16,17 +16,17 @@
 <rect x="12" y="328" width="34" height="34" fill="#fff" stroke="#000" stroke-width="1.5"/>
 <g fill="#000"><circle cx="22" cy="334" r="3"/><path d="M20 339h4l3 9-3 1-2-5v14h-3z"/><rect x="29" y="342" width="11" height="12"/><circle cx="31" cy="357" r="2"/><circle cx="38" cy="357" r="2"/></g>
 <g font-size="9.5" font-weight="normal">
-<text x="52" y="228">- veicoli autorizzati a servizio</text>
-<text x="56" y="240">di persone invalide</text>
-<text x="52" y="280">- polizia, ambulanze,</text>
-<text x="56" y="292">vigili del fuoco</text>
-<text x="56" y="304">(solo in servizio urgente</text>
-<text x="56" y="316">di emergenza)</text>
-<text x="52" y="338">- veicoli merci autorizzati</text>
-<text x="56" y="350">orario 14.00 - 16.00</text>
-<text x="56" y="362">24.00 - 9.00</text>
-<text x="52" y="380">- auto e motoveicoli residenti</text>
-<text x="56" y="392">autorizzati, solo per accedere</text>
-<text x="56" y="404">a cortili ed autorimesse</text>
+<text x="52" y="228" textLength="118.8" lengthAdjust="spacingAndGlyphs">- veicoli autorizzati a servizio</text>
+<text x="56" y="240" textLength="77.7" lengthAdjust="spacingAndGlyphs">di persone invalide</text>
+<text x="52" y="280" textLength="85.8" lengthAdjust="spacingAndGlyphs">- polizia, ambulanze,</text>
+<text x="56" y="292" textLength="59" lengthAdjust="spacingAndGlyphs">vigili del fuoco</text>
+<text x="56" y="304" textLength="99.3" lengthAdjust="spacingAndGlyphs">(solo in servizio urgente</text>
+<text x="56" y="316" textLength="60.2" lengthAdjust="spacingAndGlyphs">di emergenza)</text>
+<text x="52" y="338" textLength="102.6" lengthAdjust="spacingAndGlyphs">- veicoli merci autorizzati</text>
+<text x="56" y="350" textLength="81.5" lengthAdjust="spacingAndGlyphs">orario 14.00 - 16.00</text>
+<text x="56" y="362" textLength="50.5" lengthAdjust="spacingAndGlyphs">24.00 - 9.00</text>
+<text x="52" y="380" textLength="119.5" lengthAdjust="spacingAndGlyphs">- auto e motoveicoli residenti</text>
+<text x="56" y="392" textLength="122.2" lengthAdjust="spacingAndGlyphs">autorizzati, solo per accedere</text>
+<text x="56" y="404" textLength="96.4" lengthAdjust="spacingAndGlyphs">a cortili ed autorimesse</text>
 </g>
 </svg>

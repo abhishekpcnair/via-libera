@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="sans-serif" font-weight="bold">
 <title>Preavviso di intersezione extraurbana con passaggio a livello</title>
 <rect x="4" y="4" width="312" height="232" rx="14" fill="#0B4EA2" stroke="#fff" stroke-width="3"/>
-<text x="160" y="42" font-size="20" fill="#fff" text-anchor="middle">PORTO TORRES</text>
-<text x="300" y="98" font-size="15" fill="#fff" text-anchor="end">S. GIOVANNI</text>
+<text x="160" y="42" font-size="20" fill="#fff" text-anchor="middle" textLength="159.8" lengthAdjust="spacingAndGlyphs">PORTO TORRES</text>
+<text x="300" y="98" font-size="15" fill="#fff" text-anchor="end" textLength="93.8" lengthAdjust="spacingAndGlyphs">S. GIOVANNI</text>
 <g stroke="#fff" stroke-width="8" fill="none">
 <path d="M160 232V76M160 196Q160 180 144 180H126M160 196L236 132"/>
 </g>
@@ -20,7 +20,7 @@
 </g>
 <rect x="14" y="160" width="92" height="56" fill="#6B3A1E" stroke="#fff" stroke-width="1.5"/>
 <g fill="#fff" font-size="14">
-<text x="22" y="182">nuraghe</text>
-<text x="22" y="204">Speranza</text>
+<text x="22" y="182" textLength="55.3" lengthAdjust="spacingAndGlyphs">nuraghe</text>
+<text x="22" y="204" textLength="62.8" lengthAdjust="spacingAndGlyphs">Speranza</text>
 </g>
 </svg>

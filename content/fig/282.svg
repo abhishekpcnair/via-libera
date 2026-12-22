@@ -10,9 +10,9 @@
 <polygon points="44,97 56,117 32,117" fill="#fff"/>
 <circle cx="42" cy="104" r="2.5" fill="#000"/>
 <path d="M40 108 L44 116 M42 108 L50 115" stroke="#000" stroke-width="2"/>
-<text x="152" y="52" font-size="26" font-weight="bold" text-anchor="middle">NOVARA</text>
+<text x="152" y="52" font-size="26" font-weight="bold" text-anchor="middle" textLength="113.4" lengthAdjust="spacingAndGlyphs">NOVARA</text>
 <rect x="4" y="216" width="232" height="40" rx="8" fill="#fff" stroke="#000" stroke-width="2"/>
-<text x="120" y="244" font-size="20" font-weight="bold" text-anchor="middle">2 km</text>
+<text x="120" y="244" font-size="20" font-weight="bold" text-anchor="middle" textLength="45.2" lengthAdjust="spacingAndGlyphs">2 km</text>
 <g stroke="#000" stroke-width="3"><path d="M20 250 V230"/><path d="M220 250 V230"/></g>
 <g fill="#000"><polygon points="14,232 20,222 26,232"/><polygon points="214,232 220,222 226,232"/></g>
 </svg>

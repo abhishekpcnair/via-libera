@@ -1,0 +1,162 @@
+[
+  {
+    "fault": "75.svg \"2\" overlaps text \",30\"",
+    "why": "sign: big digit with small decimals and the m above, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "75.svg \",30\" overlaps a <path>",
+    "why": "sign: big digit with small decimals and the m above, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "76.svg \"3\" overlaps text \",50\"",
+    "why": "sign: big digit with small decimals, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "77.svg \"10 m\" leaves its panel",
+    "why": "sign: 10 m sits between its two arrows; the box test takes an arrow for the panel"
+  },
+  {
+    "fault": "78.svg \"7\" overlaps text \",00\"",
+    "why": "sign: big digit with small decimals, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "79.svg \"2\" overlaps text \"t\"",
+    "why": "sign: big digit with small decimal and the t above, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "79.svg \"2\" overlaps text \",5\"",
+    "why": "sign: big digit with small decimal and the t above, set as on the real sign; boxes touch, ink does not"
+  },
+  {
+    "fault": "81.svg \"5\" overlaps a <path>",
+    "why": "sign: end of limit, the bar is drawn over the digits on purpose"
+  },
+  {
+    "fault": "81.svg \"0\" overlaps a <path>",
+    "why": "sign: end of limit, the bar is drawn over the digits on purpose"
+  },
+  {
+    "fault": "159.svg \"B\" overlaps a <rect>",
+    "why": "lane signals: letter B labels the gantry from outside its corner"
+  },
+  {
+    "fault": "170.svg \"S. GIOVANNI\" overlaps a <path>",
+    "why": "direction sign: the place name sits beside the arrow it names"
+  },
+  {
+    "fault": "536.svg \"dosso\" leaves its panel",
+    "why": "road scene: the word dosso labels the bump under the road; the box test takes the lane band for the panel"
+  },
+  {
+    "fault": "602.svg \"H\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "604.svg \"D\" overlaps a <polygon>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "604.svg \"A\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "608.svg \"AUTOBUS\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "608.svg \"AUTOBUS\" overlaps a <rect>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "614.svg \"T\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "615.svg \"R\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "618.svg \"L\" overlaps a <polygon>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "618.svg \"H\" overlaps a <polygon>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "632.svg \"B\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "632.svg \"P\" overlaps a <circle>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "632.svg \"D\" overlaps a <line>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "632.svg \"D\" overlaps a <circle>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "633.svg \"R\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "634.svg \"L\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "636.svg \"T\" overlaps a <rect>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "643.svg \"L\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "648.svg \"B\" overlaps a <rect>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "648.svg \"TRAM\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "648.svg \"T\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "648.svg \"P\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "648.svg \"T\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "650.svg \"L\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "651.svg \"S\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "651.svg \"A\" overlaps a <path>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "652.svg \"L\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "654.svg \"R\" overlaps a <rect>",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  },
+  {
+    "fault": "654.svg \"A\" leaves its panel",
+    "why": "crossing scene: a letter or a vehicle sign beside a vehicle or road edge; the axis box test is coarse here, checked by eye in the bundled font and DejaVu Sans"
+  }
+]

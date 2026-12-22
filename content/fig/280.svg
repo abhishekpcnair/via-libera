@@ -23,5 +23,5 @@
 </g>
 <path d="M300 114 L322 146" stroke="#000" stroke-width="3"/>
 <rect x="214" y="196" width="182" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
-<text x="305" y="242" font-size="30" font-weight="bold" text-anchor="middle">500 m</text>
+<text x="305" y="242" font-size="30" font-weight="bold" text-anchor="middle" textLength="86.3" lengthAdjust="spacingAndGlyphs">500 m</text>
 </svg>

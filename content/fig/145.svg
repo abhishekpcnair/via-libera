@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" font-family="sans-serif" font-weight="bold">
 <title>Pannello integrativo pulizia strade: lun - ven 21,00 - 4,00</title>
 <rect x="6" y="6" width="228" height="228" rx="16" fill="#fff" stroke="#000" stroke-width="4"/>
-<text x="120" y="62" font-size="38" text-anchor="middle">lun - ven</text>
-<text x="120" y="106" font-size="27" text-anchor="middle">21,00 - 4,00</text>
+<text x="120" y="62" font-size="38" text-anchor="middle" textLength="149.3" lengthAdjust="spacingAndGlyphs">lun - ven</text>
+<text x="120" y="106" font-size="27" text-anchor="middle" textLength="148.9" lengthAdjust="spacingAndGlyphs">21,00 - 4,00</text>
 <g transform="translate(62 136)" fill="#000">
 <rect x="30" y="0" width="10" height="7" rx="2"/>
 <rect x="48" y="8" width="66" height="40"/>

@@ -3,8 +3,8 @@
 <rect x="4" y="4" width="312" height="232" rx="14" fill="#0B4EA2" stroke="#fff" stroke-width="3"/>
 <path d="M160 14V230" stroke="#fff" stroke-width="10" stroke-dasharray="16 14"/>
 <g fill="#fff" font-size="19">
-<text x="80" y="122" text-anchor="middle">BARI</text>
-<text x="240" y="70" text-anchor="middle">PESCARA</text>
+<text x="80" y="122" text-anchor="middle" textLength="47" lengthAdjust="spacingAndGlyphs">BARI</text>
+<text x="240" y="70" text-anchor="middle" textLength="94.3" lengthAdjust="spacingAndGlyphs">PESCARA</text>
 </g>
 <g stroke="#fff" stroke-width="7" fill="none">
 <path d="M88 214V184Q88 168 72 168H56M240 214V168"/>

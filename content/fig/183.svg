@@ -6,11 +6,11 @@
 <rect x="2" y="92" width="296" height="166" fill="#0B4EA2"/>
 <rect x="8" y="98" width="284" height="154" rx="8" fill="none" stroke="#fff" stroke-width="2"/>
 <g fill="#fff" font-size="24">
-<text x="20" y="138">S. CESAREO</text>
-<text x="280" y="138" text-anchor="end">7</text>
-<text x="20" y="186">FROSINONE</text>
-<text x="280" y="186" text-anchor="end">63</text>
-<text x="20" y="234">NAPOLI</text>
-<text x="280" y="234" text-anchor="end">190</text>
+<text x="20" y="138" textLength="149.1" lengthAdjust="spacingAndGlyphs">S. CESAREO</text>
+<text x="280" y="138" text-anchor="end" textLength="14.3" lengthAdjust="spacingAndGlyphs">7</text>
+<text x="20" y="186" textLength="146.7" lengthAdjust="spacingAndGlyphs">FROSINONE</text>
+<text x="280" y="186" text-anchor="end" textLength="28.6" lengthAdjust="spacingAndGlyphs">63</text>
+<text x="20" y="234" textLength="92.3" lengthAdjust="spacingAndGlyphs">NAPOLI</text>
+<text x="280" y="234" text-anchor="end" textLength="42.9" lengthAdjust="spacingAndGlyphs">190</text>
 </g>
 </svg>

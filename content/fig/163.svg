@@ -7,5 +7,5 @@
 <use href="#s" x="206" y="120"/><use href="#s" x="194.5" y="163"/><use href="#s" x="163" y="194.5"/>
 <use href="#s" x="120" y="206"/><use href="#s" x="77" y="194.5"/><use href="#s" x="45.5" y="163"/>
 <use href="#s" x="34" y="120"/><use href="#s" x="45.5" y="77"/><use href="#s" x="77" y="45.5"/>
-<text x="120" y="131" font-size="30" fill="#fff" text-anchor="middle">ITALIA</text>
+<text x="120" y="131" font-size="30" fill="#fff" text-anchor="middle" textLength="96.2" lengthAdjust="spacingAndGlyphs">ITALIA</text>
 </svg>

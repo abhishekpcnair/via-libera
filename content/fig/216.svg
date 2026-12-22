@@ -10,6 +10,6 @@
 </g>
 <rect x="3" y="145" width="394" height="132" rx="12" fill="#fff" stroke="#000" stroke-width="2"/>
 <rect x="10" y="152" width="380" height="118" rx="9" fill="none" stroke="#000" stroke-width="3"/>
-<text x="118" y="244" text-anchor="end" font-family="sans-serif" font-weight="bold" font-size="22" fill="#000">fiume</text>
-<text x="126" y="244" font-family="sans-serif" font-weight="bold" font-size="66" fill="#000">Arno</text>
+<text x="118" y="244" text-anchor="end" font-family="sans-serif" font-weight="bold" font-size="22" fill="#000" textLength="58.8" lengthAdjust="spacingAndGlyphs">fiume</text>
+<text x="126" y="244" font-family="sans-serif" font-weight="bold" font-size="66" fill="#000" textLength="152.8" lengthAdjust="spacingAndGlyphs">Arno</text>
 </svg>

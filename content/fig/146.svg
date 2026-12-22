@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 160" font-family="sans-serif" font-weight="bold">
 <title>Pannelli integrativi strada principale (A, B, C)</title>
 <g font-size="22" text-anchor="middle">
-<text x="65" y="30">A</text><text x="185" y="30">B</text><text x="305" y="30">C</text>
+<text x="65" y="30" textLength="16" lengthAdjust="spacingAndGlyphs">A</text><text x="185" y="30" textLength="15.8" lengthAdjust="spacingAndGlyphs">B</text><text x="305" y="30" textLength="16" lengthAdjust="spacingAndGlyphs">C</text>
 </g>
 <g fill="#fff" stroke="#000" stroke-width="3">
 <rect x="10" y="44" width="110" height="110" rx="10"/>

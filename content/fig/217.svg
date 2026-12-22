@@ -14,5 +14,5 @@
 </g>
 <rect x="3" y="210" width="394" height="77" rx="10" fill="#fff" stroke="#000" stroke-width="2"/>
 <rect x="9" y="216" width="382" height="65" rx="7" fill="none" stroke="#000" stroke-width="3"/>
-<text x="200" y="262" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="34" fill="#000">150 m</text>
+<text x="200" y="262" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="34" fill="#000" textLength="97.8" lengthAdjust="spacingAndGlyphs">150 m</text>
 </svg>

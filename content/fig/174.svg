@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 196" font-family="sans-serif" font-weight="bold">
 <title>Preavviso di intersezione urbana: Milano diritto, centro a destra</title>
 <rect x="3" y="3" width="314" height="190" rx="12" fill="#fff" stroke="#000" stroke-width="3"/>
-<text x="46" y="58" font-size="28">MILANO</text>
+<text x="46" y="58" font-size="28" textLength="113" lengthAdjust="spacingAndGlyphs">MILANO</text>
 <g stroke="#000" stroke-width="8" fill="none">
 <path d="M64 186V92M64 156Q64 136 84 136H100"/>
 </g>
@@ -9,7 +9,7 @@
 <path d="M64 72l-15 22h30z"/>
 <path d="M120 136l-22-15v30z"/>
 </g>
-<text x="148" y="140" font-size="20">centro</text>
+<text x="148" y="140" font-size="20" textLength="61.5" lengthAdjust="spacingAndGlyphs">centro</text>
 <circle cx="250" cy="133" r="10" fill="none" stroke="#000" stroke-width="2.5"/>
 <circle cx="250" cy="133" r="5.5" fill="none" stroke="#000" stroke-width="2.2"/>
 <circle cx="250" cy="133" r="2" fill="#000"/>

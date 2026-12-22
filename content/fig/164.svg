@@ -7,7 +7,7 @@
 <use href="#s" x="170" y="100"/><use href="#s" x="160.6" y="135"/><use href="#s" x="135" y="160.6"/>
 <use href="#s" x="100" y="170"/><use href="#s" x="65" y="160.6"/><use href="#s" x="39.4" y="135"/>
 <use href="#s" x="30" y="100"/><use href="#s" x="39.4" y="65"/><use href="#s" x="65" y="39.4"/>
-<text x="100" y="108" font-size="22" fill="#fff" text-anchor="middle">FRANCE</text>
+<text x="100" y="108" font-size="22" fill="#fff" text-anchor="middle" textLength="93.4" lengthAdjust="spacingAndGlyphs">FRANCE</text>
 <rect x="3" y="206" width="194" height="70" rx="10" fill="#fff" stroke="#000" stroke-width="3"/>
-<text x="100" y="256" font-size="38" text-anchor="middle">1 km</text>
+<text x="100" y="256" font-size="38" text-anchor="middle" textLength="85.8" lengthAdjust="spacingAndGlyphs">1 km</text>
 </svg>

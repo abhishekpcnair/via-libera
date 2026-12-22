@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="sans-serif">
 <title>Preavviso di itinerario obbligatorio per veicoli oltre 7 t (Lucca)</title>
 <rect x="4" y="4" width="312" height="232" rx="14" fill="#F2C200" stroke="#000" stroke-width="2"/>
-<text x="160" y="40" font-size="28" font-weight="bold" text-anchor="middle">LUCCA</text>
+<text x="160" y="40" font-size="28" font-weight="bold" text-anchor="middle" textLength="97.8" lengthAdjust="spacingAndGlyphs">LUCCA</text>
 <g fill="none" stroke="#000" stroke-width="9" stroke-linejoin="miter">
 <path d="M160 224 V72"/>
 <path d="M160 180 L196 160 V112 L160 92"/>
 </g>
 <polygon points="146,76 160,50 174,76" fill="#000"/>
 <circle cx="160" cy="140" r="20" fill="#fff" stroke="#C1121F" stroke-width="6"/>
-<text x="160" y="146" font-size="15" font-weight="bold" text-anchor="middle">7t</text>
+<text x="160" y="146" font-size="15" font-weight="bold" text-anchor="middle" textLength="14.3" lengthAdjust="spacingAndGlyphs">7t</text>
 <g font-size="13" font-weight="bold" text-anchor="middle">
-<text x="80" y="106">LA LIMA</text>
-<text x="80" y="188">LE PIASTRE</text>
-<text x="258" y="100">S.MARCELLO</text>
-<text x="258" y="118">PISTOIESE</text>
-<text x="258" y="188">PONTEPETRI</text>
+<text x="80" y="106" textLength="52.3" lengthAdjust="spacingAndGlyphs">LA LIMA</text>
+<text x="80" y="188" textLength="77" lengthAdjust="spacingAndGlyphs">LE PIASTRE</text>
+<text x="258" y="100" textLength="86.8" lengthAdjust="spacingAndGlyphs">S.MARCELLO</text>
+<text x="258" y="118" textLength="70.5" lengthAdjust="spacingAndGlyphs">PISTOIESE</text>
+<text x="258" y="188" textLength="85.5" lengthAdjust="spacingAndGlyphs">PONTEPETRI</text>
 </g>
 </svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 280" font-family="sans-serif" font-weight="bold">
 <title>Luci gialle lampeggianti di tipo A, B e C</title>
-<g font-size="26"><text x="124" y="59">A</text><text x="124" y="149">B</text><text x="124" y="239">C</text></g>
+<g font-size="26"><text x="124" y="59" textLength="18.9" lengthAdjust="spacingAndGlyphs">A</text><text x="124" y="149" textLength="18.8" lengthAdjust="spacingAndGlyphs">B</text><text x="124" y="239" textLength="19" lengthAdjust="spacingAndGlyphs">C</text></g>
 <circle cx="58" cy="50" r="40" fill="#F2C200" stroke="#000" stroke-width="2"/>
 <circle cx="58" cy="140" r="40" fill="#000"/>
 <circle cx="58" cy="230" r="40" fill="#000"/>
