@@ -1,0 +1,59 @@
+// Network log of a full journey (PLAN v0.5, D-27): with the service worker on, a fresh profile goes through the
+// first run, a practice block, a mock handed in, every tab, Settings, Help, About, Licences and Privacy, and the
+// language switch. Every request in the log is to the app's own origin: zero third-party requests.
+import { expect, test } from '@playwright/test';
+import { finishBlock, firstRun, startFirstStep, tab, watchErrors, watchHosts } from './flows';
+
+test.use({ serviceWorkers: 'allow' });
+
+test('a full journey makes no third-party request @smoke', async ({ page, context }) => {
+  const hosts = watchHosts(context);
+  const noErrors = watchErrors(page);
+  await firstRun(page);
+
+  await startFirstStep(page);
+  await finishBlock(page);
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page).toHaveURL(/#\/today$/);
+
+  // a mock, handed in after one answer
+  await tab(page, 'Practice');
+  await page.getByRole('button', { name: 'Go to the mock' }).click();
+  await page.getByRole('button', { name: 'Start the mock' }).click();
+  await page.getByRole('button', { name: 'VERO', exact: true }).click();
+  await page.getByRole('button', { name: 'Hand in', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Hand in the mock?' }).getByRole('button', { name: 'Hand in', exact: true }).click();
+  await expect(page).toHaveURL(/#\/debrief$/);
+
+  for (const name of ['Mistakes', 'Progress', 'Today']) {
+    await tab(page, name);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+
+  // Settings and the pages behind it
+  await tab(page, 'Settings');
+  await page.getByRole('link', { name: 'Help', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Get the Windows app' })).toBeVisible();
+  await page.getByRole('link', { name: 'About Via Libera' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
+  await page.getByRole('link', { name: 'All licences and libraries' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Licences' })).toBeVisible();
+  await expect(page.getByText('Dexie (stores your progress in the browser): Apache License 2.0.')).toBeVisible();
+  await page.getByRole('link', { name: 'About Via Libera' }).click();
+  await page.getByRole('link', { name: 'Privacy in full' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+  await expect(page.getByText(/A backup is a file you save and keep yourself/)).toBeVisible();
+
+  // the Italian interface loads its own pack, from the same origin
+  await tab(page, 'Settings');
+  await page.getByRole('group', { name: 'Language' }).getByRole('radio', { name: 'Italiano' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Impostazioni' })).toBeVisible();
+  await page.goto('./#/today');
+  await expect(page.getByRole('heading', { level: 1, name: 'Oggi' })).toBeVisible();
+
+  const urls = hosts.urls();
+  expect(urls.some((u) => /\/content\/fig\//.test(u)) || urls.some((u) => /sw\.js$/.test(u)), 'the log holds app traffic').toBe(true);
+  hosts.check();
+  noErrors();
+});

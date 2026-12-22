@@ -87,6 +87,24 @@ jobs:
           if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out);
           if (fail) { console.error('Size budget breached'); process.exit(1); }
           JS
+      - name: PWA manifest for the Pages path
+        run: |
+          node - <<'JS'
+          const fs = require('fs'), base = process.env.VITE_BASE;
+          const m = JSON.parse(fs.readFileSync('dist/manifest.webmanifest', 'utf8'));
+          const bad = [];
+          if (m.start_url !== base) bad.push(`start_url ${m.start_url}`);
+          if (m.scope !== base) bad.push(`scope ${m.scope}`);
+          for (const want of ['192x192 any', '512x512 any', '512x512 maskable']) {
+            const [sizes, purpose] = want.split(' ');
+            const i = (m.icons || []).find((x) => x.sizes === sizes && (x.purpose || 'any') === purpose);
+            if (!i || !fs.existsSync(`dist/${i.src}`)) bad.push(`icon ${want}`);
+          }
+          const sw = fs.readFileSync('dist/sw.js', 'utf8');
+          for (const f of ['index.html', 'manifest.webmanifest', 'content/quiz.json', 'icons/icon-192.png']) if (!sw.includes(`"${f}"`)) bad.push(`not precached: ${f}`);
+          if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+          console.log(`manifest ok for ${base}`);
+          JS
       - name: SPA fallback
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-artifact@v4
