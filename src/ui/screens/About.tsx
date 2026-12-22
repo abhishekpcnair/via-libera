@@ -68,6 +68,11 @@ export function About() {
           <li>{t('settings.about.licenceFigures')}</li>
           <li>{t('settings.about.licenceFonts')}</li>
         </ul>
+        <p>
+          <a className={styles.link} href="#/licences">
+            {t('settings.about.allLicences')}
+          </a>
+        </p>
       </Card>
 
       <Card aria-labelledby="about-privacy">
@@ -75,6 +80,11 @@ export function About() {
         <p>{t('settings.about.privacyBody')}</p>
         <p>{t('settings.about.privacyUpdate')}</p>
         <p>{t('settings.about.privacyLinks')}</p>
+        <p>
+          <a className={styles.link} href="#/privacy">
+            {t('settings.about.privacyMore')}
+          </a>
+        </p>
       </Card>
 
       <Card aria-labelledby="about-contact">

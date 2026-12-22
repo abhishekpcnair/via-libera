@@ -6,9 +6,11 @@ import { Check } from '../ui/screens/Check';
 import { Debrief } from '../ui/screens/Debrief';
 import { FirstRunHint } from '../ui/screens/FirstRunHints';
 import { Help } from '../ui/screens/Help';
+import { Licences } from '../ui/screens/Licences';
 import { Mistakes } from '../ui/screens/Mistakes';
 import { Mock } from '../ui/screens/Mock';
 import { Practice } from '../ui/screens/Practice';
+import { Privacy } from '../ui/screens/Privacy';
 import { Progress } from '../ui/screens/Progress';
 import { Result } from '../ui/screens/Result';
 import { Revision } from '../ui/screens/Revision';
@@ -71,6 +73,10 @@ function Screen({ name }: { name: RouteName }) {
       return <About />;
     case 'help':
       return <Help />;
+    case 'licences':
+      return <Licences />;
+    case 'privacy':
+      return <Privacy />;
     case 'practice':
       return <Practice />;
     case 'revision':

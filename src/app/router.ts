@@ -18,6 +18,8 @@ export type RouteName =
   | 'settings'
   | 'about'
   | 'help'
+  | 'licences'
+  | 'privacy'
   | 'revision';
 
 export interface Route {
@@ -44,6 +46,8 @@ const PATTERNS: ReadonlyArray<[RouteName, string]> = [
   ['settings', '/settings'],
   ['about', '/about'],
   ['help', '/help'],
+  ['licences', '/licences'],
+  ['privacy', '/privacy'],
   ['revision', '/revision/:chapter'],
 ];
 

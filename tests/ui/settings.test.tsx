@@ -72,6 +72,8 @@ vi.mock('../../src/app/api', () => {
 import * as facade from '../../src/app/api';
 import { About } from '../../src/ui/screens/About';
 import { Help } from '../../src/ui/screens/Help';
+import { Licences } from '../../src/ui/screens/Licences';
+import { Privacy } from '../../src/ui/screens/Privacy';
 import { Settings } from '../../src/ui/screens/Settings';
 import { LiveRegion } from '../../src/ui/shared/LiveRegion';
 
@@ -413,6 +415,40 @@ describe('About', () => {
     expect(screen.getByText(/Le figure sono disegni originali fatti per questa app\.$/)).toBeTruthy();
     expect(screen.queryByText(/controllati su ogni domanda/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Apri una segnalazione su GitHub' })).toBeTruthy();
+  });
+});
+
+describe('Licences and Privacy', () => {
+  it('About links both pages and says the figures were drawn with AI help', () => {
+    render(<About />);
+    expect(screen.getByRole('link', { name: 'All licences and libraries' }).getAttribute('href')).toBe('#/licences');
+    expect(screen.getByRole('link', { name: 'Privacy in full' }).getAttribute('href')).toBe('#/privacy');
+    expect(screen.getByText(/The figures were also drawn for this app with AI assistance\. All of it can contain mistakes\./)).toBeTruthy();
+  });
+
+  it('Licences lists the app, the data, the fonts and the libraries, with no licence claimed for the figures', () => {
+    render(<Licences />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Licences' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Read the MIT licence' }).getAttribute('href')).toBe(
+      'https://github.com/abhishekpcnair/via-libera/blob/main/LICENSE',
+    );
+    expect(screen.getByRole('link', { name: 'Read the licence' }).getAttribute('href')).toBe('/content/LICENSE-QuizPatenteB');
+    expect(screen.getByText(/SIL Open Font License 1\.1/)).toBeTruthy();
+    expect(screen.getByText('Dexie (stores your progress in the browser): Apache License 2.0.')).toBeTruthy();
+    expect(screen.getByText('Figures: original drawings for this app.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'About Via Libera' }).getAttribute('href')).toBe('#/about');
+  });
+
+  it('Privacy says nothing leaves the device and a backup is a file the learner keeps, in Italian too', () => {
+    const { unmount } = render(<Privacy />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeTruthy();
+    expect(screen.getByText(/There is no account, no tracking and no server/)).toBeTruthy();
+    expect(screen.getByText(/A backup is a file you save and keep yourself/)).toBeTruthy();
+    expect(screen.getByText('The Windows app asks GitHub once a day if there is an update. It sends no study data.')).toBeTruthy();
+    unmount();
+    setLang('it');
+    render(<Privacy />);
+    expect(screen.getByText(/Una copia di sicurezza è un file che salvi e tieni tu/)).toBeTruthy();
   });
 });
 

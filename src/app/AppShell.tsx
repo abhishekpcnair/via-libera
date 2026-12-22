@@ -45,7 +45,7 @@ function useFocusInView() {
 export function AppShell({ route, tabs, progressHint, children }: AppShellProps) {
   const { t } = useT();
   useFocusInView();
-  const gearOn = route === 'settings' || route === 'about' || route === 'help';
+  const gearOn = route === 'settings' || route === 'about' || route === 'help' || route === 'licences' || route === 'privacy';
   // Welcome: the road strip only. Its page title is the name, and it has no tabs, so a bar would be an empty band
   if (route === 'welcome')
     return (
