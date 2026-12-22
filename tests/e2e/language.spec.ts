@@ -1,4 +1,4 @@
-// Journey 5: switch the language to Italian in Settings. The whole UI follows; a wrong answer in practice shows the
+// Journey 4 (TEST-PLAN, the report sheet is in report-why.spec.ts): switch the language to Italian in Settings. The whole UI follows; a wrong answer in practice shows the
 // Italian verdict and the Italian "Perché?" (content/lang/it/why.json, DEF-06), never the English text.
 import { expect, test } from '@playwright/test';
 import { IT, answerUntilWrong, firstRun, startFirstStep, tab, watchErrors } from './flows';

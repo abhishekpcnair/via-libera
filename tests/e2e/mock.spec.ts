@@ -1,4 +1,4 @@
-// Journey 3: a mock exam handed in early, then the debrief. Also the review round-3 check: the live region is empty
+// Journey 2 (TEST-PLAN, mock part; the clock is in mock-clock.spec.ts): a mock exam handed in early, then the debrief. Also the review round-3 check: the live region is empty
 // on mock statement 1 (no practice verdict carried over).
 import { expect, test } from '@playwright/test';
 import { firstRun, tab, watchErrors } from './flows';
@@ -6,7 +6,7 @@ import { firstRun, tab, watchErrors } from './flows';
 const ANSWERED = 5;
 const TOTAL = 30;
 
-test('mock exam handed in early leads to the debrief @smoke', async ({ page }) => {
+test('mock exam handed in early leads to the debrief @full', async ({ page }) => {
   const noErrors = watchErrors(page);
   await firstRun(page);
 

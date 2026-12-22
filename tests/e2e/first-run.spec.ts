@@ -1,9 +1,10 @@
-// Journey 1: first run in English. Welcome, Setup skipped (no date, default minutes), the 60-statement check,
+// Journey 1 (TEST-PLAN): first run in English. Welcome, Setup skipped (no date, default minutes), the 60-statement check,
 // the Result, Today with the three first-run hints.
 import { expect, test } from '@playwright/test';
-import { knowledgeCheck, result, setup, toToday, todaySummary, tour, watchErrors, welcome } from './flows';
+import { knowledgeCheck, result, setup, toToday, todaySummary, tour, watchErrors, watchHosts, welcome } from './flows';
 
-test('first run in English: welcome, setup skipped, check of 60, result, today and the tour @smoke', async ({ page }) => {
+test('first run in English: welcome, setup skipped, check of 60, result, today and the tour @smoke', async ({ page, context }) => {
+  const hosts = watchHosts(context);
   const noErrors = watchErrors(page);
 
   await welcome(page, 'en');
@@ -35,5 +36,6 @@ test('first run in English: welcome, setup skipped, check of 60, result, today a
   await expect(page.getByText(todaySummary)).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Hint' })).toHaveCount(0);
 
+  hosts.check();
   noErrors();
 });

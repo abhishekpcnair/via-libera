@@ -1,9 +1,9 @@
-// Journey 2: a practice block with wrong answers. The verdict names the right answer, "Why?" is open with an
+// Journey 2 (TEST-PLAN, practice part): a practice block with wrong answers. The verdict names the right answer, "Why?" is open with an
 // explanation, focus goes to Next, and the mistakes show up on the Mistakes tab.
 import { expect, test } from '@playwright/test';
 import { EN, answerUntilWrong, firstRun, next, startFirstStep, tab, watchErrors } from './flows';
 
-test('practice with wrong answers shows the verdict and Why @smoke', async ({ page }) => {
+test('practice with wrong answers shows the verdict and Why @full', async ({ page }) => {
   const noErrors = watchErrors(page);
   await firstRun(page);
   await startFirstStep(page);

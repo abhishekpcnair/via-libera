@@ -1,9 +1,10 @@
-// Journey 4: backup. Save a copy from Settings, delete all progress, restore the copy from Welcome.
+// Journey 3 (TEST-PLAN): backup. Save a copy from Settings, delete all progress, restore the copy from Welcome.
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { CHECK_SIZE, firstRun, hint, planOf, startFirstStep, tab, watchErrors } from './flows';
+import { CHECK_SIZE, firstRun, hint, planOf, startFirstStep, tab, watchErrors, watchHosts } from './flows';
 
-test('backup: export, clear, import @full', async ({ page }, info) => {
+test('backup: export, clear, import @smoke', async ({ page, context }, info) => {
+  const hosts = watchHosts(context);
   const noErrors = watchErrors(page);
   await firstRun(page);
 
@@ -74,5 +75,6 @@ test('backup: export, clear, import @full', async ({ page }, info) => {
   await tab(page, 'Progress');
   await expect(page.getByText('Next: finish the knowledge check, or answer at least 25 of its statements.')).toHaveCount(0);
 
+  hosts.check();
   noErrors();
 });

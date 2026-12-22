@@ -1,5 +1,8 @@
 // Shared steps for the e2e journeys. Every journey starts from a fresh browser context, so a fresh profile.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+
+/** The app's own origin: the only host the web build may reach (D-27, TEST-PLAN "Allowed hosts"). */
+export const ORIGIN = 'http://127.0.0.1:4173';
 
 export const CHECK_SIZE = 60;
 
@@ -19,6 +22,23 @@ export function watchErrors(page: Page): () => void {
     if (m.type() === 'error') errors.push(`console: ${m.text()}`);
   });
   return () => expect(errors, errors.join('\n')).toEqual([]);
+}
+
+/**
+ * Network log of a whole browser context (pages, popups and the service worker). Call the result at the end of a
+ * journey: every request must go to the app's own origin. data: and blob: URLs never leave the device.
+ */
+export function watchHosts(context: BrowserContext): { urls: () => string[]; check: () => void } {
+  const urls: string[] = [];
+  context.on('request', (r) => urls.push(r.url()));
+  const outside = () => urls.filter((u) => !/^(data|blob):/.test(u) && new URL(u).origin !== ORIGIN);
+  return {
+    urls: () => urls.slice(),
+    check: () => {
+      expect(urls.length, 'the network log is empty: the watcher was not attached').toBeGreaterThan(0);
+      expect(outside(), `requests outside ${ORIGIN}`).toEqual([]);
+    },
+  };
 }
 
 /** Welcome: pick the language. Lands on Setup. */
@@ -163,4 +183,24 @@ export async function answerUntilWrong(page: Page, words: SessionWords, max = 30
 export async function next(page: Page, words: SessionWords): Promise<void> {
   await page.getByRole('button', { name: words.next, exact: true }).click();
   await expect(verdict(page)).toHaveCount(0);
+}
+
+/** Answer VERO through the rest of a practice block (Next, then Finish) until its end card; then back to Today. */
+export async function finishBlock(page: Page): Promise<void> {
+  const back = page.getByRole('button', { name: 'Back to today' });
+  const go = page.getByRole('button', { name: /^(Next|Finish)$/ });
+  for (let i = 0; i < 60 && !(await back.isVisible()); i++) {
+    await page.getByRole('button', { name: 'VERO', exact: true }).click();
+    const last = (await go.textContent()) === 'Finish';
+    await go.click();
+    if (last) await expect(back).toBeVisible();
+  }
+  await expect(back).toBeVisible();
+}
+
+/** Open the mock from the Practice tab: the confirm card, or the running mock when one is open. */
+export async function toMock(page: Page): Promise<void> {
+  await tab(page, 'Practice');
+  await page.getByRole('button', { name: 'Go to the mock' }).click();
+  await expect(page).toHaveURL(/#\/mock$/);
 }
