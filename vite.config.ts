@@ -28,6 +28,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,json}'],
+        // the first visit is controlled as soon as the precache is complete (figuresReady, offline journey)
+        clientsClaim: true,
+        skipWaiting: true,
       },
     }),
   ],
