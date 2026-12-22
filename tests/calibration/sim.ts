@@ -548,6 +548,30 @@ export function ece(preds: Pred[], bins = 10): number {
   }
   return e;
 }
+/** One bin of the reliability plot of P(correct) (TEST-PLAN section 5, DEF-22). */
+export interface ReliabilityBin {
+  lo: number;
+  hi: number;
+  n: number;
+  /** mean predicted P(correct) and the share answered right in the bin (NaN when the bin is empty) */
+  meanP: number;
+  observed: number;
+}
+/** Reliability plot data: equal-width bins of the predicted P(correct) against the share answered right. */
+export function reliability(preds: Pred[], bins = 10): ReliabilityBin[] {
+  const out: ReliabilityBin[] = Array.from({ length: bins }, (_, b) => ({ lo: b / bins, hi: (b + 1) / bins, n: 0, meanP: 0, observed: 0 }));
+  for (const x of preds) {
+    const b = out[Math.min(bins - 1, Math.max(0, Math.floor(x.p * bins)))]!;
+    b.n++;
+    b.meanP += x.p;
+    b.observed += x.y;
+  }
+  for (const b of out) {
+    b.meanP = b.n ? b.meanP / b.n : NaN;
+    b.observed = b.n ? b.observed / b.n : NaN;
+  }
+  return out;
+}
 export function logLoss(preds: Pred[]): number {
   return preds.reduce((a, x) => a - Math.log(x.y ? Math.max(1e-6, x.p) : Math.max(1e-6, 1 - x.p)), 0) / Math.max(1, preds.length);
 }
@@ -842,6 +866,8 @@ export interface GateReport extends SetStats {
   goalSet?: GoalReport;
   /** ms per engine view on the 20,000-answer history, measured alone */
   stressMs?: Record<string, number>;
+  /** reliability plot of P(correct) on the gate personas (from answer 61, as the ECE) */
+  reliability: ReliabilityBin[];
   book?: { learners: number; shown: number; truePass: number; mockPass: number; days: number };
 }
 const ci = (xs: number[]): [number, number, number] => {
@@ -907,6 +933,7 @@ export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: 
       flagged: flagged.length, recall: truly.length ? tp / truly.length : 1, precision: flagged.length ? tp / flagged.length : 1,
     },
     targets: { min: Math.min(...per.map((p) => p.targets)), max: Math.max(...per.map((p) => p.targets)), overall: mean(per.map((p) => p.targets)) },
+    reliability: reliability(gate.flatMap((r) => r.en.preds)),
   };
   const sub = (ps: PersonaId[]) => {
     const rs = of(ps);

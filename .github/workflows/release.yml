@@ -45,9 +45,40 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           printf '| Tag | Pages deploy | Windows build |\n|---|---|---|\n| %s | %s | %s |\n' "$TAG" "$pages" "$windows" >> "$GITHUB_STEP_SUMMARY"
 
+  # TEST-PLAN section 5 (DEF-22): the full engine gate run on the held-out seeds, before any build. A failed gate
+  # stops the release. The gate table and the reliability plot of P(correct) go to the job summary and an artifact.
+  gates:
+    name: Engine gates (full run)
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Full gate run (held-out seeds)
+        run: node tools/simulate.mjs --n 50 --seed-base 1000000 --workers "$(nproc)" --out-dir test-results/gates --strict
+      - name: Gate table to the job summary
+        if: always()
+        run: |
+          if [ -f test-results/gates/gates.md ]; then cat test-results/gates/gates.md >> "$GITHUB_STEP_SUMMARY"; else echo "No gate table: the run stopped before the report." >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f test-results/gates/reliability.md ]; then printf '\n' >> "$GITHUB_STEP_SUMMARY"; cat test-results/gates/reliability.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-gates
+          path: test-results/gates
+          if-no-files-found: warn
+          retention-days: 90
+
   web:
     name: Web build + smoke
-    needs: meta
+    needs: [meta, gates]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
