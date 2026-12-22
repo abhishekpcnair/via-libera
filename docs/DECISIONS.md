@@ -468,6 +468,21 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - Settings: the label draws the one focus ring; the radio's own ring is hidden.
 - **Why**: review blocker and issues of wave 3 round 1; each fix is the one the reviewers proposed, except where noted in the table below.
 
+### D-48 Wave 3 review round 2 fixes (figure ground, honest About, marked words, road strip)
+- **Issue**: four blockers of the `w3-r2` capture review. In Dark the figures sat on `--panel` (#252D34), so black outlines and the A/B/C letters beside panels (121-123, 128-130, 146, 152, 159, 160 and others) fell to about 1.3:1 and statements about "pannello (A)" could not be answered (UI-SPEC 11, PRD accessibility, US-02). About claimed the 2024 list was "not yet in use" with no check date (US-15, D-17), and that the figures were "checked against every statement" while the SME re-check of D-47 is open (PRD "Content accuracy"). The Italian Words list showed trap-word text without the "written for this app" line (UI-SPEC 9, US-13).
+- **Views**: UX, HCI and PO reviewers; SME for the list check and the figures.
+- **Decision**:
+  - Figures: a new token `--fig-ground` (#FCFAF6), set once in `:root` and never themed. The figure frame, the figure image, the 88px thumbnails (Debrief, Mistakes) and the lightbox image paint it in both themes. `tests/ui/tokens.test.ts` fails if a dark block sets it or a figure rule stops using it; `tests/e2e/dark-figures.spec.ts` checks the computed ground of the check figure, its frame and the lightbox in Dark.
+  - About, 2024 list: with no `content/list-check.json` the line reads "A new list was published in 2024. This app uses the 2021 list. Ask your driving school which list your exam uses." / "Nel 2024 è stato pubblicato un nuovo listato. Questa app usa quello del 2021. Chiedi alla tua autoscuola quale listato vale per il tuo esame." It claims nothing about use at exams. Still open for the SME: check the MIT / Portale dell'Automobilista page and write `content/list-check.json`; release builds fail without it. If the 2024 list is in use at exams, the SME gives the dated sentence and the PO records the scope decision.
+  - About and `content/SOURCES.md`, figures: "The figures are original drawings made for this app." / "Le figure sono disegni originali fatti per questa app." until the SME re-checks the 166 figures changed in D-47 and records it in `fig/index.json`.
+  - Words: a row with app-written text is marked in both languages: EN "Meanings written for this app.", IT (trap-word text) "Spiegazioni scritte per questa app." A kept word with no meaning or note shows one plain line, "No explanation yet." / "Nessuna spiegazione per ora.". Unit tests and e2e (`dark-figures.spec.ts` in English, `layers.spec.ts` in Italian).
+  - Practice end card, the session loading and error cards and the Mock confirm card carry the road strip (UI-SPEC 1), as the Check intro does (`Page strip`).
+  - Today: "The check counts toward today." sits on its own line under the step count, always, so the floating Progress hint never covers it and the page does not move when the hint opens or closes.
+  - The fade above the pinned Next (practice, rules cards) is 16px, not 32px, and the scroll keeps text clear of it, so no half-faded line of real text is left.
+  - Italian: "tappa / tappe" for Today's steps everywhere (route list label, hint 1, Help, Practice coach line).
+  - Statement words: 2px of room each side (taken back by a negative margin) and a 1px focus offset, so the ring does not touch the next word.
+- **Why**: review blockers and issues of wave 3 round 2; each fix is the one the reviewers proposed, except where noted in the table below.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -525,3 +540,15 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | About footer shows "Version dev" (wave 3 review 1) | Reviewer | Not changed: dev builds have no version; the Tester confirms the tagged build shows the real number |
 | UI-SPEC updates from D-43 to D-47 (2, 3, 4, 5.5 to 5.13, 7, 8, 11) and the road height "about 96px, grows with text size" (wave 3 review 1) | Reviewer | Not FE's: UX task when assigned. 5.12 should take `via-libera-progress-YYYY-MM-DD.json`; 5.6 the "Your answer" label |
 | Rules note "Level crossing" listed under General definitions (wave 3 review 1) | Reviewer | Not FE's: the chapter tags are content in `content/lang/*/notes.json`; SME to confirm the tag |
+| Re-capture the dark set with a lettered figure (121, 146) in the check, the mock and the lightbox (wave 3 review 2) | Reviewer | Not FE's: the captures are the Tester's run (`drive.mjs`); the ground is fixed and tested (D-48) |
+| Write `content/list-check.json` after checking the MIT page (wave 3 review 2) | Reviewer | Not FE's: SME content (D-17). FE removed the unverified claim from the no-date line (D-48) |
+| Hide "Ripassa le parole" when no kept word has a meaning or note (wave 3 review 2) | Reviewer | Rejected: "Review words" practises the statements the words came from, which is useful with no note. The empty card now says "Nessuna spiegazione per ora." (D-48) |
+| English meaning under the VERO and FALSO examples of the word sheet (wave 3 review 2) | Reviewer | Deferred to the SME: the examples and their meanings are content (`traps.json`); FE shows a meaning as soon as the content has one |
+| Backup file name via-libera-YYYY-MM-DD.json (wave 3 review 2) | Reviewer | Not changed: kept `via-libera-progress-YYYY-MM-DD.json` as recorded twice above; UX to update UI-SPEC 5.12 |
+| Debrief verdict, Italian: full stop inside the coloured span (wave 3 review 2) | Reviewer | Rejected again: the full stop is already in the rosso span (see wave 3 review 1 row) |
+| One rule for "question" against "statement" in English (wave 3 review 2) | Reviewer | Not FE's: PO picks the rule and UX updates UI-SPEC 6 and 7; FE aligns About, the report sheet and Progress after that |
+| Text-size choice on Welcome or Setup; capture first run at Large and Larger (wave 3 review 2) | Reviewer | Not FE's yet: PO decides in DECISIONS; the capture is the Tester's |
+| UI-SPEC updates: 5.8 debrief order, 5.10 road height, D-44 to D-48 (wave 3 review 2) | Reviewer | Not FE's: UX task when assigned |
+| Seeded histories for the states not captured (goal warning, empty states, mock at 5:00, 390x844, 200% zoom) (wave 3 review 2) | Reviewer | Not FE's: the Tester's harness |
+| Compare of Today before and after a restore should ignore the "Restored" line and the waiting hints (wave 3 review 2) | Reviewer | Not FE's: the Tester's compare in `drive.mjs` |
+| English meaning of "segnale di precedenza" reads as "right of way" (wave 3 review 2) | Reviewer | Not FE's: SME wording in the glossary |
