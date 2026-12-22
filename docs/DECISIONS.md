@@ -483,6 +483,56 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - Statement words: 2px of room each side (taken back by a negative margin) and a 1px focus offset, so the ring does not touch the next word.
 - **Why**: review blockers and issues of wave 3 round 2; each fix is the one the reviewers proposed, except where noted in the table below.
 
+### D-49 Unreachable date: three goal states, and what the gate measures (DEF-07)
+- **Issue**: DEF-07, open S1 since wave 2. On the held-out seeds the planner flags 968 of 987 reachable dates: precision 0.610 against the limit 0.7 (D-07). BE measured nine options (`docs/reviews/def-07-options.md`). No two-state option reaches 0.7 without showing unreachable dates as on track.
+- **Views**: BE (options, recommends B3); Tester, SME and a third reviewer (rulings of 22/12/2026). All three accept B3 with k = 1.3 and reject every two-state option and the fitted split. They differ on C1, on the floor for clear cases and on the wording.
+- **Decision**: option **B3**. Three goal states: **on track / tight / not reachable**. Where the rulings differ, the stricter one for the learner is taken; the table below lists each case.
+  - **Rule** (`planGoal`):
+    - On track: unchanged, the same rule and code path as today (the top of the hours range, with the far margin, fits the time left). Any change to it is a separate decision.
+    - Not reachable: not on track, and `hours.mid × 60 > 1.3 × daysLeft × effectiveMinutes` (no far margin).
+    - Tight: every other date that is not on track. Exactly 1.3 is tight.
+    - k = 1.3 is frozen. It was chosen on seed bases 1000 and 5000. Held-out base 1,000,000 has now been read once. Any later change to k, the far margin, the split or the forecast is tuned on the tuning seeds and judged on a new held-out base that was never looked at, named in a DECISIONS entry before the run.
+  - **This changes what the gate measures, not the number.** The precision limit stays 0.7. Until now it counted every date not shown on track. From now on it counts only the dates shown "not reachable". It is not a lower bar: the safety rows are unchanged and four new blocking rows are added.
+  - **Truth and clear case, unchanged from D-07**: a date is unreachable when the simulated learner, at the stated minutes, has true E above 1.8 on the exam date. A clear case is a date that needs more than 1.5 × the available hours, or a learner who never reaches the bar. A never-ready learner stays a clear case however close to the bar they end (C1 is rejected).
+  - **Seeds**: goal set as today, `tools/simulate.mjs --sets goal --n 30`, 180 learners per seed base, goal read on days 14 and 35. The gate is judged on the held-out base 1,000,000. Bases 1000 and 5000 are run and reported with it.
+  - **Gate rows, all blocking** (held-out figures are BE's, from the prototypes):
+
+    | Row | Limit | B3 held-out |
+    |---|---|---|
+    | Unreachable dates shown on track | 0 | 0 of 1,515 |
+    | Clear cases not shown on track | 100% | 941 of 941 |
+    | Recall of "not on track" (tight or not reachable) | ≥ 0.95 | 1.000 |
+    | Precision of "not reachable" | ≥ 0.7 | 0.747 |
+    | Recall of "not reachable" | ≥ 0.7 | 0.733 |
+    | Clear cases shown "not reachable", all clear cases | ≥ 0.75 | 719 of 941 = 0.764 |
+    | Clear cases with finite hours (the learner does reach the bar, the date needs more than 1.5 × the available hours) shown "not reachable" | ≥ 0.95 | about 0.98, exact figure open |
+    | "Tight" share of all goal reads | ≤ 0.45 | 0.40 |
+
+    A miss in a hand-built unit case stays S1.
+  - **Reported on every gate run, per persona and per probe day**: precision and recall of "not reachable"; the tight share; the share of tight dates that are truly unreachable (about 41% now); the share of clear cases and of never-ready learners shown tight (222 of 941; 210 of 530); the share of reachable dates shown in each state (on track 19, not reachable 384, of 987); the same for dates at 1.4 × the ready day or later (19 and 91 of 374); status flips between two days in a row for the same learner.
+  - **Before this entry takes effect** (BE, then the Tester):
+    - The figures come from the repo, not from `~/def07-work`: `tools/simulate.mjs`, `summarizeGoals` and `gates.test.ts` reproduce every row above at exactly k = 1.3, on bases 1000, 5000 and 1,000,000. The state table in the options file was run at k of about 1.28 and is regenerated.
+    - Every blocking row passes on all three bases. If one does not, nothing changes and the numbers come back to the PO, the Tester and the SME. No row is loosened without a new entry.
+    - BE gives the exact finite-hours figure. Under 0.95 the SME's acceptance is withdrawn.
+    - Until then `LIMITS`, `gates.test.ts`, TEST-PLAN section 5, the strings and the code stay as they are, and DEF-07 stays an open S1. The uncommitted v0.5 work is not touched.
+  - **On screen** (the SME owns the text, UX the layout; en and it carry the same meaning):
+    - On track: `review.goal.onTrack` unchanged, shown only when the unchanged on-track test passes.
+    - Tight, new: EN "Your date, {date}, is tight. At {minutes} minutes a day you may not be ready in time." IT "Per il {date} i tempi sono stretti. Con {minutes} minuti al giorno potresti non essere pronto in tempo." It is a warning, never a pass: no "reachable", "on track", "fine", "good", "almost", "nearly", "should", "raggiungibile" or "in linea", and no on-track colour or icon.
+    - Not reachable: `review.goal.behind` unchanged (EN "At {minutes} minutes a day you will not be ready by {date}." IT "Con {minutes} minuti al giorno non sarai pronto entro il {date}."). It is tied to the minutes, so it speaks about the plan, not the learner. It never says the exam cannot be passed and never tells the learner to give up the date.
+    - Tight and not reachable both always carry the actions of D-09, worked out from the top of the hours range: "Study N minutes a day" only when N ≤ 120; always "Ask to move your exam to about {date}" with the helper "Your driving school can tell you if this is possible."; the text link "Keep my plan". Never zero options, never a lowered target. A tight or not-reachable card with no action is S1.
+    - Tight is never shown or counted as on track: Today, Progress, Result, the first-run result, summaries and the gate report. A tight first-run result gets the tight sentence, not `first-run.result.goalReachable`. The collapsed line after "Keep my plan" still says tight. The status line never hides (D-09).
+    - The three states differ by icon and text, not by colour alone.
+  - **Unit cases, hand-built, each S1 if it fails**: a date needing more than 1.5 × the available hours shows not reachable; a never-ready learner is never on track; a middle estimate above 1.3 × the time left is not reachable, at or just below it is tight; the on-track boundary cases of today pass unchanged; tight renders the tight text and the options on Today, Progress and Result in en and it.
+  - **Follow-up defects, opened with DEF-07 and not closed by it** (the Tester numbers them in the next report; owner BE, SME informed; reported only for now, each needs a measured target before v1.0):
+    - Reachable dates are still warned: only 19 of 987 are shown on track and 384 are shown not reachable; at 1.4 × the ready day or later, 19 of 374 on track and 91 not reachable. The fitted forecast (A2) or a better far-date rule stays an open model task with these numbers as its target.
+    - "Not reachable" precision is 0.42 for the strong persona and 0.64 for returning. BE tests a guard on the tuning seeds.
+    - If the reported flip rate between tight and not reachable is high, BE adds a hold rule before release.
+  - **Acceptance**:
+    - Tester: accepts B3 with k = 1.3, with conditions, all carried above. Provisional until the in-repo gate run reproduces the figures.
+    - SME: accepts B3 with k = 1.3, with conditions, all carried above, and gives the tight text. The acceptance takes effect when the Tester accepts this same entry.
+    - Rows here that go beyond one role's own ruling, to be confirmed by that role on this entry: for the Tester, the clear-case floor at 0.75 (the Tester ruled 0.70), the finite-hours row and the tight cap; for the SME, the 0.75 floor on all clear cases.
+- **Why**: honest is the first priority (D-09). B3 is the only option that keeps the learner safe on both sides: the on-track test is untouched, so no unreachable date is shown as fine, and about 580 reachable dates stop getting "you will not be ready", a message that was wrong more often than right. It is not a clean pass. About 4 in 10 tight dates cannot be reached and "not reachable" is still wrong 1 time in 4, so the wording leads with the risk, the new rows stop "tight" being used as a dumping ground, and the weak points stay open as defects.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -552,3 +602,10 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | Seeded histories for the states not captured (goal warning, empty states, mock at 5:00, 390x844, 200% zoom) (wave 3 review 2) | Reviewer | Not FE's: the Tester's harness |
 | Compare of Today before and after a restore should ignore the "Restored" line and the waiting hints (wave 3 review 2) | Reviewer | Not FE's: the Tester's compare in `drive.mjs` |
 | English meaning of "segnale di precedenza" reads as "right of way" (wave 3 review 2) | Reviewer | Not FE's: SME wording in the glossary |
+| DEF-07: two-state options A1, A2 (both forms), B0, C2, C3 | BE (measured) | Rejected by the Tester and the SME: none reaches 0.7; A2 without the clear rule shows 86 unreachable dates as on track (D-49) |
+| DEF-07: B3 with the fitted split | BE (measured) | Rejected for now: fitted to the simulator. It and A2 stay a later model task, judged on a fresh held-out base and on real learners once they exist (D-49) |
+| DEF-07: C1, a never-ready learner is a clear case only if true E at the exam is above 2.3 or 2.8 | BE, third reviewer | Rejected by the Tester and the SME: it loosens a safety definition and does not move precision (D-49) |
+| DEF-07: floor of 0.70 for clear cases shown "not reachable" | Tester | Changed: 0.75, the third reviewer's ceiling of 25% shown tight, as the stricter one; plus the SME's 0.95 row on clear cases with finite hours. The Tester confirms on the entry (D-49) |
+| DEF-07: tight text "you may just make it, or not" | BE | Rejected by all three rulings: too soft. The SME's text is used (D-49) |
+| DEF-07: tight text "is too close to call ... you might be ready, or might not" | Third reviewer | Changed: the SME's text, which leads with the risk as the Tester asks; the SME owns the exam-date wording (D-49) |
+| DEF-07: not-reachable text "you are unlikely to be ready by {date}" | Third reviewer | Not changed: the SME keeps `review.goal.behind`, which is tied to the minutes a day. The 1-in-4 error stays open in the follow-up defects; the SME may revisit the text with them (D-49) |

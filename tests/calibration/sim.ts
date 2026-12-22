@@ -586,7 +586,8 @@ export const learnerSeed = (pi: number, k: number, base = 1000): number => base 
 export const seedOf = (pid: PersonaId, k: number, base = 1000): number => learnerSeed(ALL_PERSONAS.indexOf(pid), k, base);
 
 // ---------- jobs (one learner each; serialisable, so tools/simulate.mjs can run them in worker threads) ----------
-/** Days on which the goal is read: two weeks in, and again at day 35, when the engine has seen more of the learner. */
+/** Days on which the goal is read: two weeks in, and again at day 35, when the engine has seen more of the learner.
+ *  The goal is also read on the day after each (same exam dates), only for the status flips reported by D-49. */
 export const GOAL_PROBE_DAYS = [14, 35];
 export const GOAL_DAYS = 150;
 /** Personas of the balanced goal set: learners who reach the bar within GOAL_DAYS, and some who do not. */
@@ -619,8 +620,12 @@ export function runJob(w: World, job: Job): JobOut {
     return { job, row: { pid: job.pid, seed: job.seed, en, lg } };
   }
   if (job.kind === 'goal') {
-    const r = runEngine(w, job.seed, job.pid, { days: GOAL_DAYS, trace: true, probeDays: GOAL_PROBE_DAYS, noChecks: true, noLegacy: true });
-    return { job, goal: (r.probes || []).flatMap((pr) => goalCases(r, pr)), probes: r.probes, trace: r.trace };
+    const r = runEngine(w, job.seed, job.pid, { days: GOAL_DAYS, trace: true, probeDays: [...GOAL_PROBE_DAYS, ...GOAL_PROBE_DAYS.map((d) => d + 1)], noChecks: true, noLegacy: true });
+    const probes = r.probes || [];
+    return {
+      job, goal: probes.filter((pr) => GOAL_PROBE_DAYS.includes(pr.day)).flatMap((pr) => goalCases(r, pr, probes.find((x) => x.day === pr.day + 1))),
+      probes: r.probes, trace: r.trace,
+    };
   }
   const r = runEngine(w, job.seed, job.pid, { days: BOOK_DAYS, book: true, noChecks: true, noLegacy: true });
   return { job, book: r.book ?? null };
@@ -661,9 +666,13 @@ export interface GoalCase {
   f: number | null;
   trueE: number;
   unreachable: boolean;
-  /** clear case: the study hours to the true ready day are more than 1.5 × the hours studied by the exam */
+  /** clear case: the study hours to the true ready day are more than 1.5 × the hours studied by the exam (a learner who
+   *  never reaches the bar is a clear case, D-49) */
   clear: boolean;
-  status: GoalStatus['kind'];
+  /** what the screen shows (D-49): on track, tight or not reachable */
+  status: GoalShown;
+  /** the same exam date read the next day (null when the next read has no such date left), for the flip rate */
+  next: GoalShown | null;
   /** the forecast at the probe (hours) and the truth: hours studied from the probe to the true ready day, and by the exam */
   hours: HoursRange;
   effective: number;
@@ -675,7 +684,11 @@ export interface GoalCase {
 /** Shares of the days from the probe to the true ready day at which exam dates are set: half before, half after,
  *  with near-boundary cases at 0.9 to 1.1. */
 export const GOAL_FRACTIONS = [0.3, 0.55, 0.75, 0.9, 0.97, 1.03, 1.1, 1.3, 1.6, 2.2];
-export function goalCases(r: RunResult, pr: NonNullable<RunResult['probes']>[number]): GoalCase[] {
+/** A goal status as the screen shows it (D-49): "unreachable" splits into tight and not reachable. */
+export type GoalShown = 'onTrack' | 'tight' | 'notReachable' | 'noDate' | 'past';
+export const goalShown = (st: GoalStatus): GoalShown => (st.kind === 'unreachable' ? st.state : st.kind);
+type Probe = NonNullable<RunResult['probes']>[number];
+export function goalCases(r: RunResult, pr: Probe, nextPr?: Probe): GoalCase[] {
   const tr = r.trace!,
     D = pr.day,
     last = tr.trueE.length - 1;
@@ -686,75 +699,145 @@ export function goalCases(r: RunResult, pr: NonNullable<RunResult['probes']>[num
   const out: GoalCase[] = [];
   for (const X of Array.from(new Set(days)).filter((x) => x > D + 1 && x <= last)) {
     const examIso = dayOf(T0 + (X - 1) * DAY_MS, CLOCK_TZ),
-      st = planGoal({ today: pr.today, examDate: examIso, minutes: pr.minutes, effective: pr.effective, hours: pr.hours });
+      st = planGoal({ today: pr.today, examDate: examIso, minutes: pr.minutes, effective: pr.effective, hours: pr.hours }),
+      nx = nextPr && X > nextPr.day + 1 ? planGoal({ today: nextPr.today, examDate: examIso, minutes: nextPr.minutes, effective: nextPr.effective, hours: nextPr.hours }) : null;
     const studied = tr.cumMin[X]! - tr.cumMin[D]!,
       need = ready !== null ? tr.cumMin[ready]! - tr.cumMin[D]! : Infinity;
     out.push({
       pid: r.persona, seed: r.seed, probeDay: D, examDay: X, readyDay: ready, f: ready !== null ? (X - D) / (ready - D) : null, trueE: tr.trueE[X]!,
-      unreachable: tr.trueE[X]! > TARGET_E, clear: need > 1.5 * studied, status: st.kind,
+      unreachable: tr.trueE[X]! > TARGET_E, clear: need > 1.5 * studied, status: goalShown(st), next: nx ? goalShown(nx) : null,
       hours: pr.hours, effective: pr.effective, needH: need / 60, studiedH: studied / 60, trueE0: tr.trueE[D]!,
     });
   }
   return out;
 }
-export interface GoalReport {
+/** Counts of the three states over a set of goal reads. */
+export interface StateCounts {
+  cases: number;
+  onTrack: number;
+  tight: number;
+  notReachable: number;
+}
+/** D-49 figures over a set of goal reads (all reads, one persona or one probe day). */
+export interface GoalStats {
   cases: number;
   unreachable: number;
+  /** "not reachable": shown, and truly unreachable among them */
+  shownNotReachable: number;
+  hitNotReachable: number;
+  /** precision and recall of "not reachable" */
+  precision: number;
+  recallNotReachable: number;
+  /** share of reads shown tight, and the share of tight reads that are truly unreachable */
+  tightShare: number;
+  tightUnreachable: number;
+}
+export interface GoalReport extends GoalStats {
   reachable: number;
   /** unreachable dates shown on track (must be 0) */
   missed: number;
-  /** reachable dates flagged (false alarms), reported */
-  falseAlarms: number;
+  /** recall of "not on track" (tight or not reachable) over the unreachable dates */
   recall: number;
-  precision: number;
+  /** reachable dates shown "not reachable", reported */
+  falseAlarms: number;
   clear: number;
+  /** clear cases not shown on track (must be all) */
   clearFlagged: number;
+  /** clear cases shown "not reachable" */
+  clearNotReachable: number;
+  /** clear cases with finite hours: the learner reaches the bar, but the date needs more than 1.5 × the available hours */
+  clearFinite: number;
+  clearFiniteNotReachable: number;
+  /** never-ready learners' dates (all clear cases), and those shown tight */
+  neverReady: number;
+  neverReadyTight: number;
+  clearTight: number;
+  /** reachable dates by state; the same for dates at 1.4 × the ready day or later */
+  reachableStates: StateCounts;
+  reachableFarStates: StateCounts;
+  /** states by the exam date over the true ready day */
+  byPosition: ({ band: string } & StateCounts)[];
+  /** the same exam date read on two days in a row: reads compared, any change of state, and tight ↔ not reachable */
+  flips: { pairs: number; changed: number; tightNotReachable: number; fromOnTrack: number; toOnTrack: number };
   nearBoundary: { cases: number; missed: number; falseAlarms: number };
-  perPersona: { pid: PersonaId; cases: number; unreachable: number; missed: number; falseAlarms: number }[];
-  /** the same counts by the day the goal was read */
-  perProbe: { day: number; cases: number; unreachable: number; missed: number; falseAlarms: number; recall: number; precision: number }[];
-  /** cases whose middle estimate of the hours fits (reported: what a third, "tight" status would cover) */
-  midFits: { reachableFlagged: number; unreachable: number };
+  perPersona: ({ pid: PersonaId; missed: number; falseAlarms: number } & GoalStats)[];
+  /** the same figures by the day the goal was read */
+  perProbe: ({ day: number; missed: number; falseAlarms: number; recall: number } & GoalStats)[];
   learnersReady: number;
   learners: number;
 }
-const midFits = (c: GoalCase): boolean => c.hours.mid * 60 <= (c.examDay - c.probeDay - 1) * c.effective;
+const ratio = (a: number, b: number, empty = 1): number => (b ? a / b : empty);
+const states = (cs: GoalCase[]): StateCounts => ({
+  cases: cs.length,
+  onTrack: cs.filter((c) => c.status === 'onTrack').length,
+  tight: cs.filter((c) => c.status === 'tight').length,
+  notReachable: cs.filter((c) => c.status === 'notReachable').length,
+});
+function goalStats(cs: GoalCase[]): GoalStats {
+  const un = cs.filter((c) => c.unreachable),
+    shown = cs.filter((c) => c.status === 'notReachable'),
+    hit = shown.filter((c) => c.unreachable).length,
+    tight = cs.filter((c) => c.status === 'tight');
+  return {
+    cases: cs.length, unreachable: un.length, shownNotReachable: shown.length, hitNotReachable: hit,
+    precision: ratio(hit, shown.length), recallNotReachable: ratio(hit, un.length),
+    tightShare: ratio(tight.length, cs.length, 0), tightUnreachable: ratio(tight.filter((c) => c.unreachable).length, tight.length, 0),
+  };
+}
+/** Bands of the exam date over the true ready day (D-49 report). */
+const POSITION_BANDS: [string, (f: number | null) => boolean][] = [
+  ['under 0.7', (f) => f !== null && f < 0.7],
+  ['0.7 to 1', (f) => f !== null && f >= 0.7 && f < 1],
+  ['1 to 1.4', (f) => f !== null && f >= 1 && f < 1.4],
+  ['1.4 and over', (f) => f !== null && f >= 1.4],
+  ['never ready', (f) => f === null],
+];
 export function summarizeGoals(cs: GoalCase[]): GoalReport {
   const un = cs.filter((c) => c.unreachable),
     re = cs.filter((c) => !c.unreachable),
-    flagged = cs.filter((c) => c.status === 'unreachable'),
-    tp = un.filter((c) => c.status === 'unreachable').length,
+    notOnTrack = (c: GoalCase) => c.status !== 'onTrack',
     near = cs.filter((c) => c.f !== null && c.f >= 0.85 && c.f <= 1.15),
     clear = cs.filter((c) => c.clear),
+    finite = clear.filter((c) => c.readyDay !== null),
+    never = cs.filter((c) => c.readyDay === null),
+    pairs = cs.filter((c) => c.next !== null),
     learners = new Set(cs.map((c) => c.seed));
+  const fa = (x: GoalCase[]) => x.filter((c) => !c.unreachable && c.status === 'notReachable').length,
+    miss = (x: GoalCase[]) => x.filter((c) => c.unreachable && c.status === 'onTrack').length;
   return {
-    cases: cs.length, unreachable: un.length, reachable: re.length,
-    missed: un.filter((c) => c.status === 'onTrack').length,
-    falseAlarms: re.filter((c) => c.status === 'unreachable').length,
-    recall: un.length ? tp / un.length : 1, precision: flagged.length ? tp / flagged.length : 1,
-    clear: clear.length, clearFlagged: clear.filter((c) => c.status === 'unreachable').length,
-    nearBoundary: {
-      cases: near.length, missed: near.filter((c) => c.unreachable && c.status === 'onTrack').length,
-      falseAlarms: near.filter((c) => !c.unreachable && c.status === 'unreachable').length,
+    ...goalStats(cs),
+    reachable: re.length,
+    missed: miss(cs),
+    recall: ratio(un.filter(notOnTrack).length, un.length),
+    falseAlarms: fa(cs),
+    clear: clear.length,
+    clearFlagged: clear.filter(notOnTrack).length,
+    clearNotReachable: clear.filter((c) => c.status === 'notReachable').length,
+    clearFinite: finite.length,
+    clearFiniteNotReachable: finite.filter((c) => c.status === 'notReachable').length,
+    neverReady: never.length,
+    neverReadyTight: never.filter((c) => c.status === 'tight').length,
+    clearTight: clear.filter((c) => c.status === 'tight').length,
+    reachableStates: states(re),
+    reachableFarStates: states(re.filter((c) => c.f !== null && c.f >= 1.4)),
+    byPosition: POSITION_BANDS.map(([band, inBand]) => ({ band, ...states(cs.filter((c) => inBand(c.f))) })),
+    flips: {
+      pairs: pairs.length,
+      changed: pairs.filter((c) => c.next !== c.status).length,
+      tightNotReachable: pairs.filter((c) => (c.status === 'tight' && c.next === 'notReachable') || (c.status === 'notReachable' && c.next === 'tight')).length,
+      fromOnTrack: pairs.filter((c) => c.status === 'onTrack' && c.next !== 'onTrack').length,
+      toOnTrack: pairs.filter((c) => c.status !== 'onTrack' && c.next === 'onTrack').length,
     },
+    nearBoundary: { cases: near.length, missed: miss(near), falseAlarms: fa(near) },
     perPersona: GOAL_PERSONAS.filter((p) => cs.some((c) => c.pid === p)).map((pid) => {
       const x = cs.filter((c) => c.pid === pid);
-      return {
-        pid, cases: x.length, unreachable: x.filter((c) => c.unreachable).length,
-        missed: x.filter((c) => c.unreachable && c.status === 'onTrack').length, falseAlarms: x.filter((c) => !c.unreachable && c.status === 'unreachable').length,
-      };
+      return { pid, missed: miss(x), falseAlarms: fa(x), ...goalStats(x) };
     }),
     perProbe: Array.from(new Set(cs.map((c) => c.probeDay))).sort((a, b) => a - b).map((day) => {
       const x = cs.filter((c) => c.probeDay === day),
-        u = x.filter((c) => c.unreachable),
-        hit = u.filter((c) => c.status === 'unreachable').length,
-        fa = x.filter((c) => !c.unreachable && c.status === 'unreachable').length;
-      return { day, cases: x.length, unreachable: u.length, missed: u.filter((c) => c.status === 'onTrack').length, falseAlarms: fa, recall: u.length ? hit / u.length : 1, precision: hit + fa ? hit / (hit + fa) : 1 };
+        u = x.filter((c) => c.unreachable);
+      return { day, missed: miss(x), falseAlarms: fa(x), recall: ratio(u.filter(notOnTrack).length, u.length), ...goalStats(x) };
     }),
-    midFits: {
-      reachableFlagged: re.filter((c) => c.status === 'unreachable' && midFits(c)).length,
-      unreachable: un.filter(midFits).length,
-    },
     learnersReady: new Set(cs.filter((c) => c.readyDay !== null).map((c) => c.seed)).size,
     learners: learners.size,
   };
@@ -958,6 +1041,8 @@ export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: 
 export const LIMITS = {
   ece: 0.05, ecePersona: 0.08, eceTracked: 0.08, eceGuess: 0.08, eceStress: 0.1, maeMock: 1.5, maeTruth: 1.0, resultMae: 1.5,
   targetsLo: 0.75, targetsHi: 0.9, bookPass: 0.85, goalRecall: 0.95, goalPrecision: 0.7,
+  // D-49: precision and its recall count the "not reachable" state only; goalRecall counts every date not on track
+  goalRecallNotReachable: 0.7, goalClearNotReachable: 0.75, goalClearFiniteNotReachable: 0.95, goalTightShare: 0.45,
 } as const;
 
 const f = (x: number, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
@@ -1009,10 +1094,15 @@ export function formatReport(r: GateReport): string {
   if (r.stress) row('Stress set: ECE per persona (max)', f(Math.max(...r.stress.perPersona.map((p) => p.ece)), 4), '≤ 0.10 (reported)', r.stress.perPersona.every((p) => p.ece <= LIMITS.eceStress));
   if (r.goalSet) {
     const g = r.goalSet;
-    row('Goal set: unreachable dates shown reachable', `${g.missed} of ${g.unreachable}`, '0', g.missed === 0);
-    row('Goal set: recall / precision', `${f(g.recall)} / ${f(g.precision)}`, '≥ 0.95 / ≥ 0.7', g.recall >= LIMITS.goalRecall && g.precision >= LIMITS.goalPrecision);
-    row('Goal set: clear cases (need > 1.5 × hours) flagged', `${g.clearFlagged} of ${g.clear}`, 'all', g.clearFlagged === g.clear);
-    row('Goal set: reachable dates flagged (misses on reachable)', `${g.falseAlarms} of ${g.reachable}`, 'reported', true);
+    row('Goal set: unreachable dates shown on track', `${g.missed} of ${g.unreachable}`, '0', g.missed === 0);
+    row('Goal set: clear cases (need > 1.5 × hours, or never ready) not shown on track', `${g.clearFlagged} of ${g.clear}`, 'all', g.clearFlagged === g.clear);
+    row('Goal set: recall of "not on track" (tight or not reachable)', f(g.recall), '≥ 0.95', g.recall >= LIMITS.goalRecall);
+    row('Goal set: precision of "not reachable"', `${f(g.precision)} (${g.hitNotReachable} of ${g.shownNotReachable})`, '≥ 0.7', g.precision >= LIMITS.goalPrecision);
+    row('Goal set: recall of "not reachable"', `${f(g.recallNotReachable)} (${g.hitNotReachable} of ${g.unreachable})`, '≥ 0.7', g.recallNotReachable >= LIMITS.goalRecallNotReachable);
+    row('Goal set: clear cases shown "not reachable"', `${g.clearNotReachable} of ${g.clear} = ${f(ratio(g.clearNotReachable, g.clear))}`, '≥ 0.75', ratio(g.clearNotReachable, g.clear) >= LIMITS.goalClearNotReachable);
+    row('Goal set: clear cases with finite hours shown "not reachable"', `${g.clearFiniteNotReachable} of ${g.clearFinite} = ${f(ratio(g.clearFiniteNotReachable, g.clearFinite))}`, '≥ 0.95', ratio(g.clearFiniteNotReachable, g.clearFinite) >= LIMITS.goalClearFiniteNotReachable);
+    row('Goal set: "tight" share of all goal reads', f(g.tightShare), '≤ 0.45', g.tightShare <= LIMITS.goalTightShare);
+    row('Goal set: reachable dates shown "not reachable"', `${g.falseAlarms} of ${g.reachable}`, 'reported', true);
   }
   if (r.book) row('"Book the exam": true pass chance when shown', `${f(r.book.truePass)} (one mock passed: ${f(r.book.mockPass * 100, 0)}%; shown to ${r.book.shown} of ${r.book.learners}, day ${f(r.book.days, 1)})`, '≥ 0.85', r.book.shown > 0 && r.book.truePass >= LIMITS.bookPass);
   if (r.stressMs) row(`${STRESS_N} answers: ms per call, measured alone`, Object.entries(r.stressMs).map(([k, v]) => `${k} ${f(v, 0)}`).join(', '), `< ${STRESS_LIMIT_MS}`, Object.values(r.stressMs).every((v) => v < STRESS_LIMIT_MS));
@@ -1023,9 +1113,14 @@ export function formatReport(r: GateReport): string {
     L.push(
       `Goal set: ${g.learners} learners (${g.learnersReady} reach the bar by day ${GOAL_DAYS}), ${g.cases} cases, ${g.unreachable} unreachable, ${g.reachable} reachable. Near the boundary (0.85 to 1.15 of the ready day): ${g.nearBoundary.cases} cases, ${g.nearBoundary.missed} missed, ${g.nearBoundary.falseAlarms} false alarms.`,
     );
-    L.push(`Goal set by the day the goal is read: ${g.perProbe.map((p) => `day ${p.day}: ${p.missed} of ${p.unreachable} missed, ${p.falseAlarms} of ${p.cases - p.unreachable} reachable flagged, recall ${f(p.recall)}, precision ${f(p.precision)}`).join('; ')}.`);
-    L.push(`Goal set, middle estimate fits the date: ${g.midFits.reachableFlagged} of the ${g.falseAlarms} reachable dates flagged, and ${g.midFits.unreachable} of the ${g.unreachable} unreachable ones.`);
-    L.push(`Goal set per persona: ${g.perPersona.map((p) => `${p.pid} ${p.cases} cases, ${p.unreachable} unreachable, ${p.missed} missed, ${p.falseAlarms} false alarms`).join('; ')}.`);
+    const st = (x: StateCounts) => `on track ${x.onTrack}, tight ${x.tight}, not reachable ${x.notReachable}, of ${x.cases}`,
+      gs = (x: GoalStats) => `"not reachable" precision ${f(x.precision)}, recall ${f(x.recallNotReachable)}; tight ${f(x.tightShare * 100, 0)}% of reads, ${f(x.tightUnreachable * 100, 0)}% of tight truly unreachable`;
+    L.push(`Goal set by the day the goal is read: ${g.perProbe.map((p) => `day ${p.day}: ${p.cases} reads, ${p.missed} of ${p.unreachable} unreachable on track, recall of "not on track" ${f(p.recall)}, ${gs(p)}`).join('; ')}.`);
+    L.push(`Goal set per persona: ${g.perPersona.map((p) => `${p.pid}: ${p.cases} reads, ${p.unreachable} unreachable, ${p.missed} on track, ${gs(p)}`).join('; ')}.`);
+    L.push(`Goal set, tight: ${f(g.tightUnreachable * 100, 0)}% of tight dates truly unreachable; clear cases shown tight ${g.clearTight} of ${g.clear}; never-ready learners' dates shown tight ${g.neverReadyTight} of ${g.neverReady}.`);
+    L.push(`Goal set, reachable dates: ${st(g.reachableStates)}; at 1.4 × the ready day or later: ${st(g.reachableFarStates)}.`);
+    L.push(`Goal set by exam date over the true ready day: ${g.byPosition.map((b) => `${b.band}: ${st(b)}`).join('; ')}.`);
+    L.push(`Goal set, the same date read the next day (days ${GOAL_PROBE_DAYS.map((d) => `${d} → ${d + 1}`).join(', ')}): ${g.flips.changed} of ${g.flips.pairs} change state (${f(ratio(g.flips.changed, g.flips.pairs, 0) * 100, 1)}%); tight ↔ not reachable ${g.flips.tightNotReachable}; on track → not on track ${g.flips.fromOnTrack}; not on track → on track ${g.flips.toOnTrack}.`);
   }
   return L.join('\n');
 }

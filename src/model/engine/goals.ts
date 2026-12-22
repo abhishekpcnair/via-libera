@@ -33,8 +33,13 @@ export interface HoursRange {
 export type GoalStatus =
   | { kind: 'noDate'; lo: string; hi: string }
   | { kind: 'onTrack'; date: string }
-  | { kind: 'unreachable'; date: string; planned: number; effective: number; addMinutes?: number; moveTo: string }
+  /** Not on track (D-49): `state` says how far off. Both states carry the same options, worked out from the top of the
+   *  hours range (D-09). Neither is ever shown or counted as on track. */
+  | { kind: 'unreachable'; state: GoalState; date: string; planned: number; effective: number; addMinutes?: number; moveTo: string }
   | { kind: 'past'; date: string };
+
+/** D-49: a date that is not on track is "tight" or "not reachable". */
+export type GoalState = 'tight' | 'notReachable';
 
 export function studyDays(days: Record<string, DayStat>): string[] {
   return Object.keys(days)
@@ -100,8 +105,14 @@ export interface GoalInput {
  *  reachable dates shown as unreachable: at that point the answers do not yet tell the two kinds of learner apart. */
 export const FAR = { start: 35, per: 40, max: 3 };
 export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Math.max(0, daysLeft - FAR.start) / FAR.per);
+/** D-49 (DEF-07): a date that is not on track is "not reachable" when the middle estimate of the hours needs more than
+ *  NOT_REACHABLE_K × the time left at the effective minutes (no far margin); every other such date is "tight".
+ *  Frozen: chosen on the tuning seeds (bases 1000 and 5000). Any change is tuned there and judged on a new held-out base
+ *  named in a DECISIONS entry before the run. */
+export const NOT_REACHABLE_K = 1.3;
 const isIsoDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z'));
 /** Reachability is judged on the top of the hours range (with the far-date margin) and the effective minutes.
+ *  A date that is not on track is "not reachable" or "tight" (D-49); the on-track test itself is unchanged.
  *  One or two options, never zero. */
 export function planGoal(g: GoalInput): GoalStatus {
   const eff = Number.isFinite(g.effective) ? Math.max(1, g.effective) : 1,
@@ -115,7 +126,9 @@ export function planGoal(g: GoalInput): GoalStatus {
   // the first later date that fits (the margin is capped, so one exists by 3 × the plain days)
   let move = Math.max(left + 1, daysFor(g.hours.hi));
   while (!fits(move) && move < 3 * daysFor(g.hours.hi) + 1) move++;
-  const st: GoalStatus = { kind: 'unreachable', date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, move) };
+  // exactly NOT_REACHABLE_K × the time left is tight
+  const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
+  const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, move) };
   if (left > 0) {
     const add = Math.ceil(((g.hours.hi * 60 * farMargin(left)) / left - eff) / 5) * 5;
     if (eff + add <= MAX_MINUTES) st.addMinutes = Math.max(5, add);

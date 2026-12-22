@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, N0_DEFAULT, planGoal, seededRng, type HoursRange,
+  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, N0_DEFAULT, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
@@ -82,6 +82,81 @@ describe('goals: plan status', () => {
           expect(g.moveTo > date).toBe(true);
         }
       } else expect(g.kind).toBe('onTrack');
+    }
+  });
+});
+
+describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
+  const at = (left: number) => new Date(Date.UTC(2027, 0, 10 + left)).toISOString().slice(0, 10);
+  const plan = (left: number, eff: number, h: HoursRange) => planGoal({ today: '2027-01-10', examDate: at(left), minutes: eff, effective: eff, hours: h });
+  it('k is frozen at 1.3', () => expect(NOT_REACHABLE_K).toBe(1.3));
+  it('a date needing more than 1.5 × the available hours is not reachable', () => {
+    // 20 days at 30 minutes = 10 hours available; the middle estimate needs 16 (1.6 ×), the top 20
+    const g = plan(20, 30, H(12, 16, 20));
+    expect(g.kind).toBe('unreachable');
+    if (g.kind === 'unreachable') expect(g.state).toBe('notReachable');
+  });
+  it('a never-ready learner (far more hours than any date in the window holds) is never on track', () => {
+    // 1,200 hours at 30 minutes a day: no date within 400 days fits, and every one is not reachable
+    for (const left of [0, 1, 7, 30, 90, 200, 400]) {
+      const g = plan(left, 30, H(500, 800, 1200));
+      expect(g.kind).toBe('unreachable');
+      if (g.kind === 'unreachable') {
+        expect(g.state).toBe('notReachable');
+        expect(g.moveTo > g.date).toBe(true);
+      }
+    }
+  });
+  it('the middle estimate above 1.3 × the time left is not reachable; at it or just below it is tight', () => {
+    // 10 days at 30 minutes = 300 minutes; 1.3 × = 390 minutes = 6.5 hours; the top of the range never fits
+    const over = plan(10, 30, H(5, 6.5 + 1 / 60, 12)),
+      exact = plan(10, 30, H(5, (NOT_REACHABLE_K * 10 * 30) / 60, 12)),
+      under = plan(10, 30, H(5, 6.5 - 1 / 60, 12)),
+      low = plan(10, 30, H(1, 2, 12));
+    for (const [g, want] of [[over, 'notReachable'], [exact, 'tight'], [under, 'tight'], [low, 'tight']] as const) {
+      expect(g.kind).toBe('unreachable');
+      if (g.kind === 'unreachable') expect(g.state).toBe(want);
+    }
+  });
+  it('tight and not reachable carry the same options from the top of the hours range, never zero', () => {
+    const tight = plan(20, 30, H(5, 8, 20)),
+      not = plan(20, 30, H(5, 16, 20));
+    expect(tight.kind === 'unreachable' && not.kind === 'unreachable').toBe(true);
+    if (tight.kind !== 'unreachable' || not.kind !== 'unreachable') return;
+    expect(tight.state).toBe('tight');
+    expect(not.state).toBe('notReachable');
+    expect(tight.addMinutes).toBe(not.addMinutes);
+    expect(tight.moveTo).toBe(not.moveTo);
+    expect(tight.moveTo > tight.date).toBe(true);
+    // over 120 minutes: only the date option
+    const far = plan(2, 30, H(10, 12, 20));
+    expect(far.kind === 'unreachable' && far.addMinutes === undefined && !!far.moveTo).toBe(true);
+  });
+  it('the on-track boundary is unchanged: the top of the range with the far margin fits, or the date is not on track', () => {
+    // near date: 30 days at 30 minutes = 15 hours, exactly the top of the range
+    expect(plan(30, 30, H(5, 10, 15)).kind).toBe('onTrack');
+    expect(plan(30, 30, H(5, 10, 15 + 1 / 60)).kind).toBe('unreachable');
+    // far date: 75 days, margin 2; 75 × 30 minutes = 37.5 hours, so the top may be 18.75
+    expect(farMargin(75)).toBe(2);
+    expect(plan(75, 30, H(5, 10, 18.75)).kind).toBe('onTrack');
+    const g = plan(75, 30, H(5, 10, 18.75 + 1 / 60));
+    expect(g.kind).toBe('unreachable');
+    // the middle estimate fits easily, so this far date is tight, never on track
+    if (g.kind === 'unreachable') expect(g.state).toBe('tight');
+  });
+  it('property: on track exactly as before; otherwise not reachable iff mid × 60 > 1.3 × days left × minutes', () => {
+    const r = seededRng(49);
+    for (let k = 0; k < 3000; k++) {
+      const left = Math.floor(r() * 120),
+        eff = 1 + Math.floor(r() * 120),
+        hi = r() * 100,
+        mid = hi * r(),
+        g = plan(left, eff, H(mid / 2, mid, hi));
+      if (hi * 60 * farMargin(left) <= left * eff) expect(g.kind).toBe('onTrack');
+      else {
+        expect(g.kind).toBe('unreachable');
+        if (g.kind === 'unreachable') expect(g.state).toBe(mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight');
+      }
     }
   });
 });

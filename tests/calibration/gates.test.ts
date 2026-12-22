@@ -93,15 +93,23 @@ describe(`calibration gates (${N} learners per gate persona, seed base ${BASE}${
     expect(r.targets.min).toBeGreaterThanOrEqual(LIMITS.targetsLo);
     expect(r.targets.max).toBeLessThanOrEqual(LIMITS.targetsHi);
   });
-  it.runIf(GOAL)('goal set: no unreachable date is shown reachable; every clear case is flagged', () => {
+  it.runIf(GOAL)('goal set: no unreachable date is shown on track; no clear case is shown on track', () => {
     expect(r.goalSet!.unreachable).toBeGreaterThan(0);
     expect(r.goalSet!.reachable).toBeGreaterThan(0);
     expect(r.goalSet!.missed).toBe(0);
     expect(r.goalSet!.clearFlagged).toBe(r.goalSet!.clear);
   });
-  it.runIf(GOAL && full)('goal set: recall ≥ 0.95 and precision ≥ 0.7 (D-07)', () => {
-    expect(r.goalSet!.recall).toBeGreaterThanOrEqual(LIMITS.goalRecall);
-    expect(r.goalSet!.precision).toBeGreaterThanOrEqual(LIMITS.goalPrecision);
+  it.runIf(GOAL && full)('goal set: recall of "not on track" ≥ 0.95; "not reachable" precision ≥ 0.7 and recall ≥ 0.7 (D-07, D-49)', () => {
+    const g = r.goalSet!;
+    expect(g.recall).toBeGreaterThanOrEqual(LIMITS.goalRecall);
+    expect(g.precision).toBeGreaterThanOrEqual(LIMITS.goalPrecision);
+    expect(g.recallNotReachable).toBeGreaterThanOrEqual(LIMITS.goalRecallNotReachable);
+  });
+  it.runIf(GOAL && full)('goal set: clear cases shown "not reachable" ≥ 0.75, with finite hours ≥ 0.95; tight ≤ 45% of reads (D-49)', () => {
+    const g = r.goalSet!;
+    expect(g.clearNotReachable / g.clear).toBeGreaterThanOrEqual(LIMITS.goalClearNotReachable);
+    expect(g.clearFiniteNotReachable / g.clearFinite).toBeGreaterThanOrEqual(LIMITS.goalClearFiniteNotReachable);
+    expect(g.tightShare).toBeLessThanOrEqual(LIMITS.goalTightShare);
   });
   it.runIf(GOAL)('"Book the exam": at least 85% of learners shown it pass a mock', () => {
     expect(r.book!.shown).toBeGreaterThan(0);

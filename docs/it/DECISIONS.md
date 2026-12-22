@@ -485,6 +485,56 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - Parole dell'affermazione: 2px di spazio per lato (ripresi con un margine negativo) e uno scostamento del focus di 1px, così l'anello non tocca la parola vicina.
 - **Motivo**: blocchi e problemi del round 2 di revisione della wave 3; ogni correzione è quella proposta dai revisori, salvo dove indicato nella tabella qui sotto.
 
+### D-49 Data irraggiungibile: tre stati dell'obiettivo, e che cosa misura la soglia (DEF-07)
+- **Problema**: DEF-07, S1 aperto dalla wave 2. Sui seed tenuti da parte il piano segnala 968 date raggiungibili su 987: precisione 0,610 contro il limite 0,7 (D-07). BE ha misurato nove opzioni (`docs/reviews/def-07-options.md`). Nessuna opzione a due stati arriva a 0,7 senza mostrare date irraggiungibili come in linea.
+- **Pareri**: BE (opzioni, raccomanda B3); Tester, SME e un terzo revisore (pareri del 22/12/2026). Tutti e tre accettano B3 con k = 1,3 e respingono ogni opzione a due stati e la divisione stimata sul simulatore. Divergono su C1, sul minimo per i casi chiari e sul testo.
+- **Decisione**: opzione **B3**. Tre stati dell'obiettivo: **in linea / tempi stretti / non raggiungibile** (on track / tight / not reachable). Dove i pareri divergono vale il più severo per lo studente; la tabella in fondo elenca ogni caso.
+  - **Regola** (`planGoal`):
+    - In linea: invariato, stessa regola e stesso percorso nel codice di oggi (il massimo dell'intervallo di ore, con il margine per le date lontane, sta nel tempo rimasto). Ogni modifica è una decisione a parte.
+    - Non raggiungibile: non in linea, e `hours.mid × 60 > 1.3 × daysLeft × effectiveMinutes` (senza margine per le date lontane).
+    - Tempi stretti: ogni altra data che non è in linea. Esattamente 1,3 è tempi stretti.
+    - k = 1,3 è fissato. È stato scelto sulle basi di seed 1000 e 5000. La base tenuta da parte 1.000.000 è stata ora letta una volta. Ogni modifica successiva di k, del margine per le date lontane, della divisione o della previsione si tara sui seed di taratura e si giudica su una nuova base tenuta da parte mai guardata, nominata in una voce di DECISIONS prima dell'esecuzione.
+  - **Cambia che cosa misura la soglia, non il numero.** Il limite di precisione resta 0,7. Finora contava ogni data non mostrata in linea. D'ora in poi conta solo le date mostrate "non raggiungibile". Non è una soglia più bassa: le righe di sicurezza sono invariate e si aggiungono quattro nuove righe bloccanti.
+  - **Verità e caso chiaro, invariati rispetto a D-07**: una data è irraggiungibile quando lo studente simulato, ai minuti indicati, ha un E vero sopra 1,8 alla data dell'esame. Un caso chiaro è una data che richiede più di 1,5 × le ore disponibili, oppure uno studente che non raggiunge mai la soglia. Uno studente che non è mai pronto resta un caso chiaro, per quanto vicino alla soglia finisca (C1 è respinta).
+  - **Seed**: insieme degli obiettivi come oggi, `tools/simulate.mjs --sets goal --n 30`, 180 studenti per base di seed, obiettivo letto ai giorni 14 e 35. La soglia si giudica sulla base tenuta da parte 1.000.000. Le basi 1000 e 5000 sono eseguite e riportate insieme.
+  - **Righe della soglia, tutte bloccanti** (i valori sui seed tenuti da parte sono di BE, dai prototipi):
+
+    | Riga | Limite | B3, seed tenuti da parte |
+    |---|---|---|
+    | Date irraggiungibili mostrate in linea | 0 | 0 su 1.515 |
+    | Casi chiari non mostrati in linea | 100% | 941 su 941 |
+    | Recall di "non in linea" (tempi stretti o non raggiungibile) | ≥ 0,95 | 1,000 |
+    | Precisione di "non raggiungibile" | ≥ 0,7 | 0,747 |
+    | Recall di "non raggiungibile" | ≥ 0,7 | 0,733 |
+    | Casi chiari mostrati "non raggiungibile", tutti i casi chiari | ≥ 0,75 | 719 su 941 = 0,764 |
+    | Casi chiari con ore finite (lo studente raggiunge la soglia, la data richiede più di 1,5 × le ore disponibili) mostrati "non raggiungibile" | ≥ 0,95 | circa 0,98, valore esatto aperto |
+    | Quota di "tempi stretti" su tutte le letture dell'obiettivo | ≤ 0,45 | 0,40 |
+
+    Un mancato rilevamento in un caso unitario costruito a mano resta S1.
+  - **Riportato a ogni esecuzione delle soglie, per persona e per giorno di lettura**: precisione e recall di "non raggiungibile"; la quota di tempi stretti; la quota di date in tempi stretti davvero irraggiungibili (circa il 41% oggi); la quota di casi chiari e di studenti mai pronti mostrati in tempi stretti (222 su 941; 210 su 530); la quota di date raggiungibili mostrate in ciascuno stato (in linea 19, non raggiungibile 384, su 987); lo stesso per le date a 1,4 × il giorno in cui si è pronti o oltre (19 e 91 su 374); i cambi di stato tra due giorni consecutivi per lo stesso studente.
+  - **Prima che questa voce abbia effetto** (BE, poi il Tester):
+    - I numeri vengono dal repo, non da `~/def07-work`: `tools/simulate.mjs`, `summarizeGoals` e `gates.test.ts` riproducono ogni riga qui sopra esattamente a k = 1,3, sulle basi 1000, 5000 e 1.000.000. La tabella degli stati nel file delle opzioni è stata calcolata con k di circa 1,28 e va rigenerata.
+    - Ogni riga bloccante passa su tutte e tre le basi. Se una non passa, non cambia nulla e i numeri tornano al PO, al Tester e all'SME. Nessuna riga viene allentata senza una nuova voce.
+    - BE dà il valore esatto per i casi con ore finite. Sotto 0,95 l'accettazione dell'SME è ritirata.
+    - Fino ad allora `LIMITS`, `gates.test.ts`, la sezione 5 di TEST-PLAN, le stringhe e il codice restano come sono, e DEF-07 resta un S1 aperto. Il lavoro v0.5 non ancora committato non si tocca.
+  - **Sullo schermo** (l'SME è responsabile del testo, UX del layout; en e it hanno lo stesso significato):
+    - In linea: `review.goal.onTrack` invariato, mostrato solo quando passa il test "in linea" invariato.
+    - Tempi stretti, nuovo: EN "Your date, {date}, is tight. At {minutes} minutes a day you may not be ready in time." IT "Per il {date} i tempi sono stretti. Con {minutes} minuti al giorno potresti non essere pronto in tempo." È un avviso, mai un via libera: niente "reachable", "on track", "fine", "good", "almost", "nearly", "should", "raggiungibile" o "in linea", e niente colore o icona dello stato in linea.
+    - Non raggiungibile: `review.goal.behind` invariato (EN "At {minutes} minutes a day you will not be ready by {date}." IT "Con {minutes} minuti al giorno non sarai pronto entro il {date}."). È legato ai minuti, quindi parla del piano, non dello studente. Non dice mai che l'esame non si può superare e non dice mai allo studente di rinunciare alla data.
+    - Tempi stretti e non raggiungibile hanno sempre le azioni di D-09, calcolate dal massimo dell'intervallo di ore: "Study N minutes a day" solo quando N ≤ 120; sempre "Ask to move your exam to about {date}" con il testo d'aiuto "Your driving school can tell you if this is possible."; il link testuale "Keep my plan". Mai zero opzioni, mai un obiettivo abbassato. Una scheda in tempi stretti o non raggiungibile senza azione è S1.
+    - Tempi stretti non è mai mostrato né contato come in linea: Oggi, Progressi, Risultato, risultato del primo avvio, riepiloghi e report delle soglie. Un risultato del primo avvio in tempi stretti riceve la frase dei tempi stretti, non `first-run.result.goalReachable`. La riga ridotta dopo "Keep my plan" dice ancora tempi stretti. La riga di stato non si nasconde mai (D-09).
+    - I tre stati si distinguono per icona e testo, non solo per colore.
+  - **Casi unitari, costruiti a mano, ciascuno S1 se fallisce**: una data che richiede più di 1,5 × le ore disponibili mostra non raggiungibile; uno studente mai pronto non è mai in linea; una stima centrale sopra 1,3 × il tempo rimasto è non raggiungibile, pari o appena sotto è tempi stretti; i casi di confine di oggi per "in linea" passano invariati; tempi stretti mostra il testo dei tempi stretti e le opzioni in Oggi, Progressi e Risultato in en e it.
+  - **Difetti successivi, aperti insieme a DEF-07 e non chiusi da essa** (il Tester li numera nel prossimo report; responsabile BE, SME informato; per ora solo riportati, ciascuno ha bisogno di un obiettivo misurato prima della v1.0):
+    - Le date raggiungibili ricevono ancora un avviso: solo 19 su 987 sono mostrate in linea e 384 sono mostrate non raggiungibili; a 1,4 × il giorno in cui si è pronti o oltre, 19 su 374 in linea e 91 non raggiungibili. La previsione stimata (A2) o una regola migliore per le date lontane resta un compito aperto sul modello, con questi numeri come obiettivo.
+    - La precisione di "non raggiungibile" è 0,42 per la persona forte e 0,64 per chi ritorna. BE prova una protezione sui seed di taratura.
+    - Se il tasso riportato di cambi tra tempi stretti e non raggiungibile è alto, BE aggiunge una regola di tenuta prima del rilascio.
+  - **Accettazione**:
+    - Tester: accetta B3 con k = 1,3, con condizioni, tutte riportate qui sopra. Provvisoria finché l'esecuzione delle soglie nel repo non riproduce i numeri.
+    - SME: accetta B3 con k = 1,3, con condizioni, tutte riportate qui sopra, e dà il testo dei tempi stretti. L'accettazione ha effetto quando il Tester accetta questa stessa voce.
+    - Righe che vanno oltre il parere di un ruolo, da confermare da quel ruolo su questa voce: per il Tester, il minimo di 0,75 sui casi chiari (il Tester aveva indicato 0,70), la riga delle ore finite e il tetto dei tempi stretti; per l'SME, il minimo di 0,75 su tutti i casi chiari.
+- **Motivo**: l'onestà è la prima priorità (D-09). B3 è l'unica opzione che protegge lo studente dai due lati: il test "in linea" non è toccato, quindi nessuna data irraggiungibile è mostrata come a posto, e circa 580 date raggiungibili smettono di ricevere "non sarai pronto", un messaggio che era sbagliato più spesso che giusto. Non è un passaggio pulito. Circa 4 date su 10 in tempi stretti non si possono raggiungere e "non raggiungibile" è ancora sbagliato 1 volta su 4, quindi il testo mette prima il rischio, le nuove righe impediscono di usare "tempi stretti" come ripostiglio, e i punti deboli restano aperti come difetti.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
@@ -554,3 +604,10 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 | Storici preparati per gli stati non catturati (avviso sulla data, stati vuoti, simulazione a 5:00, 390x844, zoom 200%) (revisione 2 della wave 3) | Revisore | Non spetta a FE: è lo strumento del Tester |
 | Il confronto di Oggi prima e dopo un ripristino dovrebbe ignorare la riga "Restored" e i suggerimenti in attesa (revisione 2 della wave 3) | Revisore | Non spetta a FE: è il confronto del Tester in `drive.mjs` |
 | Il significato inglese di "segnale di precedenza" si legge come "right of way" (revisione 2 della wave 3) | Revisore | Non spetta a FE: formulazione dell'SME nel glossario |
+| DEF-07: opzioni a due stati A1, A2 (entrambe le forme), B0, C2, C3 | BE (misurate) | Respinte dal Tester e dall'SME: nessuna arriva a 0,7; A2 senza la regola dei casi chiari mostra 86 date irraggiungibili come in linea (D-49) |
+| DEF-07: B3 con la divisione stimata | BE (misurata) | Respinta per ora: è stimata sul simulatore. Insieme ad A2 resta un compito successivo sul modello, da giudicare su una nuova base tenuta da parte e su studenti veri quando ci saranno (D-49) |
+| DEF-07: C1, uno studente mai pronto è un caso chiaro solo se l'E vero all'esame è sopra 2,3 o 2,8 | BE, terzo revisore | Respinta dal Tester e dall'SME: allenta una definizione di sicurezza e non sposta la precisione (D-49) |
+| DEF-07: minimo di 0,70 per i casi chiari mostrati "non raggiungibile" | Tester | Modificata: 0,75, cioè il tetto del 25% in tempi stretti del terzo revisore, perché più severo; in più la riga dell'SME a 0,95 sui casi chiari con ore finite. Il Tester conferma sulla voce (D-49) |
+| DEF-07: testo dei tempi stretti "you may just make it, or not" | BE | Respinta da tutti e tre i pareri: troppo morbida. Si usa il testo dell'SME (D-49) |
+| DEF-07: testo dei tempi stretti "is too close to call ... you might be ready, or might not" | Terzo revisore | Modificata: il testo dell'SME, che mette prima il rischio come chiede il Tester; l'SME è responsabile della formulazione sulla data d'esame (D-49) |
+| DEF-07: testo di non raggiungibile "you are unlikely to be ready by {date}" | Terzo revisore | Non modificata: l'SME mantiene `review.goal.behind`, che è legato ai minuti al giorno. L'errore di 1 su 4 resta aperto nei difetti successivi; l'SME può rivedere il testo insieme a quelli (D-49) |
