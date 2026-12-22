@@ -52,6 +52,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: App version from package.json (About, error card, GitHub report)
+        run: echo "VITE_APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - name: Build web app for the Pages subpath
         run: npm run build
       - name: Size check (PRD section 5)

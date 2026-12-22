@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -6,9 +7,12 @@ import { contentPlugin } from './vite.content';
 
 // GitHub Pages serves the app under /via-libera/; CI sets VITE_BASE. Local and Tauri builds use '/'.
 const base = process.env.VITE_BASE ?? '/';
+// About, the error card and the prefilled GitHub report show this. CI sets it from the tag; otherwise package.json.
+const appVersion = process.env.VITE_APP_VERSION || (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export default defineConfig({
   base,
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) },
   plugins: [
     react(),
     contentPlugin(),
@@ -36,8 +40,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // the QuizPatenteB licence has no extension; About and Licences link to it, offline too
-        globPatterns: ['**/*.{js,css,html,woff2,svg,png,json}', 'content/LICENSE-*'],
+        // the QuizPatenteB licence has no extension; About and Licences link to it, offline too. licences/*.txt: the
+        // third-party licence texts the Licences page links to (OFL, Apache 2.0, MIT notices)
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png,json,txt}', 'content/LICENSE-*'],
         // the first visit is controlled as soon as the precache is complete (figuresReady, offline journey)
         clientsClaim: true,
         skipWaiting: true,
