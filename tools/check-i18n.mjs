@@ -16,7 +16,7 @@ const files = { en: load('en.json'), it: load('it.json') };
 const errors = [];
 const warnings = [];
 
-const holes = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+const holes = (s) => [...String(s).matchAll(/\{(\w+)(?::\w+)?\}/g)].map((m) => m[1]).sort().join(',');
 
 for (const [a, b] of [['en', 'it'], ['it', 'en']]) {
   for (const k of Object.keys(files[a])) if (!(k in files[b])) errors.push(`${k}: in ${a}.json, missing in ${b}.json`);

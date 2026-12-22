@@ -400,7 +400,12 @@ describe('Result', () => {
     expect(screen.getByText('2 of 5 right')).toBeTruthy();
     expect(screen.getByText('A first guess: 14 to 24 hours of study to be ready.')).toBeTruthy();
     // dates follow the interface language (fmtDate)
-    expect(screen.getByText(`At 30 minutes a day you could be ready between ${fmtDate('2027-03-03', 'en')} and ${fmtDate('2027-04-14', 'en')}.`)).toBeTruthy();
+    // the far date is the safe one, not the forecast (SME w4-r2, D-51)
+    expect(
+      screen.getByText(
+        `At 30 minutes a day: ${fmtDate('2027-03-03', 'en')} at the earliest. Today a date from ${fmtDate('2027-04-14', 'en')} on looks reachable. This narrows as you study.`,
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
     expect(screen.getByText('At the exam, a blank answer counts as an error.')).toBeTruthy();
     expect(screen.queryByText('A first guess')).toBeNull();
@@ -439,13 +444,37 @@ describe('Result', () => {
       expect(
         await screen.findByText(
           lang === 'en'
-            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`,
+            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time. We will check again after a few days of study.`
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo. Ricontrolliamo dopo qualche giorno di studio.`,
         ),
       ).toBeTruthy();
       expect(document.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
       expect(document.body.textContent).not.toMatch(/looks reachable|sembra raggiungibile/);
     });
+
+  // w4-r2 B1 (US-06 "never zero options", D-51): no card on the Result, but one text link to the options on Progress
+  for (const lang of ['en', 'it'] as const)
+    for (const kind of ['tight', 'hard'] as const)
+      it(`a ${kind === 'hard' ? 'not-reachable' : 'tight'} date (${lang}) links to the options on Progress, with no card buttons`, async () => {
+        setLang(lang);
+        h.getCheckResult.mockResolvedValue(result({ goal: { kind, date: '2027-03-12' } }));
+        render(<Result />);
+        const link = await screen.findByRole('link', { name: lang === 'en' ? 'See your options on Progress' : 'Vedi le opzioni in Progressi' });
+        expect(link.getAttribute('href')).toBe('#/progress/goal');
+        expect(screen.queryByRole('button', { name: /^(Study|Studia|Ask to move|Chiedi di spostare|Keep my plan|Tieni il mio piano)/ })).toBeNull();
+        // the one filled button stays the only button
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+      });
+
+  it('an on-track date, no date or a passed date has no options link', async () => {
+    for (const goal of [{ kind: 'reachable' }, { kind: 'past' }, { kind: 'noDate', from: '2027-01-16', to: '2027-03-21' }] as const) {
+      h.getCheckResult.mockResolvedValue(result({ goal }));
+      render(<Result />);
+      expect(await screen.findByRole('button', { name: "See today's plan" })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'See your options on Progress' })).toBeNull();
+      cleanup();
+    }
+  });
 
   it('shows no number below 25 answers', async () => {
     h.getCheckResult.mockResolvedValue(result({ ready: false, early: true, answered: 12 }));

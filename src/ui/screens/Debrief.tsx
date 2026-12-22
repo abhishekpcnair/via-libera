@@ -103,8 +103,28 @@ function ReviewList({ wrong, answerWord, onEnlarge }: { wrong: Wrong[]; answerWo
   );
 }
 
-export function Debrief() {
+/** "(all'esame: respinto)" / "(at the exam: respinto)": the exam's word, marked as Italian in an English frame. */
+function ExamTerm({ passed }: { passed: boolean }) {
   const { t, lang } = useT();
+  const word = t(passed ? 'mock.examPassed' : 'mock.examFailed');
+  if (lang === 'it')
+    return (
+      <span className={styles.examTerm} lang="it">
+        {t('mock.examTerm', { word })}
+      </span>
+    );
+  const [before = '', after = ''] = t('mock.examTerm').split('{word}');
+  return (
+    <span className={styles.examTerm}>
+      {before}
+      <span lang="it">{word}</span>
+      {after}
+    </span>
+  );
+}
+
+export function Debrief() {
+  const { t } = useT();
   const [state, setState] = useState<State>({ name: 'loading' });
   const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -176,12 +196,9 @@ export function Debrief() {
           <p className={`${styles.verdict} ${state.d.passed ? styles.pass : styles.fail}`} data-testid="verdict">
             {state.d.passed ? <TickIcon size={22} /> : <CrossIcon size={22} />}
             <span>
-              {state.d.passed ? t('mock.passed', { count: state.d.errors }) : t('mock.failed', { count: state.d.errors })}
-              {lang === 'it' && (
-                <span className={styles.examTerm} lang="it">
-                  {state.d.passed ? t('mock.examPassed') : t('mock.examFailed')}
-                </span>
-              )}
+              <span>{state.d.passed ? t('mock.passed', { count: state.d.errors }) : t('mock.failed', { count: state.d.errors })}</span>
+              {/* the exam's own word, always and in both languages (UI-SPEC 5.8, D-45); the word itself is Italian */}
+              <ExamTerm passed={state.d.passed} />
             </span>
           </p>
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}

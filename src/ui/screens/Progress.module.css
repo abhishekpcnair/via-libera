@@ -347,8 +347,22 @@
 }
 
 /* "Change the date or minutes" after "Keep my plan": a 44px text link to Settings */
+/* an ink text link, like "Keep my plan": blue means help only (UI-SPEC 2) */
 .change {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* the goal heading takes focus when Progress opens at "Your goal" */
+.section h2:focus {
+  outline: none;
+}
+
+.section h2:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

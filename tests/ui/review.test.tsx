@@ -385,7 +385,11 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(goal({ firstGuess: true }));
     render(<Progress />);
-    expect(await screen.findByText(`At this pace you could be ready between ${fmtDate('2027-03-10')} and ${fmtDate('2027-04-02')}.`)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        `At 30 minutes a day: ${fmtDate('2027-03-10')} at the earliest. Today a date from ${fmtDate('2027-04-02')} on looks reachable. This narrows as you study.`,
+      ),
+    ).toBeTruthy();
     cleanup();
     h.getGoalStatus.mockResolvedValue(goal({ startsToday: true }));
     render(<Progress />);
@@ -482,6 +486,53 @@ describe('Progress', () => {
     expect(await screen.findByText(`Your date, ${fmtDate('2027-03-12')}, is tight. At 30 minutes a day you may not be ready in time.`)).toBeTruthy();
     expect(document.querySelector('[data-goal-state="tight"]')).toBeTruthy();
   });
+
+  // w4-r2 B1 (D-51): the Result's "See your options" opens Progress at "Your goal", with the card's options
+  it('opened at /progress/goal it focuses "Your goal" and shows the options', async () => {
+    location.hash = '#/progress/goal';
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    const heading = await screen.findByRole('heading', { name: 'Your goal' });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByRole('button', { name: 'Study 50 minutes a day' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` })).toBeTruthy();
+    cleanup();
+    // at plain /progress focus stays on the page title
+    location.hash = '#/progress';
+    render(<Progress />);
+    await screen.findByRole('heading', { name: 'Your goal' });
+    expect(document.activeElement?.tagName).toBe('H1');
+  });
+
+  // w4-r2 issues (D-51): the helper belongs to the move button only, and shares its row with "Keep my plan"
+  it('goal card: the helper sits with the move button, not with the minutes button', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    const helper = await screen.findByText('Your driving school can tell you if this is possible.');
+    const move = screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` });
+    const study = screen.getByRole('button', { name: 'Study 50 minutes a day' });
+    const group = move.parentElement!;
+    expect(group.contains(helper)).toBe(true);
+    expect(group.contains(study)).toBe(false);
+    expect(helper.parentElement!.contains(screen.getByRole('button', { name: 'Keep my plan' }))).toBe(true);
+    expect(screen.queryByText('Even 120 minutes a day would not make this date safe.')).toBeNull();
+  });
+
+  for (const lang of ['en', 'it'] as const)
+    it(`goal card with only the move (${lang}) says why there is no minutes option`, async () => {
+      setLang(lang);
+      h.getProgress.mockResolvedValue(progress());
+      h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-01-04', needMinutes: null, moveTo: '2027-02-27' }));
+      render(<Progress />);
+      expect(
+        await screen.findByText(lang === 'en' ? 'Even 120 minutes a day would not make this date safe.' : 'Neanche 120 minuti al giorno renderebbero sicura questa data.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^(Study|Studia) / })).toBeNull();
+      // never a pass word on a tight card
+      expect(document.body.textContent).not.toMatch(lang === 'en' ? /reachable|on track/i : /raggiungibile|in linea/i);
+    });
 
   it('date passed offers a new date', async () => {
     h.getProgress.mockResolvedValue(progress());

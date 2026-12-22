@@ -10,3 +10,11 @@
 .icon {
   flex: none;
 }
+
+/* leading a sentence: icon and word sit on the sentence's first line, kept together */
+.inline {
+  display: inline-flex;
+  vertical-align: top;
+  margin-right: var(--s-1);
+  white-space: nowrap;
+}

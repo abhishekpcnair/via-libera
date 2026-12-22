@@ -43,6 +43,8 @@ const PATTERNS: ReadonlyArray<[RouteName, string]> = [
   ['words', '/mistakes/words'],
   ['mistakes', '/mistakes'],
   ['progress', '/progress'],
+  // Progress opened at "Your goal" (the Result's "See your options" link, D-51)
+  ['progress', '/progress/goal'],
   ['settings', '/settings'],
   ['about', '/about'],
   ['help', '/help'],
@@ -52,6 +54,9 @@ const PATTERNS: ReadonlyArray<[RouteName, string]> = [
 ];
 
 export const DEFAULT_PATH = '/today';
+
+/** Progress opened at "Your goal": the Result's "See your options" link for a tight or not-reachable date (D-51). */
+export const GOAL_PATH = '/progress/goal';
 
 /** Parse a hash ("#/revision/4") into a route. Unknown paths give null. */
 export function parse(hash: string): Route | null {

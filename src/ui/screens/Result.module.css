@@ -100,3 +100,13 @@
   border-radius: var(--r-3);
   background: var(--sunk);
 }
+
+/* "See your options": an ink text link, like "Keep my plan" (blue means help only) */
+.options {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

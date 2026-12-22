@@ -111,6 +111,7 @@ function GoalNotice({ goal }: { goal: GoalStatus }) {
         as="aside"
         label={t('daily.notice.label')}
         testId="notice-goal"
+        compact
       />
     );
   return (
@@ -352,14 +353,17 @@ export function Today() {
   return (
     <Page title="screen.today">
       <div className={styles.stack}>
-        {welcome}
-        <p className={styles.lead}>
-          <span>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</span>
-          {'.'}
-          {/* its own line, always: it stays clear of the floating Progress hint, and the page never moves when
-              the hint opens or closes */}
-          {view.checkToday && <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>}
-        </p>
+        {/* "Welcome back" and the step count are one block, 8px apart (D-51) */}
+        <div className={styles.head}>
+          {welcome}
+          <p className={styles.lead}>
+            <span>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</span>
+            {'.'}
+            {/* its own line, always: it stays clear of the floating Progress hint, and the page never moves when
+                the hint opens or closes */}
+            {view.checkToday && <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>}
+          </p>
+        </div>
         {startError && (
           <div ref={errorRef}>
             <ErrorCard

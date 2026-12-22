@@ -335,6 +335,20 @@ describe('Debrief', () => {
     expect(screen.getByRole('button', { name: 'Esercitati su queste 6' })).toBeTruthy();
   });
 
+  // w4-r2 (UI-SPEC 5.8, D-45, D-51): the exam's word is shown in English too, marked as Italian
+  it('shows the exam term in English too, with the Italian word marked', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false }));
+    render(<Debrief />);
+    const verdict = await screen.findByTestId('verdict');
+    expect(verdict.textContent).toContain('(at the exam: respinto)');
+    const word = within(verdict).getByText('respinto');
+    expect(word.getAttribute('lang')).toBe('it');
+    cleanup();
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 2, passed: true, wrong: [] }));
+    render(<Debrief />);
+    expect((await screen.findByTestId('verdict')).textContent).toContain('(at the exam: idoneo)');
+  });
+
   it('with no errors says so and goes back to today', async () => {
     h.getMockDebrief.mockResolvedValue(debrief({ errors: 0, wrong: [], weakest: null }));
     render(<Debrief />);

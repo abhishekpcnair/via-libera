@@ -3,7 +3,8 @@
 // (3) mock chart, errors per handed-in mock against a line at 3; (4) topic bars, weakest first.
 // One filled button: "Go to today's plan". No pass-% headline anywhere.
 import { api, chaptersWithRules, getGoalStatus, type GoalStatus, type ProgressView } from '../../app/api';
-import { go, pathOf } from '../../app/router';
+import { useEffect, useRef } from 'react';
+import { GOAL_PATH, go, pathOf, useRoute } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -81,6 +82,13 @@ function Road({ stops }: { stops: ProgressView['stops'] }) {
 
 function GoalBlock({ goal }: { goal: GoalStatus }) {
   const { t, fmtDate } = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const atGoal = useRoute().path === GOAL_PATH;
+  useEffect(() => {
+    if (!atGoal || !heading.current) return;
+    heading.current.scrollIntoView?.({ block: 'start' });
+    heading.current.focus({ preventScroll: true });
+  }, [atGoal]);
 
   let line: string;
   switch (goal.kind) {
@@ -101,7 +109,7 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
         goal.lo && goal.hi
           ? goal.startsToday || goal.lo === goal.hi
             ? t(goal.firstGuess ? 'review.goal.noDateByGuess' : 'review.goal.noDateBy', { hi: fmtDate(goal.hi) })
-            : t(goal.firstGuess ? 'review.goal.noDateGuess' : 'review.goal.noDate', { lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
+            : t(goal.firstGuess ? 'review.goal.noDateGuess' : 'review.goal.noDate', { minutes: goal.minutes, lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
           : t('review.goal.noDateYet');
       break;
   }
@@ -111,7 +119,9 @@ function GoalBlock({ goal }: { goal: GoalStatus }) {
 
   return (
     <section className={styles.section} aria-labelledby="progress-goal">
-      <h2 id="progress-goal">{t('review.goal.title')}</h2>
+      <h2 id="progress-goal" ref={heading} tabIndex={-1}>
+        {t('review.goal.title')}
+      </h2>
       {goal.kind === 'past' ? (
         <Card tone="check" as="div" className={styles.warning}>
           <p className={styles.goalLine}>{line}</p>

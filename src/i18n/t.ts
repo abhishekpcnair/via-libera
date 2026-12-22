@@ -62,12 +62,28 @@ function plural(l: Lang, n: number): string {
   return r.select(n);
 }
 
+/** Italian articles that change before a day number: "l'8", "l'11" (elided), "dell'8", "dell'11"; else "il", "del". */
+const IT_ARTICLE: Record<ItArticle, [plain: string, elided: string]> = { il: ['il ', "l'"], del: ['del ', "dell'"], dal: ['dal ', "dall'"] };
+export type ItArticle = 'il' | 'del' | 'dal';
+
+/**
+ * A formatted Italian date with its article (UI-SPEC 7): "il 12 marzo", "l'8 marzo", "l'11 marzo", "il 1° marzo";
+ * "del 12 marzo", "dell'8 marzo", "dell'11 marzo", "del 1° marzo"; "dal" in the same way. Only 8 and 11 start with a
+ * vowel sound.
+ */
+export function itDateWithArticle(article: ItArticle, date: string): string {
+  const [plain, elided] = IT_ARTICLE[article]!;
+  return (/^(8|11)(?![\d°])/.test(date) ? elided : plain) + date;
+}
+
+// A placeholder may carry an article for Italian dates: "{date:il}", "{lo:del}", "{hi:dal}" (see itDateWithArticle).
 function fill(s: string, params: Params | undefined, l: Lang): string {
   if (!params) return s;
-  return s.replace(/\{(\w+)\}/g, (m, name: string) => {
+  return s.replace(/\{(\w+)(?::(il|del|dal))?\}/g, (m, name: string, article: ItArticle | undefined) => {
     const v = params[name];
     if (v === undefined) return m;
-    return typeof v === 'number' ? fmtNumber(v, l) : v;
+    const text = typeof v === 'number' ? fmtNumber(v, l) : v;
+    return article ? itDateWithArticle(article, text) : text;
   });
 }
 
@@ -92,17 +108,20 @@ export function fmtNumber(n: number, l: Lang = lang): string {
   return new Intl.NumberFormat(l).format(n);
 }
 
+/** Italian writes the first of the month as an ordinal: "1° marzo", not "1 marzo". */
+const firstOfMonth = (s: string, l: Lang): string => (l === 'it' ? s.replace(/^1(?=\s)/, '1°') : s);
+
 /** "12 March" / "12 marzo". `day` is YYYY-MM-DD or a timestamp. */
 export function fmtDate(day: string | number, l: Lang = lang): string {
   const d = typeof day === 'number' ? new Date(day) : new Date(`${day}T12:00:00`);
   // day first in both languages (UI-SPEC 7): en-GB, not en-US ("16 January", not "January 16")
-  return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long' }).format(d);
+  return firstOfMonth(new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long' }).format(d), l);
 }
 
 /** "22 December 2026" / "22 dicembre 2026": a date read long after it was written (About's list check, D-17). */
 export function fmtDateYear(day: string | number, l: Lang = lang): string {
   const d = typeof day === 'number' ? new Date(day) : new Date(`${day}T12:00:00`);
-  return new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  return firstOfMonth(new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { day: 'numeric', month: 'long', year: 'numeric' }).format(d), l);
 }
 
 export interface Translator {

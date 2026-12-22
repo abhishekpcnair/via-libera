@@ -4,7 +4,7 @@
 // card here), then the fixed lines in small type.
 import { useEffect, useState } from 'react';
 import { type CheckResultView, getCheckResult, requestPersistOnce } from '../../app/api';
-import { go } from '../../app/router';
+import { GOAL_PATH, go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -98,10 +98,8 @@ export function Result() {
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'
           ? t('first-run.result.goalPast')
-          : // D-49: tight gets its own sentence; not reachable the plan sentence, then that it is checked again
-            r.goal.kind === 'tight'
-            ? t('review.goal.tight', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })
-            : `${t('review.goal.behind', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })} ${t('first-run.result.checkAgain')}`;
+          : // D-49: tight gets its own sentence, not reachable the plan sentence; both say it is checked again (D-51)
+            `${t(r.goal.kind === 'tight' ? 'review.goal.tight' : 'review.goal.behind', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })} ${t('first-run.result.checkAgain')}`;
   const goalState: GoalStateKind | null =
     r.goal.kind === 'reachable' ? 'onTrack' : r.goal.kind === 'tight' ? 'tight' : r.goal.kind === 'hard' ? 'behind' : null;
 
@@ -151,6 +149,14 @@ export function Result() {
           <p>{t(guess ? 'first-run.result.hoursGuess' : 'first-run.result.hours', { lo: r.hours.lo, hi: r.hours.hi })}</p>
           {goalState && <GoalState kind={goalState} />}
           <p>{goal}</p>
+          {/* tight or not reachable: no card here (UI-SPEC 5.4), but one text link to the options on Progress (D-51) */}
+          {(r.goal.kind === 'tight' || r.goal.kind === 'hard') && (
+            <p>
+              <a href={`#${GOAL_PATH}`} className={styles.options}>
+                {t('first-run.result.options')}
+              </a>
+            </p>
+          )}
         </Card>
       </div>
 

@@ -1,15 +1,48 @@
+/* The goal card (UI-SPEC 5.11, D-51). Tokens only. */
 .card {
   gap: var(--s-3);
 }
 
+/* Today: 16px padding and 8px gaps, so the step under the card keeps its "Start" in view at 1024x640 */
+.card.compact {
+  padding: var(--s-4);
+  gap: var(--s-2);
+}
+
+/* "Study N minutes a day" and the move group side by side, wrapping to two rows when they do not fit */
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-3);
+  align-items: flex-start;
+  gap: var(--s-2) var(--s-3);
+}
+
+/* the move button, then on one row under it: its helper and "Keep my plan" */
+.move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-4);
 }
 
 .helper {
   margin: 0;
   font-size: var(--fs-meta);
   color: var(--ink-2);
+}
+
+/* the text link starts at the card's edge when it is alone on its row */
+.keep {
+  margin-left: calc(-1 * var(--s-2));
+}
+
+.under > .helper + .keep {
+  margin-left: 0;
 }

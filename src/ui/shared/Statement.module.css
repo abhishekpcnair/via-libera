@@ -119,16 +119,16 @@
   }
 }
 
-/* mock at Large and Larger: the dot grid leaves no room for a figure above the text, so the short layout is used in a
-   tall window too */
+/* mock: the figure sits beside the text in a tall window too, at every text size, so VERO / FALSO stay in one place
+   between text and figure statements (the dot grid leaves no room for a figure above the text; w4-r2, D-51) */
 @media (min-height: 701px) and (min-width: 720px) {
-  :root:is([data-size='1'], [data-size='2']) .side.withFig {
+  .side.withFig {
     display: grid;
     grid-template-columns: 182px 1fr; /* 180px image + its 1px frame */
     align-items: start;
   }
 
-  :root:is([data-size='1'], [data-size='2']) .side .img {
+  .side .img {
     height: auto;
     width: 180px;
     min-height: 0;

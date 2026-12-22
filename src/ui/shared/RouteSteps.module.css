@@ -93,3 +93,10 @@
 .action {
   margin-top: var(--s-2);
 }
+
+/* short layout (UI-SPEC 4): 16px inside the open step, so "Start" stays in view under the goal card (D-51) */
+@media (max-height: 700px) {
+  .card {
+    padding: var(--s-4);
+  }
+}

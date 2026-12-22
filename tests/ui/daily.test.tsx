@@ -188,7 +188,7 @@ describe('Today', () => {
     expect(items).toHaveLength(3);
     expect(items[1]?.getAttribute('aria-current')).toBe('step');
     expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'Practice: Right of way (Precedenza e incroci)' })).toBeTruthy();
-    expect(screen.getByText('Your weakest topic. About 2 questions in the exam.')).toBeTruthy();
+    expect(screen.getByText('This costs you the most errors. About 2 questions in the exam.')).toBeTruthy();
     expect(screen.getByText('10 statements, about 4 minutes')).toBeTruthy();
     expect(within(items[0] as HTMLElement).getByText('Done')).toBeTruthy();
     expect(within(items[2] as HTMLElement).getByText('Later')).toBeTruthy();

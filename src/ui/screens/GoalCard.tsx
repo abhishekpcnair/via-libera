@@ -1,6 +1,9 @@
 // The goal card for a date that is not on track (D-09, D-49, D-50), shared by Today's notice and Progress.
 // Order: state line (icon and word), the sentence, "Study N minutes a day" when N is 120 or less, "Ask to move your
 // exam to about {date}" with its helper, then the text link "Keep my plan". Never zero options.
+// Layout (D-51): the helper sits directly under the move button, never under both buttons, and "Keep my plan" shares
+// the helper's row, so the card is one row shorter. `compact` (Today) uses 16px padding and 8px gaps, so the step's
+// "Start" stays in view under the card at 1024x640 in both languages, and the state word leads the sentence.
 import { type ReactNode, useState } from 'react';
 import { api, keepGoalPlan, type GoalStatus } from '../../app/api';
 import { type Translator } from '../../i18n/t';
@@ -26,6 +29,7 @@ export function GoalCard({
   label,
   testId,
   extra,
+  compact = false,
 }: {
   goal: GoalStatus & { kind: 'tight' | 'behind' };
   t: Translator['t'];
@@ -34,6 +38,7 @@ export function GoalCard({
   label?: string;
   testId?: string;
   extra?: ReactNode;
+  compact?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const act = (f: () => Promise<unknown>) => async () => {
@@ -45,9 +50,24 @@ export function GoalCard({
     }
   };
   return (
-    <Card tone="check" as={as} aria-label={label} data-testid={testId} className={styles.card}>
-      <GoalState kind={goal.kind} />
-      <p>{dateSentence(t, fmtDate, goal)}</p>
+    <Card
+      tone="check"
+      as={as}
+      aria-label={label}
+      data-testid={testId}
+      className={compact ? `${styles.card} ${styles.compact}` : styles.card}
+    >
+      {compact ? (
+        // Today: the state word leads the sentence on its own line of text, one row less (D-51)
+        <p>
+          <GoalState kind={goal.kind} inline /> <span>{dateSentence(t, fmtDate, goal)}</span>
+        </p>
+      ) : (
+        <>
+          <GoalState kind={goal.kind} />
+          <p>{dateSentence(t, fmtDate, goal)}</p>
+        </>
+      )}
       {extra}
       <div className={styles.actions}>
         {goal.needMinutes !== null && (
@@ -55,17 +75,22 @@ export function GoalCard({
             {t('review.goal.study', { minutes: goal.needMinutes })}
           </Button>
         )}
-        {goal.moveTo && (
-          <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
-            {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
-          </Button>
-        )}
-      </div>
-      {goal.moveTo && <p className={styles.helper}>{t('review.goal.moveHelp')}</p>}
-      <div>
-        <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)}>
-          {t('review.goal.keep')}
-        </Button>
+        {/* the move button with its helper and "Keep my plan" under it: the helper is about the move only */}
+        <div className={styles.move}>
+          {goal.moveTo && (
+            <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
+              {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
+            </Button>
+          )}
+          {/* only the move is offered: say why there is no minutes option (D-51) */}
+          {goal.needMinutes === null && <p className={styles.helper}>{t('review.goal.noMinutes')}</p>}
+          <div className={styles.under}>
+            {goal.moveTo && <p className={styles.helper}>{t('review.goal.moveHelp')}</p>}
+            <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)} className={styles.keep}>
+              {t('review.goal.keep')}
+            </Button>
+          </div>
+        </div>
       </div>
     </Card>
   );

@@ -8,11 +8,12 @@ export type GoalStateKind = 'onTrack' | 'tight' | 'behind';
 
 const WORD = { onTrack: 'review.goal.state.onTrack', tight: 'review.goal.state.tight', behind: 'review.goal.state.behind' } as const;
 
-export function GoalState({ kind }: { kind: GoalStateKind }) {
+/** `inline`: the icon and word lead a sentence in the same paragraph (Today's compact goal card, D-51). */
+export function GoalState({ kind, inline = false }: { kind: GoalStateKind; inline?: boolean }) {
   const { t } = useT();
   const Icon = kind === 'onTrack' ? TickIcon : kind === 'tight' ? ClockIcon : WarningIcon;
   return (
-    <span className={styles.state} data-goal-state={kind}>
+    <span className={inline ? `${styles.state} ${styles.inline}` : styles.state} data-goal-state={kind}>
       <Icon className={styles.icon} />
       <span>{t(WORD[kind])}</span>
     </span>
