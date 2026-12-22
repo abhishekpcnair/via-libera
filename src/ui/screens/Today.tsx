@@ -378,8 +378,10 @@ export function Today() {
           <span>{t('daily.today.summary', { count: left.length, min: view.minutesLeft })}</span>
           {view.checkToday && (
             <>
-              {'. '}
-              <span>{t('daily.today.checkCounts')}</span>
+              {'.'}
+              {/* its own line, always: it stays clear of the floating Progress hint, and the page never moves when
+                  the hint opens or closes */}
+              <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>
             </>
           )}
         </p>

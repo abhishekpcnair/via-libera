@@ -56,3 +56,9 @@
   font-size: var(--fs-meta);
   color: var(--ink-2);
 }
+
+/* a kept word with no meaning or note yet: one plain line, so the card is not empty */
+.none {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}

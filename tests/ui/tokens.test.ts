@@ -71,3 +71,31 @@ describe.each([
 it('"Same as system" dark has the same values as the chosen dark theme', () => {
   expect(systemDark).toEqual(chosenDark);
 });
+
+// Figures have no ground of their own: black outlines and the A/B/C letters beside panels must sit on a light ground in
+// both themes (UI-SPEC 11, PRD accessibility: 3:1 for meaningful graphics). The ground is a fixed token, never themed.
+describe('figure ground', () => {
+  it('--fig-ground is set once, light, and not in either dark block', () => {
+    expect(light['--fig-ground']).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(chosenDark['--fig-ground']).toBeUndefined();
+    expect(systemDark['--fig-ground']).toBeUndefined();
+    // black drawing lines keep far more than 3:1 on it
+    expect(ratio('#000000', hex(light, '--fig-ground'))).toBeGreaterThanOrEqual(15);
+  });
+
+  const rule = (file: string, selector: string): string => {
+    const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const at = src.indexOf(selector + ' {');
+    if (at < 0) throw new Error(`no rule ${selector} in ${file}`);
+    return src.slice(at, src.indexOf('}', at));
+  };
+  it.each([
+    ['src/ui/shared/Statement.module.css', '.figBtn'],
+    ['src/ui/shared/Statement.module.css', '.img'],
+    ['src/ui/shared/Lightbox.module.css', '.big'],
+    ['src/ui/screens/Mistakes.module.css', '.thumb'],
+    ['src/ui/screens/Mistakes.module.css', '.thumb img'],
+  ])('%s %s paints the figure on --fig-ground', (file, selector) => {
+    expect(rule(file, selector)).toMatch(/background:\s*var\(--fig-ground\)/);
+  });
+});

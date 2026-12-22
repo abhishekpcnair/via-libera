@@ -406,7 +406,12 @@ describe('About', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Informazioni' })).toBeTruthy();
     expect(screen.getByText(/Non è collegato al Ministero delle Infrastrutture e dei Trasporti/)).toBeTruthy();
     expect(screen.getByText(/con l'aiuto dell'intelligenza artificiale/)).toBeTruthy();
-    expect(await screen.findByText(/All'ultimo controllo non era ancora in uso/)).toBeTruthy();
+    // with no recorded check the app claims nothing about the 2024 list being in use (US-15, D-17)
+    expect(await screen.findByText(/Nel 2024 è stato pubblicato un nuovo listato\. Questa app usa quello del 2021\./)).toBeTruthy();
+    expect(screen.queryByText(/non era ancora in uso/)).toBeNull();
+    // the figures are not claimed as checked while the SME re-check of D-47 is open
+    expect(screen.getByText(/Le figure sono disegni originali fatti per questa app\.$/)).toBeTruthy();
+    expect(screen.queryByText(/controllati su ogni domanda/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Apri una segnalazione su GitHub' })).toBeTruthy();
   });
 });

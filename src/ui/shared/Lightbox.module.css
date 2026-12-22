@@ -16,5 +16,6 @@
   max-width: min(80vw, 100%);
   align-self: center;
   object-fit: contain;
-  background: var(--panel);
+  background: var(--fig-ground);
+  border-radius: var(--r-2);
 }

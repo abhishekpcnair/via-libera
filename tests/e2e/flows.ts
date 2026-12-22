@@ -148,7 +148,7 @@ export async function tab(page: Page, name: string): Promise<void> {
 
 /** Start the first step of Today's plan; lands in a practice session. */
 export async function startFirstStep(page: Page): Promise<void> {
-  await page.getByRole('list', { name: /^(Today's steps|I passi di oggi)$/ }).getByRole('button').first().click();
+  await page.getByRole('list', { name: /^(Today's steps|Le tappe di oggi)$/ }).getByRole('button').first().click();
   await expect(page).toHaveURL(/#\/session$/);
 }
 

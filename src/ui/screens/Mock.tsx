@@ -93,7 +93,7 @@ export function Mock() {
   if (phase.name === 'run') return <MockRun session={phase.s} onSaveError={onSaveError} />;
 
   return (
-    <Page title="screen.mock">
+    <Page title="screen.mock" strip>
       {phase.name === 'confirm' && (
         <Card>
           {ranOut && (

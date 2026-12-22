@@ -1,5 +1,6 @@
 // A screen in the 720px column. On mount focus moves to its <h1> (tabIndex -1) and document.title updates.
 import { useEffect, useRef, type ReactNode } from 'react';
+import { RoadStrip } from '../../app/AppShell';
 import { type Key, useT } from '../../i18n/t';
 
 export interface PageProps {
@@ -9,10 +10,12 @@ export interface PageProps {
   heading?: ReactNode;
   /** Check, practice and mock: the <h1> is for screen readers only and takes no room; the column starts higher. */
   session?: boolean;
+  /** A screen outside the app shell (the session end card, the mock confirm): the road strip goes on top (UI-SPEC 1). */
+  strip?: boolean;
   children?: ReactNode;
 }
 
-export function Page({ title, heading, session = false, children }: PageProps) {
+export function Page({ title, heading, session = false, strip = false, children }: PageProps) {
   const { t } = useT();
   const h1 = useRef<HTMLHeadingElement>(null);
   const name = t(title);
@@ -26,12 +29,20 @@ export function Page({ title, heading, session = false, children }: PageProps) {
     h1.current?.focus();
   }, []);
 
-  return (
+  const page = (
     <main id="main" className={session ? 'col session' : 'col'} tabIndex={-1}>
       <h1 ref={h1} tabIndex={-1} className={session ? 'sr-only' : undefined}>
         {heading ?? name}
       </h1>
       {children}
     </main>
+  );
+  return strip ? (
+    <>
+      <RoadStrip />
+      {page}
+    </>
+  ) : (
+    page
   );
 }

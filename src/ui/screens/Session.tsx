@@ -83,8 +83,8 @@ export function reasonText(
   return `${topic}: ${sentence.charAt(0).toLocaleLowerCase()}${sentence.slice(1)}`;
 }
 
-/** Height of the soft fade drawn above the pinned "Next" (--s-6), and the clear room kept above it. */
-const FADE = 32;
+/** Height of the soft fade drawn above the pinned "Next" (--s-4), and the clear room kept above it. */
+const FADE = 16;
 const CLEAR = 16;
 
 /** The lowest point a line of text or a focused control may reach: above the pinned "Next", its fade and 16px. */
@@ -275,14 +275,14 @@ export function Session() {
 
   if (load.state === 'loading')
     return (
-      <Page title="screen.session">
+      <Page title="screen.session" strip>
         <Loading />
       </Page>
     );
 
   if (load.state === 'none')
     return (
-      <Page title="screen.session">
+      <Page title="screen.session" strip>
         <Card>
           <p>{t('daily.session.none')}</p>
           <div>
@@ -296,7 +296,7 @@ export function Session() {
 
   if (load.state === 'error')
     return (
-      <Page title="screen.session">
+      <Page title="screen.session" strip>
         <ErrorCard message={t(load.message)} actionLabel={t('daily.backToday')} onAction={() => go('/today')} details={load.detail} />
       </Page>
     );
@@ -304,7 +304,7 @@ export function Session() {
   if (load.state === 'ended') {
     const { summary } = load;
     return (
-      <Page title="screen.session">
+      <Page title="screen.session" strip>
         <Card>
           <p className={styles.endLine}>{t('daily.session.end', { done: summary.answered, right: summary.correct })}</p>
           <div>

@@ -108,6 +108,10 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
 
   await page.goto('./#/mistakes/words');
   await expect(page.getByRole('list', { name: 'Parole', exact: false }).last().getByRole('listitem')).toHaveCount(1);
+  // the trap-word text is marked as written for this app in Italian too; a word with no text says so (UI-SPEC 9)
+  const keptRow = page.getByRole('list', { name: 'Parole', exact: false }).last().getByRole('listitem').first();
+  if (await keptRow.getByText('Parola trappola', { exact: true }).count()) await expect(page.getByText('Spiegazioni scritte per questa app.')).toBeVisible();
+  else await expect(keptRow.getByText('Nessuna spiegazione per ora.')).toBeVisible();
 
   // the mock: every figure whole, and Esc on the lightbox does not open "Leave"
   await page.goto('./#/mock');

@@ -1,6 +1,14 @@
 .word {
   cursor: pointer;
   border-radius: var(--r-1);
+  /* 2px of room each side, taken back by the margin: the focus ring sits clear of the next word's letters and the
+     text does not move */
+  padding: 0 2px;
+  margin: 0 -2px;
+}
+
+.word:focus-visible {
+  outline-offset: 1px;
 }
 
 .word:hover {

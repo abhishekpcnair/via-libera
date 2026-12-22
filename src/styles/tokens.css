@@ -10,6 +10,9 @@
   --panel: #fcfaf6;
   --panel-2: #f7f4ee;
   --sunk: #eae5da;
+  /* the ground behind every figure (frame, 88px thumbnail, lightbox). Never themed: the drawings have no ground of
+     their own and carry black outlines and A/B/C letters, which must keep their contrast in Dark too (UI-SPEC 11) */
+  --fig-ground: #fcfaf6;
 
   /* text (--ink-3 never on --sunk) */
   --ink: #23282c;

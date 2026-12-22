@@ -13,6 +13,12 @@ import { coachNext } from './Practice';
 import { showSession } from './Session';
 import styles from './Words.module.css';
 
+/** Which app-written text a row shows: the EN meaning, the IT trap-word text, or none (the learner's own note or nothing). */
+function appText(w: WordView, lang: string): 'meaning' | 'trap' | null {
+  if (lang === 'en') return w.meaning ? 'meaning' : null;
+  return !w.own && w.trap ? 'trap' : null;
+}
+
 function WordRow({ w }: { w: WordView }) {
   const { t, lang } = useT();
   const from = w.qids.map((q) => statementOf(q)).find((s) => s !== null) ?? null;
@@ -26,6 +32,7 @@ function WordRow({ w }: { w: WordView }) {
       <p className={styles.word} lang="it">
         {w.word}
       </p>
+      {!note && <p className={styles.none}>{t('review.words.none')}</p>}
       <dl className={styles.details}>
         {note && (
           <div>
@@ -120,7 +127,9 @@ export function Words() {
               <WordRow key={w.word} w={w} />
             ))}
           </ul>
-          {lang === 'en' && words.some((w) => w.meaning) && <p className={styles.fixed}>{t('review.words.fixed')}</p>}
+          {/* every app-written meaning or trap-word text is marked, in both languages (UI-SPEC 9, US-13) */}
+          {words.some((w) => appText(w, lang) === 'meaning') && <p className={styles.fixed}>{t('review.words.fixed')}</p>}
+          {words.some((w) => appText(w, lang) === 'trap') && <p className={styles.fixed}>{t('review.words.fixedTrap')}</p>}
         </>
       )}
     </Page>

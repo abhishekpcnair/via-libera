@@ -54,7 +54,8 @@
     left: 0;
     right: 0;
     bottom: 100%;
-    height: var(--s-6);
+    /* 16px at most: a half-faded line that looks readable but is not would be worse than a short cue */
+    height: var(--s-4);
     background: linear-gradient(to bottom, transparent, var(--ground));
     pointer-events: none;
   }

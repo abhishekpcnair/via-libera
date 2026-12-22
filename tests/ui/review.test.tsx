@@ -268,6 +268,7 @@ describe('Words', () => {
     expect(screen.getByText('La tua nota')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Parole che non conosco' })).toBeTruthy();
     expect(screen.queryByText('Significati scritti per questa app.')).toBeNull();
+    expect(screen.queryByText('Spiegazioni scritte per questa app.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ripassa le parole' })).toBeTruthy();
   });
 
@@ -278,6 +279,17 @@ describe('Words', () => {
     expect(await screen.findByText('Ammette poche eccezioni.')).toBeTruthy();
     expect(screen.getByText('Parola trappola')).toBeTruthy();
     expect(screen.queryByText('La tua nota')).toBeNull();
+    // the trap-word text is written for this app, so it is marked in Italian too (UI-SPEC 9, US-13)
+    expect(screen.getByText('Spiegazioni scritte per questa app.')).toBeTruthy();
+  });
+
+  it('a kept word with no meaning or note says so in one plain line', async () => {
+    h.getWords.mockResolvedValue(words);
+    render(<Words />);
+    const bare = (await screen.findByText('banchina')).closest('li')!;
+    expect(within(bare).getByText('No explanation yet.')).toBeTruthy();
+    const full = screen.getByText('sorpasso').closest('li')!;
+    expect(within(full).queryByText('No explanation yet.')).toBeNull();
   });
 
   it('empty state', async () => {
