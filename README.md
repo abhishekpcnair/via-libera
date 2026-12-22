@@ -25,7 +25,8 @@ Status: in development. The web app goes live with the v0.5.0 release. See `docs
 
 ## Privacy
 
-Your progress stays on your device. No account, no server, no tracking. A backup is a file you save and keep yourself.
+Your progress stays on your device. No account, no tracking, and no server of ours stores your data. A backup is a file you save and keep yourself.
+The web app's files are served by GitHub Pages. Like any web host, GitHub sees your internet address when the files download. It never receives your answers.
 
 ## Develop
 

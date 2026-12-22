@@ -1,5 +1,7 @@
-// Privacy (PLAN v0.5, D-27): no account, no server, nothing leaves the device; a backup is a file the learner keeps;
+// Privacy (PLAN v0.5, D-27): no account, no server of ours, nothing leaves the device; the web host (GitHub Pages) sees
+// the address that downloads the files; a backup is a file the learner keeps;
 // the only outside request is the Windows app's daily update check; links open only on a click. Reached from About.
+import { isWindowsApp, windowsInstallerPublished } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Card } from '../shared/Card';
 import { Page } from '../shared/Page';
@@ -11,13 +13,13 @@ export function Privacy() {
     <Page title="screen.privacy">
       <p>
         <a className={styles.link} href="#/about">
-          {t('settings.aboutLink')}
+          {t('nav.backAbout')}
         </a>
       </p>
       <Card aria-labelledby="priv-device">
         <h2 id="priv-device">{t('privacy.device')}</h2>
         <p>{t('settings.about.privacyBody')}</p>
-        <p>{t('privacy.storage')}</p>
+        <p>{t(windowsInstallerPublished() ? 'privacy.storage' : 'privacy.storageWeb')}</p>
       </Card>
 
       <Card aria-labelledby="priv-backup">
@@ -28,8 +30,9 @@ export function Privacy() {
 
       <Card aria-labelledby="priv-network">
         <h2 id="priv-network">{t('privacy.network')}</h2>
+        {!isWindowsApp() && <p>{t('privacy.host')}</p>}
         <p>{t('privacy.networkBody')}</p>
-        <p>{t('settings.about.privacyUpdate')}</p>
+        {windowsInstallerPublished() && <p>{t('settings.about.privacyUpdate')}</p>}
         <p>{t('settings.about.privacyLinks')}</p>
         <p>{t('privacy.report')}</p>
       </Card>

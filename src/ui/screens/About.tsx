@@ -1,7 +1,13 @@
 // About (UI-SPEC 5.12 Help & About, EXAM-AND-CONTENT section 9): what the app is, not affiliated with the Ministry,
 // sources and the date the list was checked, the AI-assisted help note, licences, privacy, contact and takedown.
 import { useEffect, useState } from 'react';
-import { type AboutInfo, ISSUES_URL, REPO_URL, contentUrl, getAboutInfo } from '../../app/api';
+import {
+  type AboutInfo,
+  ISSUES_URL,
+  REPO_URL,
+  contentUrl,
+  getAboutInfo,
+} from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Card } from '../shared/Card';
 import { Page } from '../shared/Page';
@@ -77,9 +83,8 @@ export function About() {
 
       <Card aria-labelledby="about-privacy">
         <h2 id="about-privacy">{t('settings.about.privacy')}</h2>
+        {/* the full text lives on Privacy; About keeps the summary and the link (v05-r2 review) */}
         <p>{t('settings.about.privacyBody')}</p>
-        <p>{t('settings.about.privacyUpdate')}</p>
-        <p>{t('settings.about.privacyLinks')}</p>
         <p>
           <a className={styles.link} href="#/privacy">
             {t('settings.about.privacyMore')}

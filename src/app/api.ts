@@ -1341,6 +1341,25 @@ export function isWindowsApp(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+/** This build's version: CI sets VITE_APP_VERSION from the tag, vite.config.ts falls back to package.json. */
+export const APP_VERSION = String(import.meta.env.VITE_APP_VERSION ?? 'dev');
+
+/**
+ * True when a Windows installer is on GitHub Releases: from v0.6.0 (release.yml builds Windows only from that tag), and
+ * always inside the Windows app itself. Until then the web build leaves out the download steps and the sentences
+ * about the Windows app (Help, About, Privacy, Licences), so the page never offers a file that does not exist.
+ */
+export function windowsInstallerPublished(): boolean {
+  if (isWindowsApp()) return true;
+  const m = /^(\d+)\.(\d+)\./.exec(APP_VERSION);
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 6);
+}
+
+/** URL of a third-party licence text under licences/ (public/licences/, precached). */
+export function licenceUrl(file: string): string {
+  return `${BASE}licences/${file}`;
+}
+
 /** URL of a file under content/ (e.g. the QuizPatenteB licence text). */
 export function contentUrl(path: string): string {
   return `${BASE}content/${path}`;
@@ -1355,7 +1374,7 @@ export interface AboutInfo {
 
 /** Facts for About. Never throws: a missing manifest gives listCheckedOn null. */
 export async function getAboutInfo(): Promise<AboutInfo> {
-  const version = String(import.meta.env.VITE_APP_VERSION ?? 'dev');
+  const version = APP_VERSION;
   try {
     const m = await getJson<{ listCheckedOn?: unknown }>('content/manifest.json');
     const d = typeof m.listCheckedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.listCheckedOn) ? m.listCheckedOn : null;

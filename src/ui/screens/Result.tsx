@@ -15,6 +15,9 @@ import styles from './Result.module.css';
 
 /** Above this many expected errors the headline says "More than 10 errors". */
 export const RESULT_MANY = 10;
+/** A date never breaks across lines ("24\u00a0marzo"): v05-r2 review, Italian at 1024×640. */
+const unbroken = (s: string) => s.replace(/ /g, '\u00a0');
+
 /** A range is shown while hi − lo is wider than this (D-04). */
 export const RESULT_RANGE_WIDTH = 2;
 /** Before this many study days the hours line is "a first guess" (D-05). */
@@ -89,7 +92,7 @@ export function Result() {
 
   const goal =
     r.goal.kind === 'noDate'
-      ? t('first-run.result.goalNoDate', { minutes: r.minutes, from: fmtDate(r.goal.from), to: fmtDate(r.goal.to) })
+      ? t('first-run.result.goalNoDate', { minutes: r.minutes, from: unbroken(fmtDate(r.goal.from)), to: unbroken(fmtDate(r.goal.to)) })
       : r.goal.kind === 'reachable'
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'

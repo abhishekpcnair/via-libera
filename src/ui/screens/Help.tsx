@@ -1,7 +1,17 @@
 // Help (UI-SPEC 5.12 Help & About, D-28): how it works, "Show the hints again", keyboard keys,
 // one learner per browser profile, moving progress, screen readers, Get the Windows app (web only), contact.
+// Before v0.6 the web build has no installer to offer: windowsInstallerPublished() hides the download steps.
 import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { INSTALLER_URL, ISSUES_URL, api, installState, isWindowsApp, openExternal, promptInstall } from '../../app/api';
+import {
+  INSTALLER_URL,
+  ISSUES_URL,
+  api,
+  installState,
+  isWindowsApp,
+  openExternal,
+  promptInstall,
+  windowsInstallerPublished,
+} from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -65,14 +75,19 @@ function WindowsApp() {
   const { t } = useT();
   useSyncExternalStore(api.subscribe, api.version);
   const install = installState();
+  // v0.5: no installer yet, so the card promises no download and has no numbered steps (v05-r2 review);
+  // the D-28 title and "1." / "2." come back with the installer at v0.6
+  const published = windowsInstallerPublished();
   return (
     <Card aria-labelledby="help-windows">
-      <h2 id="help-windows">{t('settings.help.windows')}</h2>
+      <h2 id="help-windows">{t(published ? 'settings.help.windows' : 'settings.help.windowsWeb')}</h2>
 
-      <section className={styles.part} aria-labelledby="help-install">
-        <h3 id="help-install" className={styles.h3}>
-          {t('settings.help.installTitle')}
-        </h3>
+      <section className={styles.part} aria-labelledby={published ? 'help-install' : 'help-windows'}>
+        {published && (
+          <h3 id="help-install" className={styles.h3}>
+            {t('settings.help.installTitle')}
+          </h3>
+        )}
         <p>{t('settings.help.installBody')}</p>
         {install === 'ready' && (
           <div>
@@ -85,30 +100,34 @@ function WindowsApp() {
         {install === 'installed' && <p className={styles.meta}>{t('settings.help.installed')}</p>}
       </section>
 
-      <section className={styles.part} aria-labelledby="help-download">
-        <h3 id="help-download" className={styles.h3}>
-          {t('settings.help.downloadTitle')}
-        </h3>
-        <p>{t('settings.help.downloadBody')}</p>
-        <div>
-          <ExternalLink href={INSTALLER_URL} className={styles.buttonLink}>
-            {t('settings.help.download')}
-          </ExternalLink>
-        </div>
-        <ol className={styles.steps}>
-          <li className={styles.step}>
-            <p>{t('settings.help.step1')}</p>
-            <DownloadPicture label={t('settings.help.step1Pic')} />
-          </li>
-          <li className={styles.step}>
-            <p>{t('settings.help.step2')}</p>
-            <SmartScreenPicture label={t('settings.help.step2Pic')} />
-          </li>
-          <li className={styles.step}>
-            <p>{t('settings.help.step3')}</p>
-          </li>
-        </ol>
-      </section>
+      {/* v0.5: no installer exists before v0.6, so one line instead of a button to an empty release page */}
+      {!published && <p>{t('settings.help.downloadSoon')}</p>}
+      {published && (
+        <section className={styles.part} aria-labelledby="help-download">
+          <h3 id="help-download" className={styles.h3}>
+            {t('settings.help.downloadTitle')}
+          </h3>
+          <p>{t('settings.help.downloadBody')}</p>
+          <div>
+            <ExternalLink href={INSTALLER_URL} className={styles.buttonLink}>
+              {t('settings.help.download')}
+            </ExternalLink>
+          </div>
+          <ol className={styles.steps}>
+            <li className={styles.step}>
+              <p>{t('settings.help.step1')}</p>
+              <DownloadPicture label={t('settings.help.step1Pic')} />
+            </li>
+            <li className={styles.step}>
+              <p>{t('settings.help.step2')}</p>
+              <SmartScreenPicture label={t('settings.help.step2Pic')} />
+            </li>
+            <li className={styles.step}>
+              <p>{t('settings.help.step3')}</p>
+            </li>
+          </ol>
+        </section>
+      )}
     </Card>
   );
 }
@@ -130,9 +149,12 @@ export function Help() {
   return (
     <Page title="screen.help">
       {/* Help and About are reached from Settings: one way back besides the gear */}
-      <p>
+      <p className={styles.top}>
         <a className={styles.back} href="#/settings">
           {t('nav.backSettings')}
+        </a>
+        <a className={styles.back} href="#/about">
+          {t('settings.aboutLink')}
         </a>
       </p>
       <Card aria-labelledby="help-how">
@@ -173,7 +195,7 @@ export function Help() {
 
       <Card aria-labelledby="help-move">
         <h2 id="help-move">{t('settings.help.move')}</h2>
-        <p>{t('settings.help.moveBody')}</p>
+        <p>{t(windowsInstallerPublished() ? 'settings.help.moveBody' : 'settings.help.moveBodyWeb')}</p>
       </Card>
 
       <Card aria-labelledby="help-reader">
@@ -189,9 +211,6 @@ export function Help() {
         <ul className={styles.links}>
           <li>
             <ExternalLink href={ISSUES_URL}>{t('settings.help.issues')}</ExternalLink>
-          </li>
-          <li>
-            <a href="#/about">{t('settings.aboutLink')}</a>
           </li>
         </ul>
       </Card>

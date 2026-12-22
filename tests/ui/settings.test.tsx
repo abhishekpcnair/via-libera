@@ -59,7 +59,10 @@ vi.mock('../../src/app/api', () => {
     ISSUES_URL: 'https://github.com/abhishekpcnair/via-libera/issues',
     INSTALLER_URL: 'https://github.com/abhishekpcnair/via-libera/releases/latest',
     contentUrl: (p: string) => `/content/${p}`,
+    licenceUrl: (f: string) => `/licences/${f}`,
     isWindowsApp: vi.fn(() => false),
+    // v0.5.0: no Windows installer is published yet
+    windowsInstallerPublished: vi.fn(() => false),
     installState: vi.fn(() => 'manual'),
     promptInstall: vi.fn(async () => true),
     openExternal: vi.fn(async () => undefined),
@@ -392,7 +395,13 @@ describe('About', () => {
     expect(screen.getByText(/taken from the open project Ed0ardo\/QuizPatenteB \(MIT licence\)/)).toBeTruthy();
     expect(screen.getByText(/written for this app with AI assistance and checked on samples/)).toBeTruthy();
     expect(await screen.findByText(/When we last checked \((18 December|December 18)\) it was not yet in use/)).toBeTruthy();
-    expect(screen.getByText('The Windows app asks GitHub once a day if there is an update. It sends no study data.')).toBeTruthy();
+    // no Windows app before v0.6, so no sentence about its update check; the web host is named (D-27 amended)
+    expect(screen.queryByText(/The Windows app asks GitHub/)).toBeNull();
+    // About keeps the summary and the link; the host and the rest are on Privacy only (v05-r2 review)
+    expect(screen.queryByText(/served by GitHub Pages/)).toBeNull();
+    expect(screen.queryByText(/Links to GitHub open only when you click them/)).toBeNull();
+    expect(screen.getByText(/no server of ours stores your data/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Privacy in full' }).getAttribute('href')).toBe('#/privacy');
     expect(screen.getByRole('link', { name: 'Read the licence' }).getAttribute('href')).toBe('/content/LICENSE-QuizPatenteB');
     const issue = screen.getByRole('link', { name: 'Open an issue on GitHub' });
     expect(issue.getAttribute('href')).toBe('https://github.com/abhishekpcnair/via-libera/issues');
@@ -432,23 +441,47 @@ describe('Licences and Privacy', () => {
     expect(screen.getByRole('link', { name: 'Read the MIT licence' }).getAttribute('href')).toBe(
       'https://github.com/abhishekpcnair/via-libera/blob/main/LICENSE',
     );
-    expect(screen.getByRole('link', { name: 'Read the licence' }).getAttribute('href')).toBe('/content/LICENSE-QuizPatenteB');
+    const reads = screen.getAllByRole('link', { name: 'Read the licence' }).map((a) => a.getAttribute('href'));
+    expect(reads).toEqual([
+      '/content/LICENSE-QuizPatenteB',
+      '/licences/react-MIT.txt',
+      '/licences/dexie-Apache-2.0.txt',
+      '/licences/workbox-MIT.txt',
+      '/licences/tauri-MIT-or-Apache-2.0.txt',
+    ]);
+    // the OFL and Apache texts travel with the app (B3, wave 3 PO)
+    expect(screen.getByRole('link', { name: 'Archivo: read the licence' }).getAttribute('href')).toBe('/licences/archivo-OFL-1.1.txt');
+    expect(screen.getByRole('link', { name: 'Source Serif 4: read the licence' }).getAttribute('href')).toBe('/licences/source-serif-4-OFL-1.1.txt');
     expect(screen.getByText(/SIL Open Font License 1\.1/)).toBeTruthy();
     expect(screen.getByText('Dexie (stores your progress in the browser): Apache License 2.0.')).toBeTruthy();
-    expect(screen.getByText('Figures: original drawings for this app.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'About Via Libera' }).getAttribute('href')).toBe('#/about');
+    expect(screen.getByText(/Tauri \(for the Windows app, which is coming\)/)).toBeTruthy();
+    // the Figures card does not repeat its heading; no licence line for the figures (owner deferred it)
+    expect(screen.getByText('Original drawings made for this app.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to About' }).getAttribute('href')).toBe('#/about');
   });
 
   it('Privacy says nothing leaves the device and a backup is a file the learner keeps, in Italian too', () => {
     const { unmount } = render(<Privacy />);
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeTruthy();
-    expect(screen.getByText(/There is no account, no tracking and no server/)).toBeTruthy();
+    expect(screen.getByText(/There is no account and no tracking, and no server of ours stores your data/)).toBeTruthy();
     expect(screen.getByText(/A backup is a file you save and keep yourself/)).toBeTruthy();
-    expect(screen.getByText('The Windows app asks GitHub once a day if there is an update. It sends no study data.')).toBeTruthy();
+    expect(screen.getByText(/The web app's files are served by GitHub Pages/)).toBeTruthy();
+    expect(screen.getByText(/kept in this browser profile on this computer/)).toBeTruthy();
+    expect(screen.queryByText(/Windows app/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to About' }).getAttribute('href')).toBe('#/about');
     unmount();
     setLang('it');
     render(<Privacy />);
     expect(screen.getByText(/Una copia di sicurezza è un file che salvi e tieni tu/)).toBeTruthy();
+    expect(screen.getByText(/I file dell'app web sono distribuiti da GitHub Pages/)).toBeTruthy();
+  });
+
+  it('Privacy and About name the Windows update check once an installer exists', () => {
+    mocked.windowsInstallerPublished!.mockReturnValue(true);
+    render(<Privacy />);
+    expect(screen.getByText('The Windows app asks GitHub once a day if there is an update. It sends no study data.')).toBeTruthy();
+    expect(screen.getByText(/\(or in the Windows app\)/)).toBeTruthy();
+    mocked.windowsInstallerPublished!.mockReturnValue(false);
   });
 });
 
@@ -465,7 +498,24 @@ describe('Help', () => {
     expect(await screen.findByText('The hints will show on Today.')).toBeTruthy();
   });
 
-  it('walks through the Windows app download and both warnings (web only)', () => {
+  it('offers no installer before one is published (v0.5.0), and keeps "Use it like an app"', () => {
+    render(<Help />);
+    // no download promised and no numbered steps while there is no installer (v05-r2 review)
+    expect(screen.queryByRole('heading', { name: 'Get the Windows app' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Use it like an app' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^1\./ })).toBeNull();
+    const soon = screen.getByText('A Windows installer is coming.');
+    expect(soon.className).not.toMatch(/meta/);
+    expect(screen.getByText(/^To install: open the browser menu/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'About Via Libera' }).getAttribute('href')).toBe('#/about');
+    expect(screen.queryByRole('link', { name: 'Download the installer' })).toBeNull();
+    expect(screen.queryByText(/Run anyway/)).toBeNull();
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
+    expect(screen.getByText(/Your progress is kept in this browser\. To move it to another browser or computer/)).toBeTruthy();
+  });
+
+  it('walks through the Windows app download and both warnings (web only, from v0.6)', () => {
+    mocked.windowsInstallerPublished!.mockReturnValue(true);
     render(<Help />);
     expect(screen.getByRole('heading', { name: 'Get the Windows app' })).toBeTruthy();
     expect(screen.getByText(/choose "Keep", then "Keep anyway"/)).toBeTruthy();
@@ -477,7 +527,10 @@ describe('Help', () => {
     expect(screen.getAllByRole('img')).toHaveLength(2);
     // pictures hold no text
     for (const img of screen.getAllByRole('img')) expect(img.querySelector('text')).toBeNull();
-    expect(screen.getByText(/No Install button\?/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '1. Use it like an app' })).toBeTruthy();
+    expect(screen.getByText(/To install: open the browser menu/)).toBeTruthy();
+    expect(screen.getByText(/The web app and the Windows app keep separate progress/)).toBeTruthy();
+    mocked.windowsInstallerPublished!.mockReturnValue(false);
   });
 
   it('offers the browser install when the browser allows it', () => {
@@ -491,7 +544,7 @@ describe('Help', () => {
   it('hides the download part inside the Windows app and opens links in the system browser', () => {
     mocked.isWindowsApp!.mockReturnValue(true);
     render(<Help />);
-    expect(screen.queryByRole('heading', { name: 'Get the Windows app' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Use it like an app' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Open an issue on GitHub' }));
     expect(mocked.openExternal).toHaveBeenCalledWith('https://github.com/abhishekpcnair/via-libera/issues');
     mocked.isWindowsApp!.mockReturnValue(false);
@@ -501,7 +554,9 @@ describe('Help', () => {
     setLang('it');
     render(<Help />);
     expect(screen.getByRole('heading', { level: 1, name: 'Aiuto' })).toBeTruthy();
-    expect(screen.getByText(/Scegli «Ulteriori informazioni», poi «Esegui comunque»/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: "Usala come un'app" })).toBeTruthy();
+    expect(screen.queryByText(/Scarica/)).toBeNull();
+    expect(screen.getByText('Il programma di installazione per Windows è in arrivo.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Mostra di nuovo i suggerimenti' })).toBeTruthy();
   });
 });

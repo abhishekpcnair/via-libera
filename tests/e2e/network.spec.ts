@@ -34,13 +34,28 @@ test('a full journey makes no third-party request @smoke', async ({ page, contex
   await tab(page, 'Settings');
   await page.getByRole('link', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Get the Windows app' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Use it like an app' })).toBeVisible();
+  // v0.5.0: no installer to offer yet (wave 3 blockers), so no download button to an empty release page
+  await expect(page.getByText('A Windows installer is coming.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download the installer' })).toHaveCount(0);
   await page.getByRole('link', { name: 'About Via Libera' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
+  // the build carries its real version (About, error card and the prefilled GitHub report), never "dev"
+  await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+  await expect(page.getByText('Version dev')).toHaveCount(0);
   await page.getByRole('link', { name: 'All licences and libraries' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Licences' })).toBeVisible();
   await expect(page.getByText('Dexie (stores your progress in the browser): Apache License 2.0.')).toBeVisible();
-  await page.getByRole('link', { name: 'About Via Libera' }).click();
+  // every third-party licence text the page links to is shipped with the app
+  const texts = await page.locator('a[href*="licences/"]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
+  expect(texts).toHaveLength(6);
+  for (const href of texts) {
+    const res = await page.request.get(href);
+    expect(res.status(), href).toBe(200);
+    // a missing file would get the SPA fallback page, so check it is the licence text itself
+    expect(await res.text(), href).toMatch(/^(?!<!doctype)[\s\S]*(License|LICENSE)/i);
+  }
+  await page.getByRole('link', { name: 'Back to About' }).click();
   await page.getByRole('link', { name: 'Privacy in full' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
   await expect(page.getByText(/A backup is a file you save and keep yourself/)).toBeVisible();

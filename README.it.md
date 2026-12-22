@@ -25,7 +25,8 @@ Stato: in sviluppo. L'app web va online con la versione v0.5.0. Vedi `docs/PLAN.
 
 ## Privacy
 
-I tuoi progressi restano sul tuo dispositivo. Nessun account, nessun server, nessun tracciamento. Una copia di sicurezza è un file che salvi e tieni tu.
+I tuoi progressi restano sul tuo dispositivo. Nessun account, nessun tracciamento, e nessun nostro server conserva i tuoi dati. Una copia di sicurezza è un file che salvi e tieni tu.
+I file dell'app web sono distribuiti da GitHub Pages. Come ogni servizio di hosting, GitHub vede il tuo indirizzo internet quando i file vengono scaricati. Non riceve mai le tue risposte.
 
 ## Sviluppo
 
