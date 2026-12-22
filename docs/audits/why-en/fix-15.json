@@ -1,0 +1,15 @@
+{
+  "c041e1c5ec": "With three lanes on a two-way road there is only one lane for each direction and the middle lane is for overtaking, so you cannot drive in parallel queues.",
+  "5ef390e607": "The tram goes first. A then moves to the centre and waits there, which leaves O's right free: O goes, then M, and A finishes its turn last.",
+  "99a6e9d4be": "O comes from M's right, so M waits for O. Order: tram, A moves to the centre, O, M, then A finishes its turn.",
+  "206f3d3ee3": "A continuous centre line already rules the U-turn out. The statement is about a driver who may make it, so that check is not his duty: he must signal, give way to all vehicles and create no danger.",
+  "40610e889d": "In the ring the normal rule applies: you overtake on the left only, never on the right.",
+  "50066ea156": "Set the left mirror so that the tail of your own vehicle is just visible in its right-hand third; the rest of the mirror shows the road beside and behind you.",
+  "7ce7473f9c": "M has O on its right and must wait for O, so it cannot cross together with the tram.",
+  "48da077c5d": "O waits only for the tram and for A to move to the centre; M goes after O, and A finishes its turn last.",
+  "8c42987d87": "D turns right and crosses nobody's path, so it goes first. Then each vehicle yields to the one on its right: P, B, N.",
+  "276a9ace46": "D only turns right and does not cross the path of any other vehicle, so it goes first.",
+  "2f1f5f0f56": "D goes first, not last: it turns right without crossing anyone's path. The order is D, P, B, N.",
+  "ab453192ee": "A turns left across the path of the tram and M, which come from the opposite direction. During the turn they are on A's right, so its right is not free.",
+  "e42c5823e4": "A turns left across the path of M, which comes from the opposite direction, so A gives way to M as well as to the tram."
+}

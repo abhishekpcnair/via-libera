@@ -1,0 +1,15 @@
+{
+  "e2593a417a": "B turns left across the path of D, which comes from the opposite side and ends up on B's right, so D has priority over B, not the reverse.",
+  "f37ceaf3cf": "L is on P's right, but P turns right and never crosses L's path. P has to wait for nobody, so it may go first.",
+  "a9ab8cb32b": "E turns right into the side road and crosses nobody's path, so it goes first. C, turning left, gives way to the oncoming E.",
+  "4eeb5803e3": "A turns right and crosses nobody's path, so it goes first. Lorry C has A on its right and must wait.",
+  "bc33c773a7": "L turns left across the oncoming lorry C, so it waits for C. C in turn waits for A on its right, so L goes last.",
+  "cc6ad56b7c": "Overtaking at or near a level crossing without barriers is forbidden, unless traffic lights control it. The train being far away changes nothing.",
+  "17b6dbb504": "Overtaking at or near a level crossing without barriers is forbidden, slow vehicles included, however far the train is.",
+  "c81e9dc4f8": "A turns right and goes first, C gives way to A on its right, and L, turning left, gives way to the oncoming C: A, C, L.",
+  "be5c28a8de": "E has nobody on its right, C gives way to E on its right, and L gives way to C on its right: E, C, L.",
+  "8833dd7337": "Motorcycles are overtaken on the left like any other vehicle; having enough room on the right does not allow passing there.",
+  "e19044e9ea": "During a 'fermata' the driver must stay with the vehicle, and a vehicle is never left with the engine running.",
+  "3df39a2b8b": "The parking brake plus the lowest gear keep the vehicle from rolling.",
+  "7d1aa84e46": "On an uphill road you leave first gear engaged, not fourth: the lowest gear holds the vehicle best."
+}

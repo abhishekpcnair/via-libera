@@ -1,0 +1,9 @@
+{
+ "d839ce99dd": "A diagonal arrow pointing down means 'passaggio obbligatorio': pass the obstacle on the left. A compulsory direction arrow points straight up, sideways or bends.",
+ "e27e49fd5d": "The red bar ends only the minimum speed. Driving faster than 30 km/h is still allowed, within the road's maximum limits.",
+ "eeebc3eadf": "The arrow points down and to the left: you must pass on the left of the obstacle.",
+ "883a169062": "The arrow points down and to the right: you must pass on the right of the obstacle.",
+ "4db79d90a3": "It shows the directions allowed at a junction. It has nothing to do with passing on either side of a continuous line.",
+ "a15be89f07": "30 is a minimum speed: driving slower than that is forbidden.",
+ "37e315f1e5": "30 km/h is the minimum, so driving slower than that is not allowed."
+}
