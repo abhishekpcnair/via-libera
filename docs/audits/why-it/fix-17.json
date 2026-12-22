@@ -1,0 +1,8 @@
+{
+ "bc33c773a7": "Perché L svolta a sinistra e deve dare la precedenza a C, che gli viene incontro e va dritto. C a sua volta aspetta A. Per questo L passa per ultimo.",
+ "c9668a60c7": "Perché L svolta a sinistra e deve aspettare C, che a sua volta aspetta A. L passa per ultimo, non per primo.",
+ "1d04682416": "Perché L ha C alla sua destra e deve dargli la precedenza. C a sua volta aspetta E, che viene dalla sua destra. Per questo L passa dopo E e C.",
+ "d91018217c": "Perché nell'arresto il veicolo si ferma per esigenze della circolazione, non per scelta del conducente. Il semaforo rosso è un esempio.",
+ "062aef8d22": "Perché sul dosso non si vede la strada dall'altra parte. Su una strada a doppio senso con due corsie, vicino al dosso il sorpasso è vietato.",
+ "b04600f539": "Perché vicino al dosso un veicolo fermo si vede tardi. Fuori città e sulle strade di scorrimento la fermata è vietata anche vicino ai dossi."
+}

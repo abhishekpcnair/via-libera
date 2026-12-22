@@ -1,0 +1,6 @@
+{
+  "9d4e47f3c9": "Perché L ha l'autobus F alla sua destra e deve aspettarlo. Inoltre svolta a sinistra e deve lasciar passare A, che arriva di fronte. H passa per primo, quindi L è l'ultimo.",
+  "e79d581101": "Perché alla destra di E c'è L, a cui E deve dare la precedenza. E ha la precedenza su N, che arriva da sinistra, ma non su L, che arriva da destra.",
+  "ba15fa6d5d": "Perché A svolta a sinistra e non incrocia C, che arriva dalla sua destra, quindi passa per primo. Poi ognuno dà la precedenza a chi viene da destra: E aspetta A, V aspetta E, H aspetta V e C aspetta H.",
+  "05084effa8": "Perché A svolta a sinistra e non incrocia C, che arriva dalla sua destra. Tutti gli altri devono aspettare il veicolo alla loro destra: E ha A, V ha E, H ha V e C ha H. Per questo comincia A."
+}
