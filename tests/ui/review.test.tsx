@@ -31,6 +31,7 @@ vi.mock('../../src/app/api', () => ({
   chaptersWithRules: h.chaptersWithRules,
   startReview: h.startReview,
   statementOf: h.statementOf,
+  figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
   REVIEW_MAX: 20,
 }));
 vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
@@ -122,6 +123,17 @@ describe('Mistakes', () => {
     const btn = screen.getByRole('button', { name: 'Practise due mistakes (2)' });
     expect(btn.className).toMatch(/filled/);
     expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
+  });
+
+  it('reserves the thumbnail box before the figure loads, so rows do not shift (DEF-24)', async () => {
+    const withFig = row('q9', 4, { dueToday: true });
+    h.getMistakes.mockResolvedValue(
+      mistakes({ groups: [{ chapter: 4, name: 'Right of way (Precedenza e incroci)', rows: [{ ...withFig, item: { ...withFig.item, figure: 12 } }] }] }),
+    );
+    render(<Mistakes />);
+    const img = (await screen.findByRole('button', { name: 'Enlarge the figure' })).querySelector('img');
+    expect(img?.getAttribute('width')).toBe('86');
+    expect(img?.getAttribute('height')).toBe('86');
   });
 
   it('starts the review and opens the session', async () => {

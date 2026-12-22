@@ -24,7 +24,7 @@ function Thumb({ figure, onEnlarge }: { figure: number; onEnlarge: (src: string)
   if (!src) return null;
   return (
     <button type="button" className={styles.thumb} onClick={() => onEnlarge(src)} aria-label={t('statement.enlarge')}>
-      <img src={src} alt={t('statement.figure')} decoding="async" loading="lazy" onError={() => setSrc(src === srcs.fallback ? null : srcs.fallback)} />
+      <img src={src} alt={t('statement.figure')} width={86} height={86} decoding="async" loading="lazy" onError={() => setSrc(src === srcs.fallback ? null : srcs.fallback)} />
     </button>
   );
 }

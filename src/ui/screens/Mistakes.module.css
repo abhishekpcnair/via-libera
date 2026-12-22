@@ -60,9 +60,9 @@
 
 .thumb img {
   display: block;
+  /* fixed box, so the row keeps its height before the image loads (DEF-24); the figure is scaled whole inside it */
   width: 86px;
-  height: auto;
-  max-height: 86px;
+  height: 86px;
   object-fit: contain;
   border-radius: var(--r-2);
 }
