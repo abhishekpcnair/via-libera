@@ -224,7 +224,7 @@ ${EDITION}.
 | File | What | Origin | Licence |
 |---|---|---|---|
 | \`quiz.json\` | ${quiz.q.length} true/false statements in Italian, ${quiz.chapters.length} chapters | github.com/Ed0ardo/QuizPatenteB, taken from the Ministry of Infrastructure and Transport list | MIT, see \`LICENSE-QuizPatenteB\` |
-| \`fig/*.svg\` | ${svgs.size} figures (signs and scenes) | Original drawings made for this project, checked against every statement that uses them | Project licence (MIT) |
+| \`fig/*.svg\` | ${svgs.size} figures (signs and scenes) | Original drawings made for this project (the SME re-check of the 166 figures changed in D-47 is open) | Project licence (MIT) |
 | \`fig/index.json\` | Short Italian and English description of each figure, and its SME check | Written for this project | Project licence (MIT) |
 | \`lang/en/meaning.json\` | English meaning of each statement | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
