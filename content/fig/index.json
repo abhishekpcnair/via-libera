@@ -1,5 +1,19 @@
 {
  "version": 1,
+ "recheck": {
+  "d47": {
+   "date": "2026-12-22",
+   "by": "SME",
+   "figures": 166,
+   "statements": 1309,
+   "fonts": [
+    "Archivo",
+    "DejaVu Sans"
+   ],
+   "result": "All 166 figures changed in D-47 re-checked against alt text, mustShow and every statement that uses them. No drawing contradicts an answer. Redrawn: 166, 546. Title fixed: 968.",
+   "audit": "docs/audits/figures-2026-12-22.md"
+  }
+ },
  "figures": {
   "1": {
    "it": "Triangolo di pericolo con profilo a due gobbe",
@@ -1763,8 +1777,8 @@
     "\"stazione\" with train symbol",
     "no level-crossing or parking symbol"
    ],
-   "check": "pass",
-   "note": "White urban panel: SS 32 SORA NAPOLI ahead, centro and stazione to the right, train pictogram simplified, no P or level-crossing symbol; 11 statements unchanged."
+   "check": "fixed",
+   "note": "Fixed by SME (22/12/2026): the station pictogram was a black wedge and did not read as a train; redrawn as a front-view train. White urban panel: SS 32 SORA NAPOLI ahead, centro and stazione to the right, no P or level-crossing symbol; 11 statements unchanged."
   },
   "167": {
    "it": "Preavviso urbano di due incroci vicini: al primo a destra via Gemona e divieto di accesso a sinistra; al secondo a sinistra Austria e ospedale, a destra Trieste e centro",
@@ -3018,7 +3032,7 @@
     "right-hand lane of a two-way road"
    ],
    "check": "pass",
-   "note": "Yellow zig-zag at both ends, dashed yellow line and BUS. Fixed: the word BUS ran over the kerb, now smaller and inside the lane. All 11 statements keep their answers."
+   "note": "Yellow zig-zag at both ends, dashed yellow line and BUS. Fixed by SME (22/12/2026): the word BUS was too small to read; now larger and written along the bay, inside the lane. All 11 statements keep their answers."
   },
   "547": {
    "it": "Tre corsie prima dell'incrocio con frecce bianche: sinistra, diritto, diritto-destra",
@@ -3329,7 +3343,7 @@
    "note": "Bus B from the right going straight, car C from the left going straight, bus H from the side road turning left; order B, H, C; 10 statements unchanged."
   },
   "610": {
-   "it": "Incrocio con tram T diritto da destra; A e C dall'alto (A a destra, C a sinistra), L da sinistra svolta a sinistra.",
+   "it": "Incrocio con tram T diritto da destra; A e C dall'alto (A svolta a destra, C svolta a sinistra), L da sinistra svolta a sinistra.",
    "en": "Junction with tram T straight from the right; A and C from the top (A turning right, C turning left), L from the left turning left.",
    "mustShow": [
     "tram T on rails westbound",
@@ -4524,10 +4538,10 @@
    "en": "Parking sign (white P on blue) with left-arrow panel",
    "mustShow": [
     "blue square with white P",
-    "panel below with black arrow pointing left (direction of the parking area, not its end)"
+    "panel below with black arrow pointing left (start of the parking area, as panel B of figure 128; not its end)"
    ],
    "check": "pass",
-   "note": "Parking sign, panel with arrow pointing left (direction, not end of parking); 1 statement unchanged (false)."
+   "note": "Parking sign, panel with arrow pointing left (start, not end of the parking area); 1 statement unchanged (false)."
   },
   "960": {
    "it": "Parcheggio con pannello: croce dei festivi e orario 8,00 - 20,00",
@@ -4626,7 +4640,7 @@
     "panel with lorry going uphill and car close behind"
    ],
    "check": "pass",
-   "note": "Triangle with 10% wedge rising to the right, as in the source, and panel with slow lorry followed by a car; 1 statement unchanged (true). Description corrected from descent to ascent to match the drawing."
+   "note": "Triangle with 10% wedge rising to the right, as in the source, and panel with slow lorry followed by a car; 1 statement unchanged (true). Description corrected from descent to ascent to match the drawing. The SVG title said descent; corrected to ascent on 22/12/2026."
   },
   "970": {
    "it": "Lavori stradali (triangolo a fondo giallo) con pannello verticale a freccia verso il basso (fine)",

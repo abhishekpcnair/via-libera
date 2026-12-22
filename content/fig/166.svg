@@ -14,6 +14,9 @@
 <circle cx="274" cy="148" r="2" fill="#000"/>
 <text x="250" y="200" font-size="20" text-anchor="end" textLength="81" lengthAdjust="spacingAndGlyphs">stazione</text>
 <rect x="262" y="182" width="24" height="24" rx="3" fill="#fff" stroke="#000" stroke-width="2"/>
-<path d="M266 198H282V194L278 189H266Z" fill="#000"/>
-<path d="M266 202H282" stroke="#000" stroke-width="2"/>
+<rect x="267" y="185" width="14" height="13.5" rx="3" fill="#000"/>
+<rect x="269.5" y="187.5" width="9" height="4.5" rx="1" fill="#fff"/>
+<circle cx="270.8" cy="195.3" r="1.1" fill="#fff"/>
+<circle cx="277.2" cy="195.3" r="1.1" fill="#fff"/>
+<path d="M270 198.5L267 203.5M278 198.5L281 203.5" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
