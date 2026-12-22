@@ -2,7 +2,7 @@
 
 # Via Libera: UI spec (agreed in round 1)
 
-Owner: UX. Updated to D-51 (22/12/2026); where this page and a later DECISIONS entry differ, the entry wins. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.
+Owner: UX. Updated to D-52 (22/12/2026); where this page and a later DECISIONS entry differ, the entry wins. Source: `PLAN.md` "UI redesign". Token source: the `:root` block of `patente-web.html` (lines 8–75). The open questions were closed in `DECISIONS.md` (D-nn below); section 13 lists the answers.
 
 ## 1. Direction
 
@@ -53,7 +53,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 - VERO and FALSO: same size, same `--panel` fill, same `--line-ctl` border, `--ink` text. Never green or red, before or after.
 - `--verde` and `--rosso` appear only in a verdict (practice verdict, debrief rows, mock dots after hand-in, pass/fail line).
-- `--blu` means help only: Why, EN meaning, glossary, rules, hints, Help links. Never a primary button, never a focus ring.
+- `--blu` means help only: Why, EN meaning, glossary, rules, hints, Help links. Never a primary button, never a focus ring. Navigation links are ink and underlined: "Back to Settings", "Back to About", the About link in Help, "Change the date or minutes", "See your options on Progress" (D-51, D-52). Reference links in the running text of Help, About, Licences and Privacy ("Open an issue on GitHub", licence and source links) stay blue: on those pages they are the help (D-52).
 - `--giallo` means "check this": the goal card (tight or not reachable, 5.11), the date-passed card, the backup card, the 5-minute timer.
 - `--mark-neg` highlights trap words, and only after the answer.
 - Colour is never the only signal: every verdict has an icon and a word; the chosen answer has a 3px border and a tick; once the practice verdict shows, the tick becomes the label "Your answer" / "La tua risposta" (D-45). The three goal states each have an icon and a state word (5.11).
@@ -164,7 +164,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.7 Mock
 - **Confirm**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Primary: "Start the mock" / "Inizia la simulazione".
 - **Layout**: session bar with the timer (mm:ss) centred and "Leave the mock" right. Statement area as the Check, at least three lines high, so the buttons and dots stay in place for most statements (D-47). Below: the 30-dot grid (2 rows of 15, numbered 1–30; filled = answered, a rounded square with a 3px border = current, hollow = open; each dot has a 44px hit area, D-44, D-45); dots jump to a statement. No "I don't know".
-- In a window taller than 700px the figure is 180px beside the statement at every text size, and the statement area keeps at least 182px, so VERO / FALSO stay in place between text and figure statements (D-51). If the text still does not fit, only the statement scrolls, in a box of whole lines (D-44).
+- In a window taller than 700px the figure is 180px beside the statement at every text size (D-51). In every window at least 720px wide, short layout included, the statement area keeps at least 182px, so VERO / FALSO stay in place between text and figure statements (D-51, D-52). If the text still does not fit, only the statement scrolls, in a box of whole lines (D-44).
 - **Answering**: a tap marks the button as chosen and stays on the statement; the answer can be changed. **"Next" / "Avanti" is the filled button** until the last statement.
 - **Hand in** / Consegna: outlined until all 30 are answered, then filled. It always asks: "Hand in the mock?" or "4 not answered. They count as errors. Hand in?" [Go back] [Hand in].
 - **Leave the mock**: "The mock ends and is not counted. Your answers still help the plan." [Go back] [Leave]. A left mock is not on the mock chart.
@@ -185,7 +185,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Words** (IT: "Parole che non conosco"): word, meaning (EN) or the trap-word text (IT), the statement it came from; app-written text is marked "Meanings written for this app." / "Spiegazioni scritte per questa app."; a word with no text shows "No explanation yet." (D-48). Primary: "Review words". Empty: "Tap a word after answering to keep it here." [Start a practice block].
 
 ### 5.10 Progress
-- **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. Stops are ticked only up to "You are here": a later stop reached on its own stays open until the ones before it are done (D-50). "Check" is reached when the check is finished, or ended with 25 answers or more. "Go to today's plan" sits directly under the road (D-44). (2) Goal status (5.11); it always tells the truth, also after "Keep my plan". `#/progress/goal` opens Progress scrolled to "Your goal", with focus on its heading (the Result's link, D-51). (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars: topics with 3 or more answers first, weakest first, "6 of 10 right" and the exam weight ("About 2 questions in the exam"); then the rest under "Too few answers yet", with an empty dashed bar (D-45, D-47). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
+- **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. Stops are ticked only up to "You are here": a later stop reached on its own stays open until the ones before it are done (D-50). "Check" is reached when the check is finished, or ended with 25 answers or more. "Go to today's plan" sits directly under the road (D-44). (2) Goal status (5.11); it always tells the truth, also after "Keep my plan". `#/progress/goal` opens Progress scrolled to "Your goal", with focus on its heading (the Result's link, D-51); the heading lands wholly below the sticky top bar (bar height plus 24px of margin, D-52). (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars: topics with 3 or more answers first, weakest first, "6 of 10 right" and the exam weight ("About 2 questions in the exam"); then the rest under "Too few answers yet", with an empty dashed bar (D-45, D-47). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
 - **Book the exam** shows: "To be safe, aim for about 2 errors or fewer in your mocks."
 - **Primary**: "Go to today's plan".
 - **Empty**: chart shows "Your first mock appears here." In the short layout the road is horizontal, about 96px high, and grows with long names and text size (D-43).
@@ -212,6 +212,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Date passed**: "Your exam date has passed." [Set a new date].
 - **No date**: "At this pace you are ready between 10 March and 2 April." Before 5 study days, as on the Result: "At 30 minutes a day: 10 March at the earliest. Today a date from 2 April on looks reachable. This narrows as you study." (D-51). When the window starts today: "you are ready by about 2 April". The end of the window is the first date that passes the on-track test, so any date on or after it is shown on track (D-50).
 - **Ready** (Book the exam reached): "You are ready to book the exam." / "Puoi prenotare l'esame."
+- **Last mock failed** (more than 3 errors, time-up included): under an on-track or no-date sentence, one more line: "Your last mock was not passed. Pass one before you trust this date." / "L'ultima simulazione non è stata superata. Superane una prima di fidarti di questa data." Not on a tight or not-reachable card, which already warns (D-52; SME to confirm the text).
 
 ### 5.12 Settings
 - Order: Language · Text size (Normal, Large, Larger) · Theme (Same as system, Light, Dark) · Minutes a day (stepper, 10 to 120 in steps of 5) · Exam date · Keyboard shortcuts (on/off) · Backup (Save a copy / Restore from a copy) · Help & About · Reset.
@@ -257,7 +258,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 | `share`, rank 1 | This costs you the most errors. About 2 questions in the exam. | Qui rischi più errori. Circa 2 domande all'esame. |
 | `share`, rank 2–3 | One of your weakest topics. About 2 questions in the exam. | Uno dei tuoi punti più deboli. Circa 2 domande all'esame. |
 | `share`, other | {topic}: you often get this wrong. | {topic}: qui sbagli spesso. |
-| `due` | Mistakes that are due again today. | Errori da ripassare oggi. |
+| `due` | Mistakes that are due again today. | Errori che tornano oggi. (D-52: the step title already says "Errori da ripassare") |
 | `explore` | {topic}: we have not seen enough of this yet. | {topic}: l'abbiamo visto ancora poco. |
 | `contrast` | {topic}: similar sentences, different answers. | {topic}: frasi simili, risposte diverse. |
 | `mock` | Time for a full mock exam. | È ora di una simulazione completa. |
@@ -281,7 +282,7 @@ Three hints on Today, on the first visit after the Result (they wait while the o
 
 1. Under the open step: "This is your next step. Do the steps in order." (IT: "tappa / tappe", D-48)
 2. Under the reason line: "This says why the coach chose it."
-3. Under the Progress tab: "Here you see how close you are to the exam."
+3. Under the Progress tab: "The Progress tab shows how close you are to the exam." / "La scheda Progressi mostra quanto sei vicino all'esame."
 
 They never show again; "Show the hints again" is in Help. No notice is shown while a hint is open.
 
@@ -304,7 +305,7 @@ They never show again; "Show the hints again" is in Help. No notice is shown whi
 ## 11. Accessibility
 
 - WCAG 2.1 AA contrast in both themes, proven by a test that reads the tokens (4.5:1 text; 3:1 controls and meaningful graphics).
-- Focus: 2px `--focus` ring, 2px offset, always visible. Tab order: VERO → FALSO → I don't know → Pause. The statement is not a tab stop.
+- Focus: 2px `--focus` ring, 2px offset, always visible. Anything scrolled into view with focus (controls, and a heading given `tabindex="-1"` such as "Your goal") keeps a top scroll margin of the bar height plus 24px, so the sticky top bar never covers it (D-52). Tab order: VERO → FALSO → I don't know → Pause. The statement is not a tab stop.
 - Targets at least 44px; answer buttons at least 56px (64px by default).
 - **Keys**: V and F (and N in the check) work only while focus is inside the answer group. "Keyboard shortcuts" in Settings turns them off. The keys are listed in Help, not on the buttons. There is no global Enter key.
 - The verdict is an `aria-live="polite"` region, announced once per answer; focus moves to "Next" after the answer. In the check, focus moves to the new statement heading.
