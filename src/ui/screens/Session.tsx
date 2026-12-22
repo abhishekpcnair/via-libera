@@ -357,7 +357,7 @@ export function Session() {
   const issueHref = () => {
     const q = new URLSearchParams({
       title: `Explanation looks wrong: ${item.qid}`,
-      body: `Question: ${item.qid}\nLanguage: ${lang}\nApp version: ${import.meta.env.VITE_APP_VERSION ?? 'dev'}`,
+      body: `Question: ${item.qid}\nPack: why.${lang}\nLanguage: ${lang}\nApp version: ${import.meta.env.VITE_APP_VERSION ?? 'dev'}`,
     });
     return `${ISSUES_URL}/new?${q.toString()}`;
   };

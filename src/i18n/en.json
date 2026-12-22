@@ -304,7 +304,7 @@
   "daily.lightbox": "Enlarged figure",
   "daily.report.hide": "Hide this explanation for me",
   "daily.report.github": "Tell us on GitHub",
-  "daily.report.sends": "It needs a free account. This sends: the question number, the language and the app version.",
+  "daily.report.sends": "It needs a free account. This sends: the question number, the explanation pack, the language and the app version.",
   "review.loadError": "We could not load this page.",
   "review.startError": "We could not start the review.",
   "review.mistakes.learned_one": "{count} learned",

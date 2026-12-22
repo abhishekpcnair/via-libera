@@ -304,7 +304,7 @@
   "daily.lightbox": "Figura ingrandita",
   "daily.report.hide": "Nascondi questa spiegazione per me",
   "daily.report.github": "Segnalacelo su GitHub",
-  "daily.report.sends": "Serve un account gratuito. Verranno inviati: il numero della domanda, la lingua e la versione dell'app.",
+  "daily.report.sends": "Serve un account gratuito. Verranno inviati: il numero della domanda, il pacchetto delle spiegazioni, la lingua e la versione dell'app.",
   "review.loadError": "Non siamo riusciti a caricare questa pagina.",
   "review.startError": "Non siamo riusciti ad avviare il ripasso.",
   "review.mistakes.learned_one": "{count} già imparato",

@@ -652,7 +652,7 @@ describe('Session (practice)', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
-    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the language and the app version.')).toBeTruthy();
+    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the explanation pack, the language and the app version.')).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub' }));
     expect(m.openExternal).toHaveBeenCalledTimes(1);
     const url = String(m.openExternal.mock.calls[0]?.[0]);
