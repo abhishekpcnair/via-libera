@@ -2,6 +2,8 @@
 
 Based on the Tester's report `docs/test-reports/wave-4.md` (commit `2164f6d`), the round 1 to 3 reviews in `docs/reviews/w4-*`, the capture `test-results/w4-r4` and DECISIONS up to D-52.
 
+Read again at 19:14 against the Tester's rerun of `wave-4.md` on `bd6b7b3` (commit `4df9741`). The section "Second pass" below records it. Nothing above it changes.
+
 ## Sign-off
 
 | Version | Tester | SME veto | PO | Tag | Release commit | Release run |
@@ -63,7 +65,7 @@ None. The site is not deployed.
 
 | Check | Result |
 |---|---|
-| `https://abhishekpcnair.github.io/via-libera/` | 404 (22/12/2026, after the v0.4.0 run) |
+| `https://abhishekpcnair.github.io/via-libera/` | 404 (22/12/2026, after the v0.4.0 run and again at 19:14) |
 | App, manifest and service worker served | Not run |
 | `@smoke` e2e set against the live URL | Not run |
 | One manual install in Edge or Chrome | Owed |
@@ -87,6 +89,31 @@ None. The site is not deployed.
 - Figures licence: no notice added. The owner has not decided.
 - No learner data was added to the repo.
 
+## Second pass, on the Tester's rerun (`bd6b7b3`)
+
+The Tester ran everything again on `bd6b7b3` and the verdicts are the same: v0.2.0, v0.3.0 and v0.4.0 GO, v0.5.0 NO-GO. No SME veto is recorded.
+
+| Check, read by me at 19:14 | Result |
+|---|---|
+| Tags on `origin` | `v0.2.0` on `e707ecd`, `v0.3.0` on `f506526`, `v0.4.0` on `11490cc`, all annotated. No `v0.5.0` |
+| Versions in `package.json` and `src-tauri/Cargo.toml` | 0.4.0 |
+| `github-pages` deployment policies (`gh api …/deployment-branch-policies`) | `total_count` 1: branch `main`. No tag policy. DEF-34 open |
+| `https://abhishekpcnair.github.io/via-libera/` | 404 |
+| Working tree | clean; `main` equals `origin/main` |
+
+- Nothing was tagged in this pass. v0.2.0 to v0.4.0 were already tagged and no pushed tag is moved. v0.5.0 stays untagged: the Tester's NO-GO stands and I do not tag against it.
+- I did not change the `github-pages` environment. It is a repository setting and belongs to the repo owner.
+- No release commit for v0.5.0 was made, so the versions stay at 0.4.0.
+- New minor defects from the rerun, neither blocking a tagged version: DEF-40 (the made-up worst case of `fit.spec.ts` fails with figure 292, about 1 run in 6; 0 misfits on the 3,921 real figure statements) and DEF-41 (one timeout in 30 repeats, not reproduced). I accept the Tester's ruling of minor for both.
+- The Tester adds one condition for v0.5.0: a full local e2e run green on the release commit, or DEF-40 fixed first, because the `@full` set runs in no workflow. I take it as a condition of my sign-off.
+
+Order to turn v0.5.0, as it now stands:
+1. Repo owner: add the tag policy `v*.*.*` to the `github-pages` environment (DEF-34).
+2. Tester: read the policy with the same `gh api` call and rule GO.
+3. Ministry list check repeated on the release day (D-17).
+4. FE fixes DEF-40, or a full local e2e run is green on the release commit.
+5. Release commit, tag `v0.5.0`, release run green, live URL serves the app, manifest and service worker, `@smoke` set against the live URL, one manual install in Edge or Chrome.
+
 ## Open, carried to the next wave
 
 | Item | Owner | Ref |
@@ -103,6 +130,9 @@ None. The site is not deployed.
 | Answer-key questions and small content leftovers | SME | DEF-39 |
 | Count on the 61 mocks | SME | DEF-05 |
 | PRD US-15 edit (installer and update check move to v0.6) | PO | |
+| Mock fit with a full-height figure and a scrolling statement; flaky test | FE | DEF-40 |
+| One timeout of `fit.spec.ts` in 30 repeats | Tester | DEF-41 |
+| The `@full` journeys run in no automatic workflow | BE | |
 | Capture gaps: goal "ready" state, day 9 after "Keep my plan", goal card at Large and Larger text, an Italian date on the 1st, crossing scene at Larger text | Tester | |
 
 ## Risks, known and not accepted
