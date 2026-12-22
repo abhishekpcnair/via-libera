@@ -1,0 +1,118 @@
+# PO report: wave 4 (22/12/2026)
+
+Based on the Tester's report `docs/test-reports/wave-4.md` (commit `2164f6d`), the round 1 to 3 reviews in `docs/reviews/w4-*`, the capture `test-results/w4-r4` and DECISIONS up to D-52.
+
+## Sign-off
+
+| Version | Tester | SME veto | PO | Tag | Release commit | Release run |
+|---|---|---|---|---|---|---|
+| v0.2.0 | GO | none | **Signed off** | `v0.2.0` | `e707ecd` | 51094940708, success, 26 min |
+| v0.3.0 | GO | none | **Signed off** | `v0.3.0` | `f506526` | 51101090624, success, 19 min |
+| v0.4.0 | GO | none | **Signed off** | `v0.4.0` | `11490cc` | 51105560956, success, 18 min |
+| v0.5.0 | **NO-GO** | none | **Not signed off** | none | none | none |
+
+- Each tag is annotated, sits on its own commit "chore: release vX.Y.Z" and was pushed only after the run of the tag before it was green.
+- Each release commit sets the version in `package.json`, `package-lock.json` (the two root version fields, kept in step by `npm version`) and `src-tauri/Cargo.toml`.
+- v0.2.0 to v0.4.0 publish nothing: in all three runs the Windows and Pages jobs were skipped.
+- `Main` is green on all three release commits.
+- No tag was moved.
+
+## First real runs of the release jobs
+
+These were the first runs of `release.yml` on a tag (DEF-22).
+
+| Tag | Release plan | Engine gates (full run, `--strict`) | Web build + smoke |
+|---|---|---|---|
+| v0.2.0 | success | success, 22 min | success, 3.5 min |
+| v0.3.0 | success | success, 15 min | success, 3 min |
+| v0.4.0 | success | success, 14.5 min | success, 2.5 min |
+
+- The gate job exits 0 on a CI runner, three times, on the held-out base. It is far inside its 300-minute limit.
+- The tag and `package.json` check passed each time.
+- DEF-37 stands: the smoke step builds again without `VL_RELEASE` and the tag version.
+
+## v0.3.0: the PO's look at `w4-r4`
+
+My round 3 note said: "With B1 fixed and shown in a capture, the PO accepts the screens."
+
+Seen by eye in `test-results/w4-r4`:
+- `states/en-1024x640/B-goal/09-progress-goal-from-result-tight`
+- `states/it-1280x800/B-goal/21-progress-goal-from-result-not-reachable`
+- `states/it-1024x640/B-goal/17-progress-goal-from-result-not-reachable-high`
+
+In all three the heading "Your goal" / "Il tuo obiettivo" is wholly below the top bar, with the state card and its options under it. B1 is fixed. The PO accepts the screens.
+
+Not seen by me: the other 29 `progress-goal-from-result-*` shots (the Tester's table gives the heading at 80 or 81 px in all 32), and the focus ring after a keyboard Enter on the Result link.
+
+## v0.5.0: why not
+
+- The Tester's verdict is NO-GO and the Tester has a veto on release blockers. I do not tag against it.
+- DEF-34 is still open. Read again today after the v0.4.0 run: the `github-pages` environment has one deployment policy, branch `main`. The Pages job would run from the tag ref and be refused.
+- A pushed tag is never moved, so the tag waits for the fix.
+- The other three v0.5.0 checks pass on a release build (install, offline, no third-party requests), as the Tester reports.
+
+To turn it, in this order:
+1. The repo owner adds a tag policy `v*.*.*` to the `github-pages` environment (BE prepares the command). It is a repository setting, not a file; nobody on the team changed it in this wave.
+2. The Tester reads the policy with the same `gh api` call and rules GO.
+3. The ministry list check is repeated on the release day (D-17).
+4. Release commit, tag `v0.5.0`, release run green, then the live checks below.
+
+## Live results
+
+None. The site is not deployed.
+
+| Check | Result |
+|---|---|
+| `https://abhishekpcnair.github.io/via-libera/` | 404 (22/12/2026, after the v0.4.0 run) |
+| App, manifest and service worker served | Not run |
+| `@smoke` e2e set against the live URL | Not run |
+| One manual install in Edge or Chrome | Owed |
+
+## Conditions of the Tester, and where they stand
+
+| Condition | State |
+|---|---|
+| Release commit per tag | Done |
+| PO sign-off, in order | Done for v0.2.0 to v0.4.0 |
+| PO looks at `w4-r4` before v0.3.0 | Done, above |
+| SME confirms the Italian `reason.due` "Errori che tornano oggi." | **Not recorded.** It is wording, not an exam fact, and the SME raised no veto. I tagged v0.3.0 with it open. The SME may still ask for another text; that would be a later fix, not a moved tag |
+| Tester's confirmations of D-49 and D-51 copied into DECISIONS | **Owed.** `docs/DECISIONS.md` was not in this task's files. The confirmations are on record in `wave-4.md` |
+| Release run green before the next tag | Done, three times |
+
+## PO decisions in this report
+
+- v0.2.0, v0.3.0 and v0.4.0 are signed off and tagged.
+- v0.5.0 is not signed off. DEF-34 blocks it.
+- No gate limit was changed.
+- Figures licence: no notice added. The owner has not decided.
+- No learner data was added to the repo.
+
+## Open, carried to the next wave
+
+| Item | Owner | Ref |
+|---|---|---|
+| Tag policy on the `github-pages` environment | Repo owner, BE | DEF-34 |
+| D-49 and D-51 confirmations into DECISIONS | PO, in a task that names the file | |
+| SME word on the Italian `reason.due` | SME | D-52 |
+| Reachable dates still warned; needs a measured target and a new held-out base | BE, SME | DEF-31 |
+| "Not reachable" precision for the strong and returning personas; overnight state flips | BE | DEF-32, DEF-33 |
+| TEST-PLAN section 5 still has the pre-D-49 row | Tester | DEF-35 |
+| `simulate.mjs --sets goal --strict` exits 1 | BE | DEF-36 |
+| Smoke step does not test the release build | BE | DEF-37 |
+| Portal PDF of 21/09/2026 not compared with the 2021 source | SME | DEF-38 |
+| Answer-key questions and small content leftovers | SME | DEF-39 |
+| Count on the 61 mocks | SME | DEF-05 |
+| PRD US-15 edit (installer and update check move to v0.6) | PO | |
+| Capture gaps: goal "ready" state, day 9 after "Keep my plan", goal card at Large and Larger text, an Italian date on the 1st, crossing scene at Larger text | Tester | |
+
+## Risks, known and not accepted
+
+As listed by the Tester. The ones I weigh most:
+- Every gate number comes from simulated learners that share the engine's model shape. No real learner has used the app.
+- "Not reachable" is wrong about 1 time in 4, and only 19 of 987 reachable dates are shown on track (DEF-31).
+- Explanations in both languages were written and audited with machine help at build time; a second pass still found Class A errors. No driving instructor outside the team has read them.
+- The figures have no licence yet.
+
+```json
+{"tagged":["v0.2.0","v0.3.0","v0.4.0"],"not_tagged":["v0.5.0"],"blocking":["DEF-34: github-pages environment allows deployments from branch main only"],"live":"not deployed (404)"}
+```
