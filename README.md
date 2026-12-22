@@ -8,16 +8,24 @@ A free, offline coach for the Italian driving theory exam (Patente B), in Italia
 - The plan puts weak topics first but keeps your exam goal within reach of the time you have.
 - Statements stay in Italian, as in the real exam: 30 true/false statements, 20 minutes, a pass is 3 or fewer errors.
 
-Status: early development (v0.0). See `docs/PLAN.md`.
+Status: in development. The web app goes live with the v0.5.0 release. See `docs/PLAN.md`.
 
 ## Get it
 
-- **Web app**: https://abhishekpcnair.github.io/via-libera/ (coming with v0.5; installable from Edge or Chrome)
+- **Web app**: https://abhishekpcnair.github.io/via-libera/ (from v0.5.0)
 - **Windows app**: download from [Releases](https://github.com/abhishekpcnair/via-libera/releases) (coming with v0.6; unsigned, so Windows SmartScreen asks you to click "More info", then "Run anyway")
+
+### What to expect from the web app
+
+- Open the link in Edge or Chrome. The first visit downloads the app, the questions and the figures (about 5 MB); after that it works without internet.
+- To install it: Help, then "Get the Windows app", then "Install", or the browser menu (in Edge: Apps, then "Install Via Libera"). It then opens in its own window.
+- Your progress is kept in that browser profile only. Save a copy in Settings now and then; clearing the browser's data deletes it.
+- The app makes no requests to other sites: no ads, no analytics, no fonts or scripts from elsewhere.
+- Help, About, Licences and Privacy pages are inside the app, in English and Italian.
 
 ## Privacy
 
-Your progress stays on your device. No account, no server, no tracking.
+Your progress stays on your device. No account, no server, no tracking. A backup is a file you save and keep yourself.
 
 ## Develop
 
@@ -39,9 +47,9 @@ Layout: `src/model` (learning engine), `src/store` (on-device storage and backup
 ## Attribution
 
 - Questions: the Italian Ministry's official Patente B question list.
-- Figures: original drawings made for this project (MIT), checked against every question that uses them.
+- Figures: original drawings made for this project with AI help.
 - Question data from [Ed0ardo/QuizPatenteB](https://github.com/Ed0ardo/QuizPatenteB) (MIT), see `content/LICENSE-QuizPatenteB` and `content/SOURCES.md`.
-- Some help text (meanings, explanations) was written with AI help and checked by hand. The ministry text is the authority.
+- The help text (meanings, explanations, notes, word help) was written with AI help and checked on samples. Help text and figures can contain errors. The ministry text is the authority.
 
 Via Libera is **not affiliated with** the Italian Ministry of Infrastructure and Transport (Ministero delle Infrastrutture e dei Trasporti).
 

@@ -8,16 +8,24 @@ Un'app gratuita, che funziona anche offline, per prepararti all'esame di teoria 
 - Il piano parte dagli argomenti in cui sei più debole e tiene conto del tempo che hai, così il tuo obiettivo per l'esame resta raggiungibile.
 - Le domande restano in italiano, come all'esame vero: 30 domande vero o falso, 20 minuti, si passa con al massimo 3 errori.
 
-Stato: fase iniziale di sviluppo (v0.0). Vedi `docs/PLAN.md`.
+Stato: in sviluppo. L'app web va online con la versione v0.5.0. Vedi `docs/PLAN.md`.
 
 ## Come ottenerla
 
-- **App web**: https://abhishekpcnair.github.io/via-libera/ (in arrivo con la v0.5; si può installare da Edge o Chrome)
+- **App web**: https://abhishekpcnair.github.io/via-libera/ (dalla v0.5.0)
 - **App per Windows**: scaricala dalla pagina [Releases](https://github.com/abhishekpcnair/via-libera/releases) (in arrivo con la v0.6; non è firmata, quindi Windows SmartScreen mostra un avviso: clicca su "Ulteriori informazioni" e poi su "Esegui comunque")
+
+### Cosa aspettarti dall'app web
+
+- Apri il link in Edge o Chrome. La prima visita scarica l'app, le domande e le figure (circa 5 MB); dopo funziona anche senza internet.
+- Per installarla: Aiuto, poi «Scarica l'app per Windows», poi «Installa», oppure dal menu del browser (in Edge: App, poi «Installa Via Libera»). Poi si apre in una finestra tutta sua.
+- I tuoi progressi restano solo in quel profilo del browser. Ogni tanto salva una copia nelle Impostazioni: se cancelli i dati del browser, vanno persi.
+- L'app non fa richieste ad altri siti: niente pubblicità, niente statistiche, niente caratteri o script da altri siti.
+- Le pagine Aiuto, Informazioni, Licenze e Privacy sono dentro l'app, in italiano e in inglese.
 
 ## Privacy
 
-I tuoi progressi restano sul tuo dispositivo. Nessun account, nessun server, nessun tracciamento.
+I tuoi progressi restano sul tuo dispositivo. Nessun account, nessun server, nessun tracciamento. Una copia di sicurezza è un file che salvi e tieni tu.
 
 ## Sviluppo
 
@@ -39,9 +47,9 @@ Struttura: `src/model` (motore di apprendimento), `src/store` (salvataggio dei d
 ## Fonti
 
 - Domande: il listato ufficiale dei quiz ministeriali per la patente B.
-- Figure: disegni originali fatti per questo progetto (MIT), controllati su ogni domanda che le usa.
+- Figure: disegni originali fatti per questo progetto con l'aiuto dell'IA.
 - Dati delle domande da [Ed0ardo/QuizPatenteB](https://github.com/Ed0ardo/QuizPatenteB) (MIT), vedi `content/LICENSE-QuizPatenteB` e `content/SOURCES.md`.
-- Alcuni testi di aiuto (significati, spiegazioni) sono stati scritti con l'aiuto dell'IA e controllati a mano. Fa fede il testo del Ministero.
+- I testi di aiuto (significati, spiegazioni, note, aiuto sulle parole) sono stati scritti con l'aiuto dell'IA e controllati a campione. Testi di aiuto e figure possono contenere errori. Fa fede il testo del Ministero.
 
 Via Libera **non è affiliata** al Ministero delle Infrastrutture e dei Trasporti.
 
