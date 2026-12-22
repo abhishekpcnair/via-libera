@@ -83,18 +83,30 @@ interface ChoiceGroupProps<V extends string | number> {
   name: string;
   value: V;
   options: ReadonlyArray<{ value: V; label: string; lang?: Lang }>;
-  onChange: (v: V) => void;
+  onChange: (v: V) => void | Promise<void>;
   children?: ReactNode;
 }
 
 function ChoiceGroup<V extends string | number>({ legend, name, value, options, onChange, children }: ChoiceGroupProps<V>) {
+  // the picked option shows as chosen at once and stays so until the save ends; then the stored value rules again.
+  // Without it a controlled radio snaps back to the old value while the save is still running (DEF-23).
+  const [picked, setPicked] = useState<V | null>(null);
+  const run = useRef(0);
+  const pick = (v: V) => {
+    const n = ++run.current;
+    setPicked(v);
+    void Promise.resolve(onChange(v)).finally(() => {
+      if (run.current === n) setPicked(null);
+    });
+  };
+  const shown = picked ?? value;
   return (
     <fieldset className={styles.group}>
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles.choices}>
         {options.map((o) => (
           <label key={String(o.value)} className={styles.choice} lang={o.lang}>
-            <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
+            <input type="radio" name={name} checked={o.value === shown} onChange={() => pick(o.value)} />
             <span>{o.label}</span>
           </label>
         ))}
@@ -530,21 +542,21 @@ export function Settings() {
           name="settings-lang"
           value={prefs.lang ?? 'it'}
           options={LANG_OPTIONS.map((o) => ({ value: o.value, label: t(o.label), lang: o.value }))}
-          onChange={(lang) => void save({ lang })}
+          onChange={(lang) => save({ lang })}
         />
         <ChoiceGroup
           legend={t('settings.textSize')}
           name="settings-size"
           value={prefs.textSize}
           options={SIZE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
-          onChange={(textSize) => void save({ textSize })}
+          onChange={(textSize) => save({ textSize })}
         />
         <ChoiceGroup
           legend={t('settings.theme')}
           name="settings-theme"
           value={prefs.theme}
           options={THEME_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
-          onChange={(theme) => void save({ theme })}
+          onChange={(theme) => save({ theme })}
         />
       </Card>
 

@@ -1193,7 +1193,16 @@ export const api: Api = {
     get: () => ({ ...prefs }),
     async set(patch) {
       const old = prefs;
-      const next = await need(store).savePrefs(toDoc(patch));
+      // theme and text size show at once, not after the write: a slow disk must not make the click look lost (DEF-23)
+      const look = 'theme' in patch || 'textSize' in patch;
+      if (look) applyLook({ ...prefs, ...patch, lang: prefs.lang });
+      let next: PrefsDoc;
+      try {
+        next = await need(store).savePrefs(toDoc(patch));
+      } catch (e) {
+        if (look) applyLook(old);
+        throw e;
+      }
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);

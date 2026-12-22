@@ -170,6 +170,37 @@ describe('Settings', () => {
     expect(screen.queryByRole('button', { name: /save$/i })).toBeNull();
   });
 
+  it('keeps "Dark" chosen while a slow save runs, then shows the stored value (DEF-23)', async () => {
+    let finish: () => void = () => undefined;
+    api.prefs.set.mockImplementationOnce(
+      (patch: Record<string, unknown>) =>
+        new Promise((resolve) => {
+          finish = () => {
+            h.state.prefs = { ...h.state.prefs, ...patch };
+            h.state.ver++;
+            h.listeners.forEach((cb) => cb());
+            resolve({ ...h.state.prefs });
+          };
+        }),
+    );
+    renderWithLive(<Settings />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: 'Same as system' })).toHaveProperty('checked', false);
+    await act(async () => finish());
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveProperty('checked', true);
+  });
+
+  it('goes back to the stored theme when the save fails (DEF-23)', async () => {
+    api.prefs.set.mockImplementationOnce(async () => {
+      throw new Error('disk');
+    });
+    renderWithLive(<Settings />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveProperty('checked', false);
+  });
+
   it('switches the language and speaks Italian at once', async () => {
     renderWithLive(<Settings />);
     fireEvent.click(screen.getByRole('radio', { name: 'Italiano' }));
