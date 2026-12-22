@@ -16,6 +16,7 @@ vi.mock('../../src/app/api', async (orig) => {
 import { getNotes, wordUnits } from '../../src/app/api';
 import { setLang } from '../../src/i18n/t';
 import { Revision } from '../../src/ui/screens/Revision';
+import { WordSheet } from '../../src/ui/session/WordSheet';
 import { SafeHtml } from '../../src/ui/shared/SafeHtml';
 
 beforeEach(() => {
@@ -49,9 +50,23 @@ describe('Rules for this topic', () => {
     await vi.waitFor(() => expect(location.hash).toBe('#/progress'));
   });
 
-  it('offers no English rules while the English notes are one learner\'s own (D-18)', async () => {
-    setLang('en');
-    expect(await getNotes()).toBeNull();
+  it('loads the English notes in English (US-22, DEF-21)', async () => {
+    const notes = { rules: [{ title: 'Right of way', html: '<p>Give way.</p>', ch: [4] }], words: [], reading: '' };
+    const asked: string[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      asked.push(url);
+      const body = url.endsWith('lang/en/why.json') ? {} : url.endsWith('lang/en/notes.json') ? notes : null;
+      return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      setLang('en');
+      expect(await getNotes()).toEqual(notes);
+      expect(asked.some((u) => u.endsWith('lang/en/notes.json'))).toBe(true);
+      expect(asked.some((u) => u.includes('lang/it/'))).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -69,5 +84,22 @@ describe('wordUnits', () => {
     expect(units.map((u) => u.t).join('')).toBe(text);
     expect(units.filter((u) => u.mark).map((u) => u.key)).toEqual(['sempre']);
     expect(units.map((u) => u.key).filter(Boolean)).toEqual(['è', 'sempre', 'vietato', 'superare', 'incrocio', 'a', 'km', 'h']);
+  });
+});
+
+describe('Trap-word help in the word sheet', () => {
+  it('reads in the interface language; the examples stay Italian statements', () => {
+    setLang('en');
+    const help = {
+      word: 'non',
+      meaning: null,
+      trap: { does: 'Not. It flips the meaning.', vero: 'La carreggiata non comprende i marciapiedi', falso: 'La strada non comprende i marciapiedi', rate: null, end: 'The word is not enough: read the whole statement.' },
+      saved: false,
+    };
+    const { container } = render(<WordSheet help={help} qid="q1" onClose={() => undefined} />);
+    const does = screen.getByText('Not. It flips the meaning.');
+    expect(does.closest('[lang]')?.getAttribute('lang')).toBe('en');
+    expect(screen.getByText('La strada non comprende i marciapiedi').getAttribute('lang')).toBe('it');
+    expect(container.querySelector('h2')?.getAttribute('lang')).toBe('it');
   });
 });

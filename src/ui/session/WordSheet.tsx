@@ -1,5 +1,6 @@
-// Help for one tapped word after the answer (US-13, D-15). English: the glossary meaning. Italian: what a trap word
-// does, a true example first, then a false one, and the fixed "read the whole sentence" line. Both can keep the word.
+// Help for one tapped word after the answer (US-13, D-15). English: the glossary meaning. A trap word, in the
+// interface language (traps.json of that language): what it does, a true example first, then a false one (the examples
+// are statements, so Italian), and the fixed "read the whole sentence" line. Both can keep the word.
 import { useEffect, useRef, useState } from 'react';
 import { setWordSaved, type WordHelp } from '../../app/api';
 import { useT } from '../../i18n/t';
@@ -54,16 +55,16 @@ export function WordSheet({ help, qid, onClose }: WordSheetProps) {
           </h2>
           {help.meaning && <p lang="en">{help.meaning}</p>}
           {trap && (
-            <div lang="it" className={styles.trap}>
+            <div lang={lang} className={styles.trap}>
               <p>{trap.does}</p>
               {trap.vero && (
                 <p>
-                  <b>{t('answer.true')}</b>: {trap.vero}
+                  <b lang="it">{t('answer.true')}</b>: <span lang="it">{trap.vero}</span>
                 </p>
               )}
               {trap.falso && (
                 <p>
-                  <b>{t('answer.false')}</b>: {trap.falso}
+                  <b lang="it">{t('answer.false')}</b>: <span lang="it">{trap.falso}</span>
                 </p>
               )}
               {trap.rate && <p>{t('word.rate', { rate: trap.rate })}</p>}

@@ -291,7 +291,7 @@ export interface Notes {
   reading: string;
 }
 
-/** Trap-word help (content/lang/<lang>/traps.json); Italian only so far. */
+/** Trap-word help (content/lang/<lang>/traps.json); Italian only (UI-SPEC 7: IT users get trap-word explanations). */
 export interface Traps {
   intro: string;
   end: string;
@@ -1829,10 +1829,10 @@ export async function setWordSaved(word: string, qid: string, on: boolean): Prom
 }
 
 /**
- * Rule notes in the interface language, or null when there are none. Italian only for now; English gets rules when notes.en is written (D-18, DEF-21).
+ * Rule notes in the interface language (content/lang/<lang>/notes.json), or null when the manifest lists none for it.
+ * English loads notes.en once the SME ships it, rebuilt from notes.it (D-18, DEF-21); never the source app's file.
  */
 export async function getNotes(): Promise<Notes | null> {
-  if (getLang() !== 'it') return null;
   await loadPack(getLang());
   return pack()?.notes ?? null;
 }

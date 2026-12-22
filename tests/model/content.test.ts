@@ -1,5 +1,6 @@
 // Release guards on the content pack (the same check fails the Vite build): one distinct English name per chapter
 // (D-18) and no statement that starts with a lower-case letter (a lost first word).
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,9 +37,19 @@ describe('Italian help pack (D-14)', () => {
 
 describe('no learner data in the pack (D-18, DEF-18)', () => {
   it('ships no English notes copied from the source app', () => {
-    expect(existsSync(join(process.cwd(), 'content', 'lang', 'en', 'notes.json'))).toBe(false);
-    const files = (JSON.parse(readFileSync(join(process.cwd(), 'content', 'manifest.json'), 'utf8')) as { files: { path: string }[] }).files.map((f) => f.path);
-    expect(files).not.toContain('lang/en/notes.json');
+    // The English notes and traps are rewritten for the project (DEF-21). The file the source app shipped (one
+    // learner's own notes) is known only by its hash, from the manifest before DEF-18; it must never come back.
+    const SOURCE_APP_NOTES_SHA256 = 'eaede9fd29afa714c8ef4a88983d4bd244d95418aae41616fc0fbf273778ef67';
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), 'content', 'manifest.json'), 'utf8')) as { files: { path: string; sha256: string }[] };
+    expect(manifest.files.map((f) => f.sha256)).not.toContain(SOURCE_APP_NOTES_SHA256);
+    for (const n of ['notes', 'traps']) {
+      const p = join(process.cwd(), 'content', 'lang', 'en', `${n}.json`);
+      expect(existsSync(p)).toBe(true);
+      const text = readFileSync(p, 'utf8');
+      expect(createHash('sha256').update(text).digest('hex')).not.toBe(SOURCE_APP_NOTES_SHA256);
+      expect(text).not.toMatch(/you missed|\bin [A-Z]\d{1,2} alone\b|→\s*[A-Z]\d{1,2}\b/i);
+      expect(manifest.files.map((f) => f.path)).toContain(`lang/en/${n}.json`);
+    }
   });
 
   it('no content file holds a learner\'s own mock references', () => {

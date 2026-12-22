@@ -167,6 +167,24 @@ for (const n of ['why', 'notes', 'traps']) {
   if (!Object.keys(itPack.traps.classes ?? {}).length) fail('lang/it/traps.json: no trap-word classes');
 }
 
+// English rules and trap-word help (D-18, DEF-21): written by the SME for the project straight into content/lang/en,
+// from the Italian notes. They are passed through as they are and are never read from the bank. The same checks as
+// the Italian files, and no learner's own references (a missed question, a mock code).
+const enPack = {};
+for (const n of ['notes', 'traps']) {
+  const p = join(OUT, 'lang', 'en', `${n}.json`);
+  if (!existsSync(p)) fail(`missing ${p}`);
+  const text = readFileSync(p, 'utf8');
+  if (/you missed|\bin [A-Z]\d{1,2} alone\b|→\s*[A-Z]\d{1,2}\b/i.test(text)) fail(`lang/en/${n}.json holds a learner's own references`);
+  enPack[n] = JSON.parse(text);
+}
+{
+  const chapters = new Set((enPack.notes.rules ?? []).flatMap((r) => r.ch ?? []));
+  const bare = quiz.chapters.map((_, i) => i).filter((i) => !chapters.has(i));
+  if (bare.length) fail(`lang/en/notes.json: no rule note for chapters ${bare.join(', ')}`);
+  if (!Object.keys(enPack.traps.classes ?? {}).length) fail('lang/en/traps.json: no trap-word classes');
+}
+
 // ---- write
 mkdirSync(OUT, { recursive: true });
 for (const n of readdirSync(OUT)) if (!KEEP.has(n)) rmSync(join(OUT, n), { recursive: true, force: true });
@@ -191,7 +209,6 @@ for (const f of fallback) {
 writeJson('lang/en/meaning.json', en);
 writeJson('lang/en/why.json', why);
 writeJson('lang/en/gloss.json', gloss);
-rmSync(join(OUT, 'lang', 'en', 'notes.json'), { force: true });
 cpSync(join(BANK, 'LICENSE-QuizPatenteB'), join(OUT, 'LICENSE-QuizPatenteB'));
 
 const checkCount = (k) => [...usedFigs].filter((f) => figs.figures[f]?.check === k).length;
@@ -212,6 +229,8 @@ ${EDITION}.
 | \`lang/en/meaning.json\` | English meaning of each statement | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/en/why.json\` | Why each statement is true or false | Written for this project with AI help at build time, checked against the ministry answers | Project licence (MIT) |
 | \`lang/en/gloss.json\` | Italian word to English gloss, ${Object.keys(gloss).length} words | Written for this project | Project licence (MIT) |
+| \`lang/en/notes.json\` | Study notes in English: ${enPack.notes.rules.length} rules, words, reading tips | Written for this project with AI help at build time, from the Italian notes | Project licence (MIT) |
+| \`lang/en/traps.json\` | Trap-word help in English | Written for this project with AI help at build time, from the Italian file | Project licence (MIT) |
 | \`lang/it/why.json\` | Why each statement is true or false, in Italian, ${Object.keys(itPack.why).length} statements | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/notes.json\` | Study notes in Italian: ${itPack.notes.rules.length} rules, words, reading tips | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/traps.json\` | Trap-word help in Italian | Written for this project with AI help at build time | Project licence (MIT) |
