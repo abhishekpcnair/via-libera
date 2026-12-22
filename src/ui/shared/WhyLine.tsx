@@ -1,6 +1,7 @@
 // "Why?" inside the verdict panel: open when wrong, folded when right; blue left rule (blue = help).
 // After a wrong answer the Why comes first and the English meaning after it, so the reason is what the learner reads
-// next to the verdict. The fixed "written for this app" line is shown once, at the end. Without a Why: "No explanation yet."
+// next to the verdict. The fixed "written for this app" line is shown once, at the end of the panel when the English
+// meaning is shown, else inside the Why, so a folded Why (Debrief rows) does not repeat it. Without a Why: "No explanation yet."
 import { useT } from '../../i18n/t';
 import styles from './WhyLine.module.css';
 
@@ -31,6 +32,7 @@ export function WhyLine({ why, defaultOpen = false, meaning = null, onReport }: 
       <p className={styles.body} data-why-body>
         {why}
       </p>
+      {!meaning && <p className={styles.fixed}>{t('why.fixed')}</p>}
       {onReport && (
         <button type="button" className={styles.report} onClick={onReport}>
           {t('why.report')}
@@ -45,7 +47,7 @@ export function WhyLine({ why, defaultOpen = false, meaning = null, onReport }: 
     <div className={styles.wrap}>
       {whyFirst ? whyBlock : meaningBlock}
       {whyFirst ? meaningBlock : whyBlock}
-      {(why || meaning) && <p className={styles.fixed}>{t('why.fixed')}</p>}
+      {meaning && <p className={styles.fixed}>{t('why.fixed')}</p>}
     </div>
   );
 }

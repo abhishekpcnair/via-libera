@@ -313,6 +313,31 @@ describe('Progress', () => {
     expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
   });
 
+  it('topics: the judged ones weakest first, then one group under "Too few answers yet" (D-47)', async () => {
+    h.getProgress.mockResolvedValue(
+      progress({
+        topics: [
+          { chapter: 4, name: 'Right of way', right: 6, total: 10, weight: 2 },
+          { chapter: 2, name: 'Motorways', right: 2, total: 2, weight: 1 },
+          { chapter: 7, name: 'Signs', right: 9, total: 10, weight: 1 },
+          { chapter: 9, name: 'Lights', right: 0, total: 0, weight: 1 },
+        ],
+      }),
+    );
+    render(<Progress />);
+    const judged = await screen.findByTestId('topics-judged');
+    expect(within(judged).getAllByRole('listitem').map((li) => li.textContent?.split('·')[0])).toEqual([
+      'Right of way6 of 10 right ',
+      'Signs9 of 10 right ',
+    ]);
+    expect(screen.getByRole('heading', { level: 3, name: 'Too few answers yet' })).toBeTruthy();
+    const few = screen.getByRole('list', { name: 'Too few answers yet' });
+    expect(within(few).getAllByRole('listitem').map((li) => li.textContent?.split('·')[0])).toEqual([
+      'Motorways2 of 2 right ',
+      'LightsNot practised yet ',
+    ]);
+  });
+
   it('shows the fixed "aim for 2" line once Book the exam is reached', async () => {
     h.getProgress.mockResolvedValue(
       progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1 })) }),

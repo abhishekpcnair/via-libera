@@ -15,6 +15,11 @@
   --fig-max: calc(100vh - 360px);
 }
 
+/* the statement area keeps at least three lines, so the answers below it do not jump between short statements */
+.stage {
+  min-height: calc(3 * var(--fs-statement) * var(--lh-read));
+}
+
 .count {
   font-size: var(--fs-meta);
   font-weight: 600;

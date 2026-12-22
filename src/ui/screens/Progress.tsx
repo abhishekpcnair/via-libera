@@ -262,54 +262,64 @@ const FEW = 3;
 
 function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: Set<number> }) {
   const { t } = useT();
-  // practised topics weakest first (the facade order), then the ones not practised yet
-  const sorted = [...topics.filter((x) => x.total > 0), ...topics.filter((x) => x.total === 0)];
+  // topics with 3 or more answers weakest first (the facade order), then one group under its own heading for the
+  // topics with too few answers to judge, the practised ones first, so "weakest first" holds for what is listed
+  const judged = topics.filter((x) => x.total >= FEW);
+  const early = [...topics.filter((x) => x.total > 0 && x.total < FEW), ...topics.filter((x) => x.total === 0)];
+  const row = (x: ProgressView['topics'][number]) => {
+    const score = x.total > 0 ? t('review.topics.right', { count: x.right, total: x.total }) : t('review.topics.none');
+    // under 3 answers the bar is drawn empty and dashed: one right answer is not a mastered topic (PRD priority 1)
+    const few = x.total < FEW;
+    // one compact row (UI-SPEC 5.10): name and score on one line, a thin bar under them
+    const body = (
+      <>
+        <span className={styles.topicLine}>
+          <span className={styles.topicName}>{x.name}</span>
+          <span className={styles.topicMeta}>
+            {score}
+            {' · '}
+            {t('review.topics.weight', { count: x.weight })}
+          </span>
+        </span>
+        <span className={few ? `${styles.track} ${styles.few}` : styles.track} aria-hidden="true">
+          {!few && <span className={styles.fill} style={{ width: `${Math.round((x.right / x.total) * 100)}%` }} />}
+        </span>
+      </>
+    );
+    return (
+      <li key={x.chapter}>
+        {rules.has(x.chapter) ? (
+          <button type="button" className={`${styles.topic} ${styles.topicButton}`} onClick={() => go(pathOf('revision', { chapter: x.chapter }))}>
+            {body}
+            <span className="sr-only">{t('review.topics.open')}</span>
+            <span className={styles.chevron} aria-hidden="true">
+              ›
+            </span>
+          </button>
+        ) : (
+          <div className={styles.topic}>{body}</div>
+        )}
+      </li>
+    );
+  };
   return (
     <section className={styles.section} aria-labelledby="progress-topics">
       <h2 id="progress-topics">{t('review.topics.title')}</h2>
-      <ul className={styles.topics}>
-        {sorted.map((x) => {
-          const score = x.total > 0 ? t('review.topics.right', { count: x.right, total: x.total }) : t('review.topics.none');
-          // under 3 answers the bar is drawn empty and dashed: one right answer is not a mastered topic (PRD priority 1)
-          const few = x.total > 0 && x.total < FEW;
-          // one compact row (UI-SPEC 5.10): name and score on one line, a thin bar under them
-          const body = (
-            <>
-              <span className={styles.topicLine}>
-                <span className={styles.topicName}>{x.name}</span>
-                <span className={styles.topicMeta}>
-                  {score}
-                  {' · '}
-                  {t('review.topics.weight', { count: x.weight })}
-                  {few && ` · ${t('review.topics.few')}`}
-                </span>
-              </span>
-              <span className={few ? `${styles.track} ${styles.few}` : styles.track} aria-hidden="true">
-                {!few && <span className={styles.fill} style={{ width: `${x.total ? Math.round((x.right / x.total) * 100) : 0}%` }} />}
-              </span>
-            </>
-          );
-          return (
-            <li key={x.chapter}>
-              {rules.has(x.chapter) ? (
-                <button
-                  type="button"
-                  className={`${styles.topic} ${styles.topicButton}`}
-                  onClick={() => go(pathOf('revision', { chapter: x.chapter }))}
-                >
-                  {body}
-                  <span className="sr-only">{t('review.topics.open')}</span>
-                  <span className={styles.chevron} aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ) : (
-                <div className={styles.topic}>{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {judged.length > 0 && (
+        <ul className={styles.topics} data-testid="topics-judged">
+          {judged.map(row)}
+        </ul>
+      )}
+      {early.length > 0 && (
+        <>
+          <h3 id="progress-topics-few" className={styles.groupTitle}>
+            {t('review.topics.few')}
+          </h3>
+          <ul className={styles.topics} aria-labelledby="progress-topics-few" data-testid="topics-few">
+            {early.map(row)}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

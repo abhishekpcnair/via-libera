@@ -47,10 +47,8 @@ function ReviewRow({ w, answerWord, onEnlarge }: { w: Wrong; answerWord: (v: boo
       <Statement text={w.item.text} figure={w.item.figure} onEnlarge={onEnlarge} compact />
       <p className={styles.answerLine}>
         <span>{w.choice && w.choice !== 'N' ? t('mock.yourAnswer', { answer: answerWord(w.choice === 'V') }) : t('mock.blank')}</span>
-        <span className={styles.right}>
-          <TickIcon size={16} />
-          <span>{t('mock.rightAnswer', { answer: answerWord(w.answerTrue) })}</span>
-        </span>
+        {/* plain bold ink, no tick: a tick reads as "correct" and this row was wrong or blank (D-45, D-47) */}
+        <span className={styles.right}>{t('mock.rightAnswer', { answer: answerWord(w.answerTrue) })}</span>
       </p>
       {w.why && <WhyLine why={w.why} />}
     </li>

@@ -1,6 +1,6 @@
 // Mistakes (UI-SPEC 5.9, D-38): grouped by topic, topics by exam weight × open mistakes (the facade sorts),
 // rows by due date. "34 learned" at the top; one filled button "Practise due mistakes (12)".
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { api, figureSources, REVIEW_MAX, startReview, type MistakeRow, type MistakesView } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
@@ -31,18 +31,42 @@ function Thumb({ figure, onEnlarge }: { figure: number; onEnlarge: (src: string)
 
 function Row({ row, onEnlarge }: { row: MistakeRow; onEnlarge: (src: string) => void }) {
   const { t, fmtDate } = useT();
-  // two lines with an ellipsis; a click or Enter on the statement shows it whole, and again folds it
+  // two lines with an ellipsis. Only a statement that is really cut gets the chevron at the row end (a 44px button)
+  // and opens on a click; a short one is plain text, so "Last answered" follows it directly
   const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [open]);
+  const folds = cut || open;
   const fig = row.item.figure;
   return (
     <li className={fig !== null ? `${styles.row} ${styles.withFig}` : styles.row}>
       {fig !== null && <Thumb figure={fig} onEnlarge={onEnlarge} />}
       <div className={styles.body}>
-        <button type="button" className={styles.toggle} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className={open ? styles.statement : `${styles.statement} ${styles.clamp}`} lang="it">
+        <div className={styles.line}>
+          <span
+            ref={text}
+            className={open ? styles.statement : `${styles.statement} ${styles.clamp}`}
+            lang="it"
+            onClick={folds ? () => setOpen((o) => !o) : undefined}
+            data-folds={folds || undefined}
+          >
             {row.item.text}
           </span>
-        </button>
+          {folds && (
+            <button type="button" className={styles.chevron} aria-expanded={open} aria-label={t('review.mistakes.whole')} onClick={() => setOpen((o) => !o)}>
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+        </div>
         <p className={styles.meta}>
           <span>{t('review.mistakes.last', { date: fmtDate(row.lastTs) })}</span>
           {row.isNew ? (

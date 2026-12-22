@@ -40,12 +40,22 @@ const subscribe = (cb: () => void) => {
 };
 const snapshot = () => `${ver}:${api.version()}:${restoredAnswers() ?? ''}`;
 
+// Today holds the hints while its open step is a check that has not reached a Result yet (UI-SPEC 8: the hints come
+// on the first visit after the Result, D-47)
+let held = false;
+export function holdHints(on: boolean): void {
+  if (held === on) return;
+  held = on;
+  emit();
+}
+
 /** The hint on show now, or null (already seen, or the check has not been met yet). */
 export function currentHint(): HintAt | null {
   const p = api.prefs.get();
   if (p.hintsSeen || p.checkState === 'none') return null;
   // "Restored: N answers." is read first; the hints wait for the next visit to Today
   if (restoredAnswers() !== null) return null;
+  if (held) return null;
   return HINT_ORDER[step] ?? null;
 }
 
@@ -91,5 +101,6 @@ export function FirstRunHint({ at }: { at: HintAt }) {
 /** Test helper: back to the first hint without touching prefs. */
 export function resetHintsForTest(): void {
   step = 0;
+  held = false;
   emit();
 }

@@ -67,17 +67,45 @@
   border-radius: var(--r-2);
 }
 
-/* the statement is a button: it opens to its full text and folds again */
-.toggle {
-  display: block;
-  width: 100%;
-  min-height: var(--tap);
+/* the statement and, when it is cut, the chevron that opens it to its full text and folds it again */
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+
+.line > .statement {
+  flex: 1;
+  min-width: 0;
+}
+
+.statement[data-folds] {
+  cursor: pointer;
+}
+
+.chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin: calc((var(--fs-body) * var(--lh-read) - var(--tap)) / 2) calc(-1 * var(--s-2)) 0 0;
   padding: 0;
   border: 0;
+  border-radius: var(--r-2);
   background: none;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
+  color: var(--ink-2);
+  font-size: var(--fs-title);
+  line-height: 1;
+}
+
+.chevron span {
+  transition: transform var(--t-1) var(--e-out);
+}
+
+.chevron[aria-expanded='true'] span {
+  transform: rotate(90deg);
 }
 
 .row + .row {

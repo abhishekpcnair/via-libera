@@ -129,6 +129,12 @@ export function Help() {
 
   return (
     <Page title="screen.help">
+      {/* Help and About are reached from Settings: one way back besides the gear */}
+      <p>
+        <a className={styles.back} href="#/settings">
+          {t('nav.backSettings')}
+        </a>
+      </p>
       <Card aria-labelledby="help-how">
         <h2 id="help-how">{t('settings.help.how')}</h2>
         <ul className={styles.list}>

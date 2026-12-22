@@ -41,7 +41,7 @@ test('"This explanation looks wrong": the prefilled issue URL, and Hide sends no
   await report.click();
   const sheet = page.getByRole('dialog', { name: 'This explanation looks wrong' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByText('It needs a free account. This sends: the question number, the explanation pack, the language and the app version.')).toBeVisible();
+  await expect(sheet.getByText('It needs a free account. This sends: the question number, the version of the explanations, the language and the app version.')).toBeVisible();
   // opening the sheet sends nothing
   expect(await opened(page)).toEqual([]);
 

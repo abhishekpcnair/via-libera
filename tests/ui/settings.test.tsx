@@ -395,7 +395,7 @@ describe('About', () => {
     const issue = screen.getByRole('link', { name: 'Open an issue on GitHub' });
     expect(issue.getAttribute('href')).toBe('https://github.com/abhishekpcnair/via-libera/issues');
     expect(issue.getAttribute('rel')).toContain('noopener');
-    expect(screen.getByText(/own content shown here and want it removed/)).toBeTruthy();
+    expect(screen.getByText(/see your own content here and want it removed/)).toBeTruthy();
     expect(await screen.findByText('Version 1.2.3')).toBeTruthy();
   });
 

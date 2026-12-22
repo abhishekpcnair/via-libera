@@ -24,6 +24,12 @@ export function About() {
 
   return (
     <Page title="screen.about">
+      {/* Help and About are reached from Settings: one way back besides the gear */}
+      <p>
+        <a className={styles.link} href="#/settings">
+          {t('nav.backSettings')}
+        </a>
+      </p>
       <Card aria-labelledby="about-what">
         <h2 id="about-what">{t('settings.about.what')}</h2>
         <p>{t('settings.about.free')}</p>
@@ -49,11 +55,13 @@ export function About() {
         <h2 id="about-licences">{t('settings.about.licences')}</h2>
         <ul className={styles.list}>
           <li>
-            {t('settings.about.licenceCode')} <ExternalLink href={REPO_URL}>{t('settings.about.sourceCode')}</ExternalLink>
+            {t('settings.about.licenceCode')} <ExternalLink href={REPO_URL} className={styles.link}>
+              {t('settings.about.sourceCode')}
+            </ExternalLink>
           </li>
           <li>
             {t('settings.about.licenceData')}{' '}
-            <a href={contentUrl('LICENSE-QuizPatenteB')} target="_blank" rel="noopener noreferrer">
+            <a className={styles.link} href={contentUrl('LICENSE-QuizPatenteB')} target="_blank" rel="noopener noreferrer">
               {t('settings.about.readLicence')}
             </a>
           </li>

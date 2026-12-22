@@ -297,6 +297,21 @@ describe('Today', () => {
     expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
   });
 
+  it('holds the hints while the check has not reached a Result, and says why the check comes first (D-47)', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, checkState: 'partial', hintsSeen: false });
+    m.getToday.mockResolvedValue(todayView([step({ id: 'check', kind: 'check', reason: 'check', topic: null, size: 60, answered: 0 })]));
+    render(
+      <>
+        <Today />
+        <FirstRunHint at="progress" />
+      </>,
+    );
+    await flush();
+    expect(screen.getByText('Take the knowledge check')).toBeTruthy();
+    expect(screen.getByText('It shows where you stand, so the plan fits you.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
+  });
+
   it('after a restore: says how many answers came in, also when the note arrives late, and holds the hints', async () => {
     m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false });
     m.getToday.mockResolvedValue(todayView([step({})]));
@@ -652,7 +667,7 @@ describe('Session (practice)', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
-    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the explanation pack, the language and the app version.')).toBeTruthy();
+    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the version of the explanations, the language and the app version.')).toBeTruthy();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub' }));
     expect(m.openExternal).toHaveBeenCalledTimes(1);
     const url = String(m.openExternal.mock.calls[0]?.[0]);
@@ -774,6 +789,18 @@ describe('Debrief', () => {
     await flush();
     expect(m.startMockReview).toHaveBeenCalledWith('mk1');
     expect(location.hash).toBe('#/session');
+  });
+
+  it('a review row: the right answer in plain ink with no tick, and the "written for this app" line only inside Why (D-47)', async () => {
+    const wrong = debrief().wrong[0]!;
+    m.getMockDebrief.mockResolvedValue(debrief({ wrong: [{ ...wrong, why: 'Perché in curva non si vede.' }] }));
+    render(<Debrief />);
+    await flush();
+    const right = screen.getByText('The answer is VERO.');
+    expect(right.querySelector('svg')).toBeNull();
+    expect(right.parentElement?.querySelector('svg')).toBeNull();
+    const fixed = screen.getByText('Explanation written for this app. The official answer is above.');
+    expect(fixed.closest('details')).not.toBeNull();
   });
 
   it('no errors: nothing to review, one button back to today', async () => {

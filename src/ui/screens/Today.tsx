@@ -26,7 +26,8 @@ import { ErrorCard } from '../shared/ErrorCard';
 import { announce } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { RouteSteps, type RouteStep } from '../shared/RouteSteps';
-import { FirstRunHint, useCurrentHint } from './FirstRunHints';
+import { CHECK_MIN_RESULT } from './Check';
+import { FirstRunHint, holdHints, useCurrentHint } from './FirstRunHints';
 import { useRestored } from './restoredNote';
 import { Loading, reasonText, showSession } from './Session';
 import styles from './Today.module.css';
@@ -271,6 +272,12 @@ export function Today() {
   useEffect(() => {
     if (startError) errorRef.current?.querySelector('button')?.focus();
   }, [startError]);
+
+  // no hints before the learner has seen a Result: the open check step has fewer answers than a Result needs
+  useEffect(() => {
+    if (load.state !== 'ready') return;
+    holdHints(load.view.steps.some((s) => s.kind === 'check' && s.state !== 'done' && s.answered < CHECK_MIN_RESULT));
+  }, [load]);
 
   const start = useCallback(async (s: TodayStep) => {
     if (s.kind === 'check') return go('/check');

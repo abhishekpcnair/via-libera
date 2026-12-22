@@ -117,3 +117,9 @@
 .gear:hover {
   color: var(--ink);
 }
+
+/* on Settings, Help and About the gear is the current tab: ink and the same 2px underline as the tabs */
+.gear[aria-current='page'] {
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+}

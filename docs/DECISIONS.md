@@ -448,6 +448,26 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - This replaces the sentence in D-43 that says the file still holds the notes. English still has no rules for a topic until `notes.en` is rebuilt from `notes.it` (DEF-21, D-18).
 - **Why**: Tester veto; personal content does not belong in a public repo. The history was the owner's call and the owner made it.
 
+### D-47 Wave 3 review round 1 fixes (figure text, debrief rows, topic order, hints)
+- **Issue**: blocker of the `w3-r1` capture review. In 166 figures, 497 texts were drawn in `sans-serif` with no fixed width, so their width followed the system font. With DejaVu Sans Bold the hours of 960, 964 and 965 ran over the "giorni festivi" cross and out of the panel; 43 filled its panel edge to edge (PRD "Content accuracy", D-43).
+- **Views**: UX, HCI and PO reviewers; SME for the figures.
+- **Decision**:
+  - Figures: every `<text>` in `content/fig` has `textLength` and `lengthAdjust="spacingAndGlyphs"`, measured in the bundled Archivo (`tools/fit-figure-text.mjs`), so a figure looks the same in any font. 960, 964 and 965 get a narrower hours line with clear space to the cross and the panel edge.
+  - Test: `tests/e2e/figure-text.spec.ts` fails if a figure text has no fixed width, or if in Chromium a text leaves the smallest shape it sits on or runs into another shape or text, in Archivo, the system font and DejaVu Sans. Hits of this coarse box test that are drawn that way on purpose (letters beside vehicles in crossing scenes, big digits with small decimals) are listed with a reason in `tests/e2e/figure-text-reviewed.json`, 40 entries, each checked by eye in Archivo and DejaVu Sans. A new hit fails.
+  - Open for the SME: re-check the 166 changed figures in the app. Until then the About line and `SOURCES.md` "checked against every statement" refer to the drawings before this change.
+  - About: the figures line no longer names a licence ("Figures: original drawings for this app."), as the owner has not decided one. The contact line reads "see your own content here". "Source code on GitHub" and "Read the licence" are 44px targets.
+  - Settings, Help and About: the gear is marked as the current tab (ink, 2px underline, `aria-current`); Help and About start with a "Back to Settings" link.
+  - Debrief rows: "The answer is FALSO." is plain bold ink, no tick. "Explanation written for this app" sits inside the Why, so a folded Why does not repeat it; in practice in English it stays once at the end of the panel.
+  - Progress topics: topics with 3 or more answers first, weakest first; then the rest under a small "Too few answers yet" heading, practised ones first.
+  - Today: with 0 answers the check step's reason is "It shows where you stand, so the plan fits you." / "Mostra a che punto sei, così il piano è su misura." The hints wait while the open check step has fewer answers than a Result needs (25), as UI-SPEC 8 says ("first visit after the Result").
+  - Hint 3 lies over the page with its left edge and arrow under the Progress tab; the page no longer moves when it opens or closes. It keeps its shadow, as it floats.
+  - Report sheet: "the version of the explanations" / "la versione delle spiegazioni" in place of "explanation pack"; the prefilled issue keeps the field name (D-16).
+  - Italian: "Cosa consiglia l'istruttore", the same word as Welcome.
+  - Mistakes: a statement that is not cut is plain text, so "Last answered" follows it directly; a cut one gets a 44px chevron at the row end ("Show the whole statement") and still opens on a click.
+  - Mock: the statement area is at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements. A statement that scrolls keeps its box of whole lines (D-44).
+  - Settings: the label draws the one focus ring; the radio's own ring is hidden.
+- **Why**: review blocker and issues of wave 3 round 1; each fix is the one the reviewers proposed, except where noted in the table below.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
@@ -498,3 +518,10 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 | Backup file name via-libera-YYYY-MM-DD.json (wave 2 review 3) | Reviewer | Not changed: kept via-libera-progress-YYYY-MM-DD.json as already recorded (review round 3 row above); UX to update UI-SPEC 5.12 |
 | Add the all-answered hand-in sheet to the capture run (wave 2 review 3) | Reviewer | Code done (D-45); the shot is the Tester's run |
 | Update UI-SPEC to D-42..D-45 (wave 2 review 3) | Reviewer | Not FE's: UX task when assigned |
+| Debrief verdict, Italian: put the full stop inside the coloured span (wave 3 review 1) | Reviewer | Rejected: the full stop is already in the same rosso span. A pixel zoom of `largest/it-1024x640/32-debrief.png` shows a rosso dot; at that size the anti-aliasing makes it look dark |
+| Practice: VERO and FALSO must not move when the verdict appears (wave 3 review 1) | Reviewer | Rejected: focus already moves to Next with `preventScroll`. The move is the scroll of D-44 and D-45, which brings the open Why and the verdict above the pinned Next; `verdict-focus.spec.ts` checks it. UI-SPEC 5.6 should say the page may scroll to show the verdict |
+| Practice, wrong answer: English meaning first, then Why (wave 3 review 1) | Reviewer | Rejected: D-45 puts the Why first after a wrong answer, so the reason sits next to the verdict; the order follows the verdict on purpose. Revisit in the usability round with Arjun (P2) |
+| Capture gaps: middle of long pages, unseen states, 200% zoom, 1366x625, 390x844, screen reader, Setup with an empty date (wave 3 review 1) | Reviewer | Not FE's: the captures are the Tester's run (`drive.mjs`). US-18 and the 390x844 PRD line stay unproven until then; Elena (P4) depends on them |
+| About footer shows "Version dev" (wave 3 review 1) | Reviewer | Not changed: dev builds have no version; the Tester confirms the tagged build shows the real number |
+| UI-SPEC updates from D-43 to D-47 (2, 3, 4, 5.5 to 5.13, 7, 8, 11) and the road height "about 96px, grows with text size" (wave 3 review 1) | Reviewer | Not FE's: UX task when assigned. 5.12 should take `via-libera-progress-YYYY-MM-DD.json`; 5.6 the "Your answer" label |
+| Rules note "Level crossing" listed under General definitions (wave 3 review 1) | Reviewer | Not FE's: the chapter tags are content in `content/lang/*/notes.json`; SME to confirm the tag |

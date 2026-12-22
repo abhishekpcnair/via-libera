@@ -1,6 +1,7 @@
 // First-run tour hint (D-30): a small blue-ruled block next to the thing it explains, closed with "Got it".
-// Inline, not floating: no scrim, no focus trap, nothing dimmed. The one floating hint (under the Progress tab)
-// pushes the page column down while it is open, so it covers nothing (UI-SPEC 8).
+// Inline, not floating: no scrim, no focus trap, nothing dimmed. The one floating hint (under the Progress tab) lies
+// over the page with its left edge and arrow under that tab, so the page does not move when it opens or closes
+// (UI-SPEC 8, D-47). It is pulled left only as far as needed to stay in the window.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useT } from '../../i18n/t';
 import styles from './Popover.module.css';
@@ -14,8 +15,8 @@ export interface PopoverProps {
   floating?: boolean;
 }
 
-/** Gap between the floating hint and the first line of the page. */
-const ROOM = 12;
+/** Space kept between the floating hint and the window edge. */
+const EDGE = 16;
 
 export function Popover({ children, onDone, arrow = true, floating = false }: PopoverProps) {
   const { t } = useT();
@@ -25,23 +26,20 @@ export function Popover({ children, onDone, arrow = true, floating = false }: Po
   useLayoutEffect(() => {
     if (!floating) return;
     const el = box.current;
-    const main = document.getElementById('main');
-    if (!el || !main) return;
+    const anchor = el?.parentElement;
+    if (!el || !anchor) return;
     const fit = () => {
-      main.style.paddingTop = '';
-      const base = parseFloat(getComputedStyle(main).paddingTop) || 0;
-      const need = el.getBoundingClientRect().bottom - main.getBoundingClientRect().top + ROOM;
-      if (need > base) main.style.paddingTop = `${Math.ceil(need)}px`;
+      el.style.left = '';
+      const a = anchor.getBoundingClientRect();
+      const over = el.getBoundingClientRect().right - (window.innerWidth - EDGE);
+      const shift = Math.max(0, over);
+      if (shift > 0) el.style.left = `${-shift}px`;
+      // the arrow points at the middle of the tab's text, wherever the block had to go
+      el.style.setProperty('--arrow-x', `${Math.round(Math.min(a.width / 2, 40) + shift - 6)}px`);
     };
     fit();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
-    ro?.observe(el);
     window.addEventListener('resize', fit);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', fit);
-      main.style.paddingTop = '';
-    };
+    return () => window.removeEventListener('resize', fit);
   }, [floating]);
 
   return (

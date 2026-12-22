@@ -66,6 +66,12 @@
   outline-offset: 2px;
 }
 
+/* the label draws the one ring; the input's own ring would make two */
+.choice input:focus-visible,
+.check input:focus-visible {
+  outline: none;
+}
+
 .check {
   align-self: flex-start;
 }
