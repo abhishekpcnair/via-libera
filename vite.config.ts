@@ -12,22 +12,32 @@ export default defineConfig({
   plugins: [
     react(),
     contentPlugin(),
-    // PWA details (icons, precache of content/ and figures) are owned by the front-end role.
+    // PWA (PLAN v0.5): installable from Edge and Chrome, offline after the first load. start_url, scope and id follow
+    // the base path (/via-libera/ on Pages), which is frozen from v0.5.0 (D-25). Icons: tools/make-icons.mjs.
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
       manifest: {
+        id: base,
         name: 'Via Libera',
         short_name: 'Via Libera',
+        description: 'Free, offline study coach for the Italian driving licence theory exam (Patente B).',
         lang: 'it',
         start_url: base,
         scope: base,
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#ffffff',
+        // the asphalt of the road strip at the top of every screen; the light ground while the app opens
+        theme_color: '#3c4247',
+        background_color: '#f4f1ea',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,svg,png,json}'],
+        // the QuizPatenteB licence has no extension; About and Licences link to it, offline too
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png,json}', 'content/LICENSE-*'],
         // the first visit is controlled as soon as the precache is complete (figuresReady, offline journey)
         clientsClaim: true,
         skipWaiting: true,
