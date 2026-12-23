@@ -179,6 +179,21 @@ describe('corrupt or foreign files', () => {
     expect(await s.countEvents()).toBe(1);
   });
 
+  it('a negative answer time is read as 0 and keeps its session', async () => {
+    const s = await freshStore();
+    const file = {
+      app: 'via-libera',
+      format: 1,
+      exportedAt: 1,
+      data: { sessions: [{ id: 'c', day: '2026-03-03', start: T0, activeMs: 1, events: [['q1', 1, 300, 0, 'c', T0, 0], ['q2', 0, -910, 0, 'c', T0 + 1, 0]] }] },
+    };
+    const sum = await previewBackup(s, file);
+    expect(sum).toMatchObject({ sessions: 1, answers: 2, problems: [] });
+    expect(parseBackup(file).file.data.sessions[0]!.events[1]![2]).toBe(0);
+    expect((await importBackup(s, file)).sessionsAdded).toBe(1);
+    expect(await s.countEvents()).toBe(2);
+  });
+
   it('migrateBackup passes format 1 through', () => {
     const env = migrateBackup({ app: 'via-libera', format: 1, exportedAt: 5, data: { sessions: [] } });
     expect(env).toEqual({ app: 'via-libera', format: 1, exportedAt: 5, data: { sessions: [] } });

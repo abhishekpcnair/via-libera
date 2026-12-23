@@ -65,7 +65,7 @@ export function Check() {
   // a new statement: restart its clock and move focus to it
   useEffect(() => {
     if (!run) return;
-    shownAt.current = Date.now();
+    shownAt.current = performance.now();
     statementRef.current?.focus();
   }, [run, index]);
 
@@ -97,7 +97,7 @@ export function Check() {
     const before = run.answers[index] ?? null;
     let saved: Promise<void>;
     try {
-      saved = api.answer({ sessionId: run.id, index, choice, ms: Date.now() - shownAt.current }).saved;
+      saved = api.answer({ sessionId: run.id, index, choice, ms: performance.now() - shownAt.current }).saved;
     } catch (e) {
       fail(e, true);
       return;

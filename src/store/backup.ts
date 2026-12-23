@@ -167,7 +167,8 @@ function listOf(data: Record<string, unknown>, key: string): unknown[] {
 function tupleToInput(t: unknown): EventInput | unknown {
   if (!Array.isArray(t) || t.length < 6) return t; // batchProblem reports it
   const [qid, ok, ms, changed, mode, ts, dk] = t as unknown[];
-  const e: Record<string, unknown> = { qid, ok, ms, changed, mode, ts };
+  // a negative time (the clock stepped back while a statement was open, before v0.5.0) reads as 0, so the session is kept
+  const e: Record<string, unknown> = { qid, ok, ms: typeof ms === 'number' && ms < 0 ? 0 : ms, changed, mode, ts };
   if (dk !== undefined && dk !== 0) e.dk = dk;
   return e;
 }

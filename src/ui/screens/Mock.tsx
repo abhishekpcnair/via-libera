@@ -160,7 +160,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const finishing = useRef(false);
 
   useEffect(() => {
-    shownAt.current = Date.now();
+    shownAt.current = performance.now();
   }, []);
 
   // The statement must be readable to the end while the clock runs (UI-SPEC 4 fit rule). When it is longer than the room
@@ -202,13 +202,13 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
 
   const open = (i: number) => {
     setIndex(Math.max(0, Math.min(total - 1, i)));
-    shownAt.current = Date.now();
+    shownAt.current = performance.now();
     requestAnimationFrame(() => textRef.current?.focus());
   };
 
   const choose = (choice: Choice) => {
     try {
-      const r = api.answer({ sessionId: session.id, index, choice, ms: Date.now() - shownAt.current });
+      const r = api.answer({ sessionId: session.id, index, choice, ms: performance.now() - shownAt.current });
       setAnswers((prev) => prev.map((a, i) => (i === index ? choice : a)));
       r.saved.catch((e: unknown) => onSaveError(errText(e)));
     } catch (e) {

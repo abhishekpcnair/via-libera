@@ -265,7 +265,7 @@ export function Session() {
   useEffect(() => {
     clearAnnouncement(); // the last verdict belongs to the previous statement
     if (moved.current) textRef.current?.focus();
-    shownAt.current = Date.now();
+    shownAt.current = performance.now();
   }, [index]);
   useEffect(() => {
     if (load.state !== 'ended') return;
@@ -328,7 +328,7 @@ export function Session() {
 
   const onAnswer = (choice: Choice) => {
     if (shown) return;
-    const r = api.answer({ sessionId: view.id, index, choice, ms: Date.now() - shownAt.current });
+    const r = api.answer({ sessionId: view.id, index, choice, ms: performance.now() - shownAt.current });
     setChosen(choice);
     setShown({ correct: r.correct, answerTrue: r.answerTrue, why: r.why, meaning: r.meaning, figure: item.figure !== null });
     r.saved.catch((e: unknown) => setLoad({ state: 'error', message: 'daily.session.saveError', detail: errText(e) }));

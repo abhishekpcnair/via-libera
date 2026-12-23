@@ -1066,7 +1066,9 @@ export const api: Api = {
     } else {
       const ts = Date.now();
       const changed: 0 | 1 | 2 = before === null ? 0 : before !== 'N' && ok(qid, before) === 1 && right === 0 ? 1 : 2;
-      const ev: EventRow = { sid: sessionId, seq: 0, qid, ok: right, ms, changed, mode: l.row.modes?.[index] ?? 'p', ts };
+      // never below 0: a clock that steps back would make a time the store and a backup refuse
+      const took = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+      const ev: EventRow = { sid: sessionId, seq: 0, qid, ok: right, ms: took, changed, mode: l.row.modes?.[index] ?? 'p', ts };
       if (choice === 'N') ev.dk = 1;
       const at = l.events.findIndex((e) => e.qid === qid);
       if (at >= 0) l.events[at] = ev;
