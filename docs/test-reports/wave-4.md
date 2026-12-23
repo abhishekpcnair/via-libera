@@ -385,7 +385,7 @@ Repeated today the same way as on 22/12 (the sources and checks recorded in `con
 - Fix: while the statement scrolls, the mock lowers `--fig-max` by the cue's height and gap (`.cued` in `Mock.module.css`). Only a figure taller than the new limit changes; the 180 px floor stays. No gate limit or spec text changed.
 - Test: `fit.spec.ts` now puts the longest figure statement beside **every figure of the bank** in turn (408), not only the figures the mock draws, and fails if the mock drew no figure statement.
 - Proof the test sees the fault: on the code before the fix, the new test fails at once at 1280x800 with "figure 292: the page scrolls 15px", every run. With the fix: 10 of 10 passes (`--repeat-each 5`, both sizes).
-- **DEF-40 closed.** DEF-41 (one timeout in 30) was not seen again in 12 runs of `fit.spec.ts` today; it stays open to watch.
+- **DEF-40 closed.** DEF-41 (one timeout in 30) was not seen again in 14 runs of `fit.spec.ts` today (10 repeats and 4 in the two full runs); it stays open to watch.
 
 ### 4. New today: DEF-42, found and fixed (commit `79e62c1`)
 
@@ -436,7 +436,7 @@ Repeated today the same way as on 22/12 (the sources and checks recorded in `con
 | DEF-34 | Blocker for v0.5.0 | **Closed**: tag policy `v*.*.*` added by the repo owner |
 | DEF-40 | Minor | **Closed**: `e3f6e25`; the test tries every figure |
 | DEF-42 | Major, **new** | **Closed**: `79e62c1`. A clock that steps back gave a negative answer time, and the restore dropped that whole session |
-| DEF-41 | Minor | Open, watch: not seen in 12 runs today |
+| DEF-41 | Minor | Open, watch: not seen in 14 runs today |
 
 Other open defects are as in the rerun above (DEF-05, DEF-31 to DEF-33, DEF-35 to DEF-39). None blocks v0.5.0.
 
