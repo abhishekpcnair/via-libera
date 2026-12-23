@@ -11,11 +11,12 @@ Read again at 19:14 against the Tester's rerun of `wave-4.md` on `bd6b7b3` (comm
 | v0.2.0 | GO | none | **Signed off** | `v0.2.0` | `e707ecd` | 51094940708, success, 26 min |
 | v0.3.0 | GO | none | **Signed off** | `v0.3.0` | `f506526` | 51101090624, success, 19 min |
 | v0.4.0 | GO | none | **Signed off** | `v0.4.0` | `11490cc` | 51105560956, success, 18 min |
-| v0.5.0 | **NO-GO** | none | **Not signed off** | none | none | none |
+| v0.5.0 | GO (release day) | none | **Signed off** | `v0.5.0` | `3a9ab2c` | 51276892576, success, Pages deployed |
 
 - Each tag is annotated, sits on its own commit "chore: release vX.Y.Z" and was pushed only after the run of the tag before it was green.
 - Each release commit sets the version in `package.json`, `package-lock.json` (the two root version fields, kept in step by `npm version`) and `src-tauri/Cargo.toml`.
 - v0.2.0 to v0.4.0 publish nothing: in all three runs the Windows and Pages jobs were skipped.
+- v0.5.0 is the first release that publishes: its run deployed Pages, and the Windows job was skipped as planned (it starts at v0.6.0). The live URL returns 200 with the app.
 - `Main` is green on all three release commits.
 - No tag was moved.
 
