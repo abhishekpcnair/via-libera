@@ -250,3 +250,4 @@ Il team ha cambiato questi punti nel giro di revisione 1. Dove questo piano e DE
 | Pagina di download con i passaggi per SmartScreen | "Scarica l'app per Windows" dentro l'Aiuto dell'app web | D-28 |
 | v0.6, prova di aggiornamento: `update-proof.yml` manuale (D-08) | Una prova generale sul tag v0.6.0, poi l'aggiornamento reale della 0.6.0 pubblicata alla 0.6.1 sul tag v0.6.1; job Windows solo sui tag | D-54 |
 | Perimetro della v0.6 | Windows più le voci #1-#6 della decisione (con #11/#12 per quanto serve); la fedeltà (#13) passa alla v0.9 | D-53 |
+| Piano di rilascio della v0.6: prova generale sulla v0.6.0, prova reale sulla v0.6.1 (D-54) | Il primo tag Windows è v0.6.0-rc.1; la prova generale gira finché non c'è una release pubblicata della minor, la prova reale sul primo tag dopo | D-59 |

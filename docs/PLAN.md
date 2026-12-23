@@ -250,3 +250,4 @@ The team changed these points in review round 1. Where this plan and DECISIONS d
 | Download page with SmartScreen steps | "Get the Windows app" inside the web app's Help | D-28 |
 | v0.6 update proof: manual `update-proof.yml` (D-08) | A rehearsal on the v0.6.0 tag, then the real update of the published 0.6.0 to 0.6.1 on the v0.6.1 tag; Windows jobs on tags only | D-54 |
 | v0.6 scope | Windows plus ruling items #1 to #6 (with #11/#12 as needed); fidelity (#13) moves to v0.9 | D-53 |
+| v0.6 release plan: rehearsal on v0.6.0, proof on v0.6.1 (D-54) | The first Windows tag is v0.6.0-rc.1; the rehearsal runs while no release of the minor is published, the proof on the first tag after one is | D-59 |

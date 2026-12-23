@@ -65,11 +65,18 @@ dialogs; the answer count and Today's plan are the same before and after.
 ## Updates
 
 - The app asks GitHub once a day, at launch, whether there is a new version. It sends no study data. It never checks or
-  installs during the check, a practice block or a mock.
-- When an update is ready, Today shows "A new version is ready." with "Update" and "Not now".
-- In the app, Settings, then About, has "Check for updates".
-- An update keeps every answer. Tested: `update-rehearsal` (on x.y.0 tags) installs a build, gives it 50 answers, then
-  updates it through About from a local server; `update-proof` (on the first patch tag) does the same from the published
+  installs during the check, a practice block or a mock. Tested in `src/platform/updater.test.ts` (Tauri plugin
+  mocked): one check at launch and none again that day, none during a session and one when it ends, the store closed
+  before the install. Not tested on Windows: that the request carries no study data (the Rust plugin sends only the
+  version and the platform).
+- When an update is ready, Today shows "A new version is ready." with "Update" and "Not now" ("Not now" for 7 days).
+  Tested: `src/platform/UpdateNotice.test.tsx` and `tests/e2e/windows-app.spec.ts` (the app in a browser over a stand-in
+  Tauri bridge).
+- In the app, Settings, then About, has "Check for updates". Tested: the same two files for every line it can show, and
+  `windows-smoke` step W3.3 on the runner.
+- An update keeps every answer. Tested: `update-rehearsal` (on `-rc` tags, and on every tag while no release of its
+  minor is published, D-59) installs a build, gives it 50 answers, then updates it through About from a local server;
+  `update-proof` (on the first tag after the first published release of a minor, D-59) does the same from the published
   previous version to the new one through GitHub. Both check the new version in About, in the uninstall entry and in the
   exe, the same 50 answers and the same Progress page, and still nothing in `HKLM` or `Program Files`.
 - A damaged or forged update is refused and nothing changes. Tested: an update with the wrong signature ends in "The update
