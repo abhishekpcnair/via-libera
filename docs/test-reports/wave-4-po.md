@@ -147,3 +147,16 @@ As listed by the Tester. The ones I weigh most:
 ```json
 {"tagged":["v0.2.0","v0.3.0","v0.4.0"],"not_tagged":["v0.5.0"],"blocking":["DEF-34: github-pages environment allows deployments from branch main only"],"live":"not deployed (404)"}
 ```
+
+## v0.5.1 (23/12/2026)
+
+- DEF-43 is fixed (`0782e96`). A late language pack no longer takes the first run back to Setup or Today. Welcome now navigates only while the learner is still on Welcome.
+- A new `@smoke` e2e case holds the language pack until the learner has moved on. `PW_BASE_URL` lets the smoke set run from the repo against the live URL (`1b6bb9f`).
+- `docs/reviews/parent-model-reuse.md` is committed (`c813adf`).
+- Release commit `fd1c275`, annotated tag `v0.5.1`, release run 51294424734 green. Pages serves 0.5.1.
+- `@smoke` against the live URL: 5 of 5 runs, 35 of 35 tests. The Tester's blocker for the live sign-off is closed. Details: `v0.5-live.md`.
+- Still owed: one manual install in Edge or Chrome by a person, DEF-44 measured on a phone, and the README status line.
+
+```json
+{"tagged":["v0.5.1"],"commit":"fd1c275","live":"0.5.1","live_smoke":"5/5","blocking":[],"owed":["manual install in Edge or Chrome","DEF-44 on a phone","README status line"]}
+```
