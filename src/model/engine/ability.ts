@@ -77,9 +77,12 @@ export interface ItemState {
   sibOk: boolean;
   last: number;
   n: number;
+  /** The day of the last wrong answer ('' for none). A right answer on that same day earns no closing credit (D-56). */
+  lastWrongDay: string;
 }
 export const newItem = (): ItemState => ({
   delta: { mu: 0, v: PRIOR.delta }, mem: null, tracked: false, newToYou: false, closed: false, rightDays: [], sibOk: false, last: 0, n: 0,
+  lastWrongDay: '',
 });
 
 const subG = (a: Ability, k: string): Gauss => a.sub[k] || { mu: 0, v: PRIOR.sub };
@@ -394,13 +397,15 @@ export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<
     nx.closed = false;
     nx.rightDays = [];
     nx.sibOk = false;
+    nx.lastWrongDay = day;
   }
   // every answered item has a memory (it predicts repeats); only tracked items are scheduled for review
   {
     const g = grade({ ok: ev.ok, changed: ev.changed, dk: ev.dk, ms }, { msPerChar: pace }, eb.len[i]!);
     nx.mem = review(it.mem, g, { now: ts }, st.w);
     st.reviews.push({ qid: ev.qid, ts, g });
-    if (nx.tracked && ok && was) {
+    // a right answer on the day of a miss is short-term recall, not a closing step (D-56 backstop)
+    if (nx.tracked && ok && was && nx.lastWrongDay !== day) {
       if (!nx.rightDays.includes(day)) nx.rightDays = nx.rightDays.concat([day]);
       const n = nx.rightDays.length;
       if (nx.mem.s >= 21 && (n >= 3 || (n >= 2 && nx.sibOk))) nx.closed = true;

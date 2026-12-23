@@ -15,6 +15,7 @@ import {
   ENGINE_VERSION,
   FRESH_DAYS,
   TARGET_E,
+  addDay,
   bookTheExam,
   chapterRanks,
   createEngine,
@@ -807,8 +808,19 @@ function chapterDraw(ch: number, n: number): string[] {
   // 5 minutes: one block and no mock; no checkState: no check block
   const plan = e.plan(engState(), { minutes: 5, available: inCh }, clock(), Math.random);
   const out = [...new Set(plan.blocks.filter((b) => !b.exam).flatMap((b) => b.items))].slice(0, n);
-  const pool = (e.eb.byCh[ch] ?? []).map((i) => e.eb.qid[i] as string).filter((q) => !out.includes(q));
+  // the top-up never brings back a statement missed today (D-56)
+  const missed = missedToday();
+  const pool = (e.eb.byCh[ch] ?? []).map((i) => e.eb.qid[i] as string).filter((q) => !out.includes(q) && !missed.has(q));
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0] as string);
+  return out;
+}
+
+/** Statements answered wrong today: no plan step, top-up or review asks them again before tomorrow (D-56). */
+function missedToday(): Set<string> {
+  const c = clock();
+  const today = dayOf(c.now, c);
+  const out = new Set<string>();
+  for (const [q, it] of engState().items) if (it.lastWrongDay === today) out.add(q);
   return out;
 }
 
@@ -1251,7 +1263,9 @@ export const api: Api = {
         continue;
       }
       const item = stmt(qi);
-      const due = it.mem ? dayOf(it.mem.due, c) : today;
+      // a mistake made today is due tomorrow at the earliest (D-56)
+      const memDue = it.mem ? dayOf(it.mem.due, c) : today;
+      const due = it.lastWrongDay === today && memDue <= today ? addDay(today, 1) : memDue;
       const row: MistakeRow = { item, lastTs: it.last, due, dueToday: due <= today, isNew: dkOnly.has(item.qid) };
       if (row.dueToday) dueToday++;
       groups.set(item.chapter, [...(groups.get(item.chapter) ?? []), row]);
@@ -1897,7 +1911,10 @@ export async function startReview(kind: 'mistakes' | 'words'): Promise<SessionVi
     const rows = mv.groups.flatMap((g) => g.rows).sort((a, b) => a.due.localeCompare(b.due));
     const due = rows.filter((r) => r.dueToday);
     early = due.length === 0;
-    qids = (early ? rows : due).map((r) => r.item.qid);
+    // the open mistakes as plain practice: today's misses only when nothing else is open (D-56)
+    const missed = missedToday();
+    const later = rows.filter((r) => !missed.has(r.item.qid));
+    qids = (early ? (later.length ? later : rows) : due).map((r) => r.item.qid);
   } else {
     const words = await api.getWords();
     qids = [...new Set(words.flatMap((w) => w.qids))].filter((q) => B.byQid[q] !== undefined);

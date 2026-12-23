@@ -238,6 +238,8 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     due: { i: number; v: number }[] = [];
   for (const [q, it] of st.items) {
     if (!it.tracked || it.closed || !it.mem || it.mem.due > now) continue;
+    // nothing answered today comes back today, a miss least of all (D-56): it waits for tomorrow
+    if (it.last && dayOf(it.last, clock) === day) continue;
     const i = eb.idx.get(q);
     if (i === undefined || !ok(q)) continue;
     const c = eb.ch[i]!;
