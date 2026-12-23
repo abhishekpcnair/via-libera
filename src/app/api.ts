@@ -1183,7 +1183,7 @@ export const api: Api = {
       const open = findOpen((l) => l.row.kind === 'mock');
       if (open) return view(open);
       // unseen statements first, those answered in the last 3 days last (D-56)
-      const qids = drawExam(need(eng).eb, Math.random, undefined, seenNow());
+      const qids = drawExam(need(eng).eb, Math.random, undefined, TUNE.unseenDraw ? seenNow() : undefined);
       const l = await openLive('mock', qids, qids.map(() => 'x'), { deadline: Date.now() + MOCK_MS });
       return view(l);
     }

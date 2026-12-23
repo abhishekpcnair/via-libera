@@ -76,6 +76,9 @@ export const stepOf = (k: number, rate = 1): number => rate * (1 - k) * 4;
  *  reviewLo (E at or above reviewEHi) to reviewHi (E at or below reviewELo): near the bar the errors that are left
  *  are mostly the learner's own open mistakes. */
 export const TUNE = {
+  /** The mock draw puts never-seen statements first and the last 3 days last (D-56). Held off by D-58: on base 5000
+   *  it moves a blocking gate row (1 of 287 unreachable cohort dates shown reachable). Off: the plain random draw. */
+  unseenDraw: false as boolean,
   subGain: true, reviewLo: REVIEW_SHARE, reviewHi: REVIEW_SHARE, reviewEHi: 4, reviewELo: 2, beta: 0.01, mistakes: true,
   /** Error review on new statements of the missed rules (D-57, ruling #4) in place of the re-ask of the missed ones.
    *  Off until the held-out ablation shows it lowers true E (DECISIONS D-58). */
@@ -241,7 +244,7 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
   const lastMock = mockDays[mockDays.length - 1],
     gap = lastMock ? Math.round((Date.parse(day) - Date.parse(lastMock)) / DAY_MS) : 99;
   if ((ctx.checkState === undefined || ctx.checkState === 'done') && ctx.minutes >= 20 && gap >= (ctx.mockGap ?? 7) && st.n >= CHECK_N) {
-    const items = drawExam(eb, r, ctx.available, seenOf(st, clock.now, ctx.seen));
+    const items = drawExam(eb, r, ctx.available, TUNE.unseenDraw ? seenOf(st, clock.now, ctx.seen) : undefined);
     items.forEach((q) => used.add(q));
     blocks.push({ id: 'mock', mode: 'x', items, minutes: 20, reason: 'mock', reasonKey: REASON_KEY.mock, exam: true });
     left -= Math.round((20 * 60) / secs);
