@@ -1,5 +1,6 @@
 // Help (UI-SPEC 5.12 Help & About, D-28): how it works, "Show the hints again", keyboard keys,
-// one learner per browser profile, moving progress, screen readers, Get the Windows app (web only), contact.
+// one learner per browser profile, moving progress, screen readers, Get the Windows app (web only) or Updates
+// (Windows app only), contact.
 // Before v0.6 the web build has no installer to offer: windowsInstallerPublished() hides the download steps.
 import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import {
@@ -126,6 +127,8 @@ function WindowsApp() {
               <p>{t('settings.help.step3')}</p>
             </li>
           </ol>
+          {/* W5: how the installed app keeps itself up to date */}
+          <p>{t('settings.help.updatesBody')}</p>
         </section>
       )}
     </Card>
@@ -204,6 +207,14 @@ export function Help() {
       </Card>
 
       {!windows && <WindowsApp />}
+
+      {/* the Windows app's own Help: no "Get the Windows app" card, but the Updates line (W5) */}
+      {windows && (
+        <Card aria-labelledby="help-updates">
+          <h2 id="help-updates">{t('settings.help.updates')}</h2>
+          <p>{t('settings.help.updatesBody')}</p>
+        </Card>
+      )}
 
       <Card aria-labelledby="help-contact">
         <h2 id="help-contact">{t('settings.help.contact')}</h2>
