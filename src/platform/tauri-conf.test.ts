@@ -64,3 +64,10 @@ describe('frozen Windows origin (W2.9, D-25)', () => {
     expect(windowsOrigin({ ...c, build: { frontendDist: 'https://example.org/' } })).toBe('https://example.org');
   });
 });
+
+describe('window size (D-11, docs/WINDOWS.md "Install")', () => {
+  it('the main window opens at 1100 by 680 and never gets smaller than 1024 by 640', () => {
+    const w = (conf().app?.windows ?? [])[0] ?? {};
+    expect([w.width, w.height, w.minWidth, w.minHeight]).toEqual([1100, 680, 1024, 640]);
+  });
+});

@@ -226,12 +226,29 @@ jobs:
         run: ./tests/windows/ps/Assert-Install.ps1 -Version '${{ needs.meta.outputs.version }}'
       - name: W2.4 journey 1 short
         run: Invoke-Expression "$env:PW --grep 'W2\.4'"
-      - name: W2.5 journey 3 with the native dialogs
-        run: Invoke-Expression "$env:PW --grep 'W2\.5'"
-      - name: W2.6 offline practice block
+      # 5 runs in one step, so the D-08 fallback rule (2 failures in 5) is read from this job alone (w5-r2-qa M3).
+      # Each run saves a copy, deletes everything and restores it, so the next run starts from the same data.
+      - name: W2.5 journey 3 with the native dialogs (5 runs)
+        run: |
+          $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $env:VL_OUT 'w2.5.json'
+          Invoke-Expression "$env:PW --grep 'W2\.5' --repeat-each 5 '--reporter=list,json'"
+          $code = $LASTEXITCODE
+          $r = if (Test-Path $env:PLAYWRIGHT_JSON_OUTPUT_NAME) { Get-Content -Raw $env:PLAYWRIGHT_JSON_OUTPUT_NAME | ConvertFrom-Json } else { $null }
+          $pass = if ($r) { $r.stats.expected } else { '?' }
+          $fail = if ($r) { $r.stats.unexpected } else { '?' }
+          "| W2.5 runs (D-08 fallback at 2 failures in 5) | $pass passed, $fail failed |`n|---|---|" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($r -and $r.stats.unexpected -ge 2) { "::warning::W2.5 failed $fail of 5 runs: the D-08 fallback rule is met; the Tester records it" }
+          exit $code
+      - name: W2.6 offline practice block, the launch check runs and fails silently
         run: Invoke-Expression "$env:PW --grep 'W2\.6'"
-      - name: W3.3 About, Check for updates
-        run: Invoke-Expression "$env:PW --grep 'W3\.3'"
+      # The real endpoint answers 404 until a published release carries latest.json (the rc, v0.6.0): the test then
+      # accepts only "Could not check"; on 200 it needs "You have the latest version." (w5-r2-qa M11)
+      - name: W3.3 About, Check for updates (real endpoint)
+        run: |
+          $url = node -p "require('./src-tauri/tauri.conf.json').plugins.updater.endpoints[0]"
+          $env:VL_ENDPOINT_STATUS = (curl.exe -s -o NUL -L -w '%{http_code}' $url)
+          "| W3.3 | Value |`n|---|---|`n| $url | HTTP $env:VL_ENDPOINT_STATUS |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          Invoke-Expression "$env:PW --grep 'W3\.3'"
       - name: W2.8 window title and single instance
         run: Invoke-Expression "$env:PW --grep 'W2\.8'"
       - name: W2.9 frozen origin
@@ -325,6 +342,8 @@ jobs:
           $env:VL_PHASE = 'negative'
           Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_FROM; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      # The positive phase starts A again first: About then offers B from updateFound ("Update", no "Check for
+      # updates"), and "Update" asks the endpoint for the new manifest (w5-r2-qa B1)
       - name: The update A to B
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'rehearsal'
@@ -341,7 +360,7 @@ jobs:
         if: always()
         run: |
           $s = if (Test-Path "$env:VL_OUT/state.json") { Get-Content -Raw "$env:VL_OUT/state.json" | ConvertFrom-Json } else { $null }
-          "| Rehearsal | Value |`n|---|---|`n| A to B | $env:VL_FROM to $env:VL_TO |`n| Events seeded | $($s.events) |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "| Rehearsal | Value |`n|---|---|`n| A to B | $env:VL_FROM to $env:VL_TO |`n| Events seeded | $($s.events) |`n| Launch check after the seed | $($s.launch) |" | Add-Content $env:GITHUB_STEP_SUMMARY
           if (Test-Path (Join-Path $env:RUNNER_TEMP 'serve.log')) { Copy-Item (Join-Path $env:RUNNER_TEMP 'serve.log') $env:VL_OUT }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -532,7 +551,9 @@ jobs:
         run: |
           $env:VL_PHASE = 'seed'
           Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: About, Check for updates, Update (real endpoint)
+      # The seed's launch check has already found this release (it is releases/latest by now): About shows "Update"
+      # and the phase uses it (w5-r2-qa B2); the summary prints what the launch check reached
+      - name: About, Update (real endpoint)
         run: |
           $env:VL_PHASE = 'positive'
           Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -542,7 +563,7 @@ jobs:
         if: always()
         run: |
           $s = if (Test-Path "$env:VL_OUT/state.json") { Get-Content -Raw "$env:VL_OUT/state.json" | ConvertFrom-Json } else { $null }
-          "| Update proof | Value |`n|---|---|`n| From to | $env:VL_FROM to $env:VL_TO |`n| Events before and after | $($s.events) |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "| Update proof | Value |`n|---|---|`n| From to | $env:VL_FROM to $env:VL_TO |`n| Events before and after | $($s.events) |`n| Launch check after the seed | $($s.launch) |" | Add-Content $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

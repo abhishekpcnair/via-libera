@@ -13,7 +13,7 @@ Status: in development. The web app goes live with the v0.5.0 release. See `docs
 ## Get it
 
 - **Web app**: https://abhishekpcnair.github.io/via-libera/ (from v0.5.0)
-- **Windows app**: download from [Releases](https://github.com/abhishekpcnair/via-libera/releases) (coming with v0.6; unsigned, so Windows SmartScreen asks you to click "More info", then "Run anyway")
+- **Windows app** (from v0.6.0): [download the installer](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), always the latest version. It installs for your Windows account only, with no admin rights. It is unsigned, so Edge and Windows SmartScreen warn: in SmartScreen click "More info", then "Run anyway". It checks for a new version once a day, never during a session. Details and how each claim is tested: [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
 ### What to expect from the web app
 

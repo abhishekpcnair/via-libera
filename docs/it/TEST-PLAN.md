@@ -12,7 +12,7 @@ Responsabile: Tester. Vale per ogni milestone da v0.0 a v1.0. Le decisioni citat
 | Motore di apprendimento | Piano sbagliato, un falso "sei pronto", obiettivi irraggiungibili nascosti. | Profonda |
 | Pipeline dei contenuti | Chiave di risposta sbagliata, figura mancante, id non valido. | Media (controlli in fase di build) |
 | UI | Schermata confusa o rotta. Visibile, facile da correggere. | Leggera (6 percorsi + controlli di layout) |
-| Shell Windows, updater | Installazione o aggiornamento non riusciti. | Leggera (`windows-smoke` sul tag, prova di aggiornamento a v0.6 e RC) |
+| Shell Windows, updater | Installazione o aggiornamento non riusciti. | Leggera (`windows-smoke` su ogni tag Windows; `update-rehearsal` sui tag `-rc` e finché nessuna versione della minor è pubblicata; `update-proof` sulla patch successiva, D-54, D-59) |
 
 Regole:
 - La logica si testa in `src/model` e `src/store`, mai attraverso la UI.
@@ -80,7 +80,41 @@ I percorsi verificano ruoli e testo visibile, non classi CSS. Il test iniziale �
 - Gira solo in WSL, contro `vite preview` sul loopback di WSL. Non su Windows (il TCP di loopback non funziona su questo PC).
 - `@playwright/test` è fissato a **1.48.2**, che corrisponde al Chromium già presente in `~/.cache/ms-playwright` (`chromium-1140`), quindi in locale non si scarica nulla. La CI installa il proprio Chromium (`npx playwright install --with-deps chromium`), in cache per versione di Playwright.
 - Il percorso 5 richiede il service worker, quindi gli e2e girano sempre sull'app compilata.
-- L'app Windows installata viene pilotata solo in CI (`windows-smoke`, D-08).
+- L'app Windows installata viene pilotata solo in CI (`windows-smoke`, D-08). Le sue schermate di aggiornamento e l'helper di
+  Informazioni (`tests/windows/about.ts`) girano anche nel browser su un ponte Tauri finto (`tests/e2e/windows-app.spec.ts`),
+  così ogni passo di aggiornamento è provato su Linux prima di un tag.
+
+### Passi del rilascio Windows (dalla v0.6.0; D-08, D-54, D-59)
+
+Una riga per ogni nome di passo in `release.yml`. Un passo fallito fa fallire il suo job; `publish` richiede `windows`,
+`windows-smoke` e la prova generale (quando gira), quindi la Release resta in bozza. Il Tester legge l'esecuzione del tag
+contro questa tabella per il GO. I nomi dei passi restano in inglese, come nel workflow.
+
+| Job | Passo | Accettazione | Passa quando |
+|---|---|---|---|
+| `windows` | Tag matches tauri.conf.json version; Installer size check (15 MB) | W1 | Le versioni coincidono; l'installer NSIS è al massimo 15 MB |
+| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` legge `asInvoker`; le stringhe dell'installer contengono `MicrosoftEdgeWebview2Setup`; sotto i 15 MB |
+| `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Uscita 0; l'exe in `%LOCALAPPDATA%\Via Libera` con la versione del tag; voce di disinstallazione in HKCU; niente di nuovo in Program Files o nelle chiavi HKLM |
+| `windows-smoke` | W2.4 journey 1 short | W2.4 | Lingua, test iniziale chiuso a 25, Risultato, Oggi, un blocco di esercizi; finestra almeno 1024×640 (la misura di partenza 1100×680 è in `tauri-conf.test.ts`) |
+| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Salva una copia, Cancella tutti i progressi, ripristina con le finestre Salva e Apri; numero di risposte e piano uguali. 5 esecuzioni; il riepilogo dà quante passano. 2 errori su 5 fanno scattare il ripiego D-08, che il Tester registra |
+| `windows-smoke` | W2.6 offline practice block, the launch check runs and fails silently | W2.6 | Con la regola del firewall e `updateCheckedOn` cancellato, il controllo all'avvio parte (il giorno viene salvato di nuovo), Informazioni dice "Controllo non riuscito", un blocco finisce, Oggi senza avvisi né alert |
+| `windows-smoke` | W3.3 About, Check for updates (real endpoint) | W3.3 | Il passo interroga prima l'indirizzo. HTTP 200: "Hai già l'ultima versione."; altrimenti solo "Controllo non riuscito" (riepilogo: indirizzo reale non provabile prima del primo rilascio). Nessun alert |
+| `windows-smoke` | W2.8 window title and single instance | W2.8 | Titolo "Via Libera"; un secondo avvio lascia un solo processo (il primo piano non è provato) |
+| `windows-smoke` | W2.9 frozen origin | W2.9 | L'origine della pagina è `http://tauri.localhost` |
+| `windows-smoke` | W2.7 allowed hosts over the whole run | W2.7 | Ogni richiesta registrata è l'origine dell'app, l'IPC di Tauri, `data:` o `blob:`. Ogni passo ricarica l'app a registro acceso, quindi ogni avvio è registrato |
+| `windows-smoke` | Silent uninstall keeps the data | W2.1 | Exe e voce di disinstallazione spariti; `%LOCALAPPDATA%\it.vialibera.app` ancora presente |
+| `update-rehearsal` | Build A and B; Serve the update folder; Install A | W4a | Le due build esistono (cambiano solo indirizzo, flag di trasporto e versione); A si installa per utente |
+| `update-rehearsal` | Seed 50 answers in A | W4a | 50 eventi; testo di Progressi ed esito del controllo all'avvio salvati in `state.json` |
+| `update-rehearsal` | Negative control (another file's signature) | W4a | Informazioni offre B; "Aggiorna" finisce in "L'aggiornamento non è riuscito"; versione, 50 risposte e Progressi invariati; A ancora installata |
+| `update-rehearsal` | The update A to B; B is installed per user | W4a | A viene riavviata, Informazioni offre B dal ritrovamento del giorno ("Aggiorna", niente "Cerca aggiornamenti"); "Aggiorna" chiede di nuovo e installa B; Informazioni mostra B con le stesse 50 risposte e Progressi; HKCU ed exe dicono B |
+| `update-rehearsal` | Rehearsal summary | W4a | Stampa A verso B, eventi ed esito del controllo all'avvio |
+| `publish` | Required assets; latest.json matches the tag and its signature verifies | W1 | Installer, `.sig` e `latest.json` nella bozza; la firma si verifica con la chiave pubblica di questo tag |
+| `publish` | Stable installer name ViaLibera-setup.exe, byte-equal; Undraft; The stable link reaches the installer (W5) | W1, W5 | SHA-256 uguali; Release pubblicata (`-rc`: pre-release); il link fisso risponde 200 con la dimensione dell'installer (non su `-rc`) |
+| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | L'hash coincide con quello registrato dall'esecuzione della versione precedente |
+| `update-proof` | This release's latest.json verifies against the previous release's pubkey; a flipped byte does not | W4b | Si verifica; la copia con un byte cambiato no |
+| `update-proof` | Install the previous release; Seed 50 answers | W4b | La versione precedente si installa per utente; 50 eventi; esito del controllo all'avvio salvato (di norma ha già trovato questa versione) |
+| `update-proof` | About, Update (real endpoint); The new version is installed per user | W4b | La versione precedente viene riavviata, Informazioni offre questa versione, "Aggiorna" la installa; stesse 50 risposte e Progressi; HKCU ed exe dicono la nuova versione |
+| `update-proof` | Proof summary | W4b | Stampa da e a, eventi ed esito del controllo all'avvio |
 
 ## 3. Cosa gira dove
 
@@ -89,9 +123,8 @@ I percorsi verificano ruoli e testo visibile, non classi CSS. Il test iniziale �
 | In locale (WSL), dal tester | Vitest completo con calibrazione, tutti i 6 percorsi, controlli di layout, screenshot. Eseguito per ogni PR che tocca `src/model`, `src/store` o `src/ui`; il riepilogo si allega a ogni tag di milestone. | 6–8 min |
 | CI su PR (Linux) | Job `gate` (status obbligatorio): passa subito con modifiche solo alla documentazione, altrimenti richiede `check`: typecheck, lint, Vitest `model` + `store` + bench, `content:check`, `vite build`, controllo delle dimensioni. Percorsi: `src/**`, `content/**`, `tools/**`, `tests/**`, `package*.json`, `tsconfig*.json`, `vite.config.ts`, `eslint.config.*`, `index.html`, `public/**`, `src-tauri/**`, i file dei workflow. Un'esecuzione rapida di calibrazione con 40 studenti, solo report, quando cambiano `src/model/**`, `content/priors.json` o `tools/simulate/**`. Esecuzioni precedenti annullate; cache npm. | ~3 min |
 | CI su main | Stessi controlli, build web, controllo delle dimensioni, sito caricato come artifact. **Nessun deploy.** | ~4 min |
-| CI su tag di versione | `verify` (controlli + esecuzione delle soglie della sezione 5, tabella nel riepilogo del job) → `smoke` (percorsi 1, 3, 5 sull'artifact compilato) → build `windows` → `windows-smoke` (D-08) → `publish`; deploy su Pages per i tag da v0.5.0 che non sono `-rc`. | ~30 min |
+| CI su tag di versione | `verify` (controlli + esecuzione delle soglie della sezione 5, tabella nel riepilogo del job) → `smoke` (percorsi 1, 3, 5 sull'artifact compilato); dalla v0.6.0 (D-26) anche build `windows` (una Release in bozza) → `windows-smoke` → `update-rehearsal` (se il piano lo prevede) → `publish` → `update-proof` (se il piano lo prevede). `meta` legge il piano da `.github/scripts/release-plan.mjs` (D-59). Deploy su Pages per i tag da v0.5.0 che non sono `-rc`, dopo `publish` sui tag Windows. Righe in "Passi del rilascio Windows" qui sotto. | ~30 min; ~85 min con la prova generale |
 | Manuale `e2e-manual.yml` | E2E completo (6 percorsi), controlli di layout ed esecuzione delle soglie. Obbligatorio prima della RC e prima della release. | ~12 min |
-| Manuale `update-proof.yml` | Prova di aggiornamento Windows (D-08). A v0.6 e alla RC. | ~25 min |
 
 I tempi rispetto ai budget del PRD (avvio a freddo, dalla risposta all'esito) si misurano in locale in WSL con CPU rallentata 4×, mediana di 5 esecuzioni, riportati a ogni milestone e vincolanti alla RC e a v1.0.
 
@@ -161,7 +194,7 @@ Sizes (CI). Timings: median of 5, 4x throttle (gated at RC and v1.0).
 Sizes and languages reviewed; issues found.
 
 ## Windows (from v0.6)
-windows-smoke run; update-proof log (v0.6, RC); one manual PWA install (v0.5).
+The tag run's Windows jobs, step by step against "Windows release steps" (section 2): `windows-smoke`, `update-rehearsal` (on `-rc` tags and while no release of the minor is published), `update-proof` (on the next patch); one manual PWA install (v0.5).
 
 ## Content (SME)
 Audit files and results. "MIT list page checked on <date>, source" (every deployed release).

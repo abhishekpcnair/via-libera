@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { CHECK_SIZE, setup, tab, toToday, tour, verdict } from '../e2e/flows';
+import { updateOffered } from './about';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -82,7 +83,9 @@ export interface Attached {
 
 /**
  * Attach to the running app's main page. Every request of the WebView is appended to requests.txt, so the
- * allowed-hosts step (W2 acceptance 7) can check the whole run.
+ * allowed-hosts step (W2 acceptance 7) can check the whole run. The app has already loaded before the listener is
+ * on, so the page is loaded again once it is (w5-r2-qa M2): each attach, and so each start of the app, logs the full
+ * boot (document, scripts, styles, fonts, content and figures). Requests made between two attaches are not logged.
  */
 export async function attach(): Promise<Attached> {
   await startApp();
@@ -98,6 +101,8 @@ export async function attach(): Promise<Attached> {
   context.on('request', (r) => appendFileSync(REQUESTS, `${r.url()}\n`));
   page.on('pageerror', (e) => appendFileSync(join(OUT, 'page-errors.txt'), `${e.message}\n`));
   await page.waitForLoadState('domcontentloaded');
+  await page.reload({ waitUntil: 'load' });
+  appendFileSync(join(OUT, 'boots.txt'), `${new Date().toISOString()} ${page.url()}\n`);
   return { browser, page };
 }
 
@@ -219,27 +224,72 @@ export async function aboutVersion(page: Page): Promise<string> {
   return ((await v.textContent()) ?? '').replace(/^Version /, '').trim();
 }
 
-/** The four result lines of About's "Check for updates" (S0 strings, W3). */
-export const UPDATE = {
-  check: 'Check for updates',
-  install: 'Update',
-  latest: 'You have the latest version.',
-  offline: 'Could not check. Are you online?',
-  ready: 'A new version is ready.',
-  readyVersion: (v: string) => `Version ${v} is ready.`,
-  failed: 'The update did not finish. Your progress is safe. Try again later.',
-};
+export { UPDATE, aboutUpdateLine, updateOffered } from './about';
 
-/** About, then "Check for updates": the line that appears. */
+/** About, then the update on offer: the line About ends in (see updateOffered: "Update" shown, or "Check for updates"). */
 export async function checkForUpdates(page: Page): Promise<string> {
   await aboutVersion(page);
-  await page.getByRole('button', { name: UPDATE.check }).click();
-  const line = page.getByText(new RegExp(`^(${[UPDATE.latest, UPDATE.offline, UPDATE.failed].map(esc).join('|')}|Version \\S+ is ready\\.)$`));
-  await expect(line.first()).toBeVisible({ timeout: 60_000 });
-  return ((await line.first().textContent()) ?? '').trim();
+  return updateOffered(page);
 }
 
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A value of the app's settings document (kv), read with plain indexedDB in the page (no app code). */
+export async function prefValue(page: Page, key: string): Promise<unknown> {
+  return page.evaluate(
+    (k) =>
+      new Promise<unknown>((res, rej) => {
+        const open = indexedDB.open('via-libera');
+        open.onerror = () => rej(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction('prefs', 'readonly').objectStore('prefs').get('me');
+          req.onsuccess = () => {
+            res(req.result ? (req.result as Record<string, unknown>)[k] : undefined);
+            db.close();
+          };
+          req.onerror = () => rej(req.error);
+        };
+      }),
+    key,
+  );
+}
+
+/** Remove a value from the settings document with plain indexedDB (the app merges each kv write into the stored one). */
+export async function dropPref(page: Page, key: string): Promise<void> {
+  await page.evaluate(
+    (k) =>
+      new Promise<void>((res, rej) => {
+        const open = indexedDB.open('via-libera');
+        open.onerror = () => rej(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('prefs', 'readwrite');
+          const store = tx.objectStore('prefs');
+          const get = store.get('me');
+          get.onsuccess = () => {
+            const doc = get.result as Record<string, unknown> | undefined;
+            if (doc) {
+              delete doc[k];
+              store.put(doc);
+            }
+          };
+          tx.oncomplete = () => {
+            db.close();
+            res();
+          };
+          tx.onerror = () => rej(tx.error);
+        };
+      }),
+    key,
+  );
+}
+
+/** The local day (YYYY-MM-DD) in the page, as the app counts it. */
+export async function pageDay(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+}
 
 /** Saved state between job steps (seed, then update). */
 export const STATE = join(OUT, 'state.json');
@@ -247,6 +297,8 @@ export interface Seeded {
   version: string;
   events: number;
   progress: string;
+  /** What About showed after the seed, before anything was pressed: the launch check's outcome (w5-r2-qa B2). */
+  launch?: string;
 }
 export const saveState = (s: Seeded) => writeFileSync(STATE, JSON.stringify(s, null, 2));
 export const loadState = (): Seeded => JSON.parse(readFileSync(STATE, 'utf8')) as Seeded;

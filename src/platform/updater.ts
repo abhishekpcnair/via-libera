@@ -81,7 +81,7 @@ async function autoCheck(): Promise<void> {
   if (kvGet(CHECKED_ON_KEY) === localDay()) {
     // checked today already: an update found then is still offered, without asking GitHub again
     const found = kvGet(FOUND_KEY);
-    if (typeof found === 'string' && found !== APP_VERSION && state.kind === 'idle') set({ kind: 'ready', version: found });
+    if (typeof found === 'string' && isNewer(found, APP_VERSION) && state.kind === 'idle') set({ kind: 'ready', version: found });
     return;
   }
   await runCheck();
@@ -137,9 +137,40 @@ export async function installUpdate(): Promise<void> {
     const { relaunch } = await import('@tauri-apps/plugin-process');
     await relaunch();
   } catch {
+    // forget the handle: its manifest (URL and signature) may be what failed, so the next "Update" asks the endpoint
+    // again (w5-r2-qa B1)
+    pending = null;
     if (reopen) await reopen().catch(() => undefined);
     set({ kind: 'failed' });
   }
+}
+
+/**
+ * True when version `a` is newer than `b` (major.minor.patch, then a pre-release such as `-rc.1` before its release).
+ * A version found earlier today is offered again only when it is newer than this build: after a newer version is
+ * installed by hand the same day, no older "Version X is ready." comes back (w5-r2-qa M13). Unparsable: false.
+ */
+export function isNewer(a: string, b: string): boolean {
+  const p = (v: string) => /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(v.trim());
+  const x = p(a);
+  const y = p(b);
+  if (!x || !y) return false;
+  for (let k = 1; k <= 3; k++) if (Number(x[k]) !== Number(y[k])) return Number(x[k]) > Number(y[k]);
+  if (!x[4] || !y[4]) return !x[4] && !!y[4];
+  const xs = x[4].split('.');
+  const ys = y[4].split('.');
+  for (let k = 0; k < Math.max(xs.length, ys.length); k++) {
+    const u = xs[k];
+    const w = ys[k];
+    if (u === undefined || w === undefined) return w === undefined;
+    if (u === w) continue;
+    const nu = /^\d+$/.test(u);
+    const nw = /^\d+$/.test(w);
+    if (nu && nw) return Number(u) > Number(w);
+    if (nu !== nw) return !nu;
+    return u > w;
+  }
+  return false;
 }
 
 export function getUpdateState(): UpdateState {

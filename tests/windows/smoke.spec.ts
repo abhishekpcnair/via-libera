@@ -1,6 +1,7 @@
 // windows-smoke (stories v0.6 W2): the installed app on the Windows runner, over CDP.
 // release.yml runs each test as its own step (--grep on the W2 acceptance number), in this order; the app and its
 // profile carry over from one step to the next. Steps 1 to 3 (install, manifest, bootstrapper) are PowerShell.
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { finishBlock, planOf, tab, tour } from '../e2e/flows';
@@ -9,12 +10,17 @@ import {
   IPC_ORIGIN,
   OUT,
   UPDATE,
+  aboutUpdateLine,
+  aboutVersion,
   appExe,
   attach,
   checkEndedAt,
   checkForUpdates,
+  dropPref,
   eventCount,
   loggedRequests,
+  pageDay,
+  prefValue,
   ps,
   startApp,
   startPractice,
@@ -24,7 +30,7 @@ import {
 
 test('W2.4 journey 1 short: language, check ended at 25, Result, Today, one practice block', async () => {
   const { page } = await attach();
-  // the default window is 1100x680, inside the 1024x640 minimum (D-11)
+  // the window is at least the 1024x640 minimum (D-11); the 1100x680 start size is checked in tauri-conf.test.ts
   const size = await page.evaluate(() => ({ w: window.outerWidth, h: window.outerHeight }));
   expect(size.w).toBeGreaterThanOrEqual(1024);
   expect(size.h).toBeGreaterThanOrEqual(640);
@@ -67,17 +73,28 @@ test('W2.5 journey 3: save a copy, reset, restore through the native dialogs', a
   expect(await planOf(page)).toEqual(before);
 });
 
-test('W2.6 offline practice block: outbound blocked, the launch update check fails silently', async () => {
+test('W2.6 offline practice block: outbound blocked, the launch update check runs and fails silently', async () => {
   stopApp();
   ps('Block-App.ps1', '-Exe', appExe());
   try {
     await startApp();
     const { page } = await attach();
+    // W2.4 already checked today, so this start would make no check (once a day): forget that day, then load the
+    // app again so its launch check runs here, with the firewall rule on (w5-r2-qa M1)
+    await dropPref(page, 'updateCheckedOn');
+    expect(await prefValue(page, 'updateCheckedOn')).toBeUndefined();
+    await page.reload({ waitUntil: 'load' });
+    const today = await pageDay(page);
+    await expect.poll(() => prefValue(page, 'updateCheckedOn'), { timeout: 60_000 }).toBe(today);
+    // the check ran and failed: About says so in its line, with "Check for updates" and no error card
+    await aboutVersion(page);
+    await expect.poll(async () => (await aboutUpdateLine(page)).line, { timeout: 120_000 }).toBe(UPDATE.offline);
+    expect((await aboutUpdateLine(page)).button).toBe('check');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    // a practice block offline; then Today: no notice and no error card
     await startPractice(page);
     await finishBlock(page);
     await page.getByRole('button', { name: 'Back to today' }).click();
-    // the launch check had time to fail: no notice and no error card
-    await page.waitForTimeout(5_000);
     await expect(page.getByText(UPDATE.ready)).toHaveCount(0);
     await expect(page.getByText(UPDATE.failed)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -104,9 +121,21 @@ test('W2.9 frozen origin from 0.6.0 (D-25)', async () => {
   expect(await page.evaluate(() => location.origin)).toBe('http://tauri.localhost');
 });
 
-test('W3.3 About, Check for updates: one of the two expected lines, no error card', async () => {
+test('W3.3 About, Check for updates: the line the real endpoint allows, no error card', async () => {
+  // release.yml asks the endpoint first (w5-r2-qa M11): 200 when a published release carries latest.json, else 404
+  const status = process.env.VL_ENDPOINT_STATUS ?? '';
   const { page } = await attach();
   const line = await checkForUpdates(page);
-  expect([UPDATE.offline, UPDATE.latest]).toContain(line);
   await expect(page.getByRole('alert')).toHaveCount(0);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  const note = (s: string) => summary && appendFileSync(summary, `${s}\n`);
+  if (status === '200') {
+    // this build is the newest published version or newer: the real endpoint, its redirect and the pubkey all work
+    expect(line).toBe(UPDATE.latest);
+    note(`| W3.3 | endpoint 200 | ${line} |`);
+  } else {
+    // no published release with latest.json yet (the rc, and v0.6.0 before publish): only "Could not check" is possible
+    expect(line).toBe(UPDATE.offline);
+    note(`| W3.3 | endpoint ${status || 'not asked'} | ${line} (real endpoint not testable before the first release) |`);
+  }
 });

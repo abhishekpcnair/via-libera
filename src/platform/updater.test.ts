@@ -189,6 +189,31 @@ describe('when the app checks (W3, D-54)', () => {
     expect(h.order).toEqual(['download', 'close', 'install', 'relaunch']);
   });
 
+  it('a version found earlier today is offered again only when newer than this build (w5-r2-qa M13)', async () => {
+    for (const [found, offered] of [['0.6.1', true], ['0.6.0', false], ['0.5.9', false], ['0.6.0-rc.1', false], ['0.7.0-rc.1', true]] as const) {
+      vi.resetModules();
+      h.kv = { updateCheckedOn: h.day, updateFound: found };
+      const again = await import('./updater');
+      again.startUpdateChecks({ inSession: () => false });
+      await flush();
+      await flush();
+      expect(again.getUpdateState(), found).toEqual(offered ? { kind: 'ready', version: found } : { kind: 'idle' });
+    }
+    expect(h.check).not.toHaveBeenCalled();
+  });
+
+  it('isNewer orders versions, a pre-release before its release', () => {
+    expect(u.isNewer('0.6.1', '0.6.0')).toBe(true);
+    expect(u.isNewer('0.6.0', '0.6.0')).toBe(false);
+    expect(u.isNewer('0.6.0', '0.6.1')).toBe(false);
+    expect(u.isNewer('0.10.0', '0.9.9')).toBe(true);
+    expect(u.isNewer('0.6.0', '0.6.0-rc.1')).toBe(true);
+    expect(u.isNewer('0.6.0-rc.1', '0.6.0')).toBe(false);
+    expect(u.isNewer('0.6.0-rc.2', '0.6.0-rc.1')).toBe(true);
+    expect(u.isNewer('0.6.0-rc.10', '0.6.0-rc.9')).toBe(true);
+    expect(u.isNewer('0.6.1', 'dev')).toBe(false);
+  });
+
   it('a check that finds nothing forgets an earlier find', async () => {
     h.kv.updateFound = '0.6.1';
     h.check.mockResolvedValue(null);
@@ -223,6 +248,35 @@ describe('installUpdate (W3, D-54)', () => {
     expect(h.order).toEqual(['download', 'close', 'install']);
     expect(h.reopen).toHaveBeenCalledTimes(1);
     expect(u.getUpdateState()).toEqual({ kind: 'failed' });
+  });
+
+  it('a bad signature, then the right one: "Update" twice in one session installs the second manifest (w5-r2-qa B1)', async () => {
+    const bad = update('0.6.1', { badSignature: true });
+    const good = update('0.6.1');
+    h.check.mockResolvedValueOnce(bad).mockResolvedValueOnce(good);
+    await start();
+    await u.installUpdate();
+    expect(u.getUpdateState()).toEqual({ kind: 'failed' });
+    expect(h.check).toHaveBeenCalledTimes(1);
+    // the failed handle is forgotten: "Update" asks the endpoint again and gets the new manifest
+    await u.installUpdate();
+    expect(h.check).toHaveBeenCalledTimes(2);
+    expect(bad.download).toHaveBeenCalledTimes(1);
+    expect(good.download).toHaveBeenCalledTimes(1);
+    expect(good.install).toHaveBeenCalledTimes(1);
+    expect(bad.install).not.toHaveBeenCalled();
+    expect(h.order).toEqual(['download', 'download', 'close', 'install', 'relaunch']);
+  });
+
+  it('after a failed install "Update" asks again; with nothing on offer any more it ends in "none"', async () => {
+    h.check.mockResolvedValueOnce(update('0.6.1', { installFails: true })).mockResolvedValueOnce(null);
+    await start();
+    await u.installUpdate();
+    expect(u.getUpdateState()).toEqual({ kind: 'failed' });
+    await u.installUpdate();
+    expect(h.check).toHaveBeenCalledTimes(2);
+    expect(u.getUpdateState()).toEqual({ kind: 'none' });
+    expect(h.kv.updateFound).toBeNull();
   });
 
   it('never installs during a session', async () => {

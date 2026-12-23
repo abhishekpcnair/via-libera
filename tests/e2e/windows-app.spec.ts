@@ -2,6 +2,8 @@
 // Tauri bridge (window.__TAURI_INTERNALS__), so the updater's states can be set from the test. Covered here:
 // - Today: the update notice after the goal card (D-29, D-54), not on day one, "Not now" for 7 days;
 // - About: Version X, "Check for updates" and every line it can end in, "Update", "The update did not finish";
+// - About: "Update" again after a failed one (a bad signature, then the right one), in the same session and after a
+//   restart, read with the helper the Windows runner uses (tests/windows/about.ts, w5-r2-qa B1, B2);
 // - Help: the Windows app's Updates line, and on the web the numbered installer steps (from 0.6.0, D-28) with the
 //   link to the stable installer asset (W5).
 // With VL_CAPTURE=<dir> each screen is also saved at 1280x800, 1024x640 and 390x844 in EN and IT for the UX review.
@@ -9,6 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { UPDATE, aboutUpdateLine, updateOffered } from '../windows/about';
 import { CHECK_SIZE, daysAhead, knowledgeCheck, result, setup, toToday, tour, watchErrors, welcome } from './flows';
 
 const DAY = 86_400_000;
@@ -22,31 +25,53 @@ const INSTALLER = 'https://github.com/abhishekpcnair/via-libera/releases/latest/
 
 type Ctl = { check?: 'none' | 'offline' | 'ready' | 'hang'; download?: 'ok' | 'fail'; version?: string };
 
-/** The stand-in bridge: plugin:updater|check, download and install answer as the test says in localStorage. */
+/**
+ * The stand-in bridge: plugin:updater|check, download and install answer as the test says in localStorage. Each check
+ * that finds a version hands out a new update handle (rid); `vl.e2e.log` lists the updater calls with their rid.
+ */
 async function asWindowsApp(page: Page): Promise<void> {
   await page.addInitScript(() => {
     let id = 1;
     const ctl = (): Record<string, string> => JSON.parse(localStorage.getItem('vl.e2e.update') ?? '{"check":"none"}');
     const never = () => new Promise(() => undefined);
+    const log = (line: string) => {
+      const l = JSON.parse(localStorage.getItem('vl.e2e.log') ?? '[]') as string[];
+      localStorage.setItem('vl.e2e.log', JSON.stringify([...l, line]));
+    };
+    // download passes the handle as rid, install as updateRid
+    const rid = (a: unknown) => {
+      const o = a as { rid?: unknown; updateRid?: unknown } | undefined;
+      return String(o?.rid ?? o?.updateRid);
+    };
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
       transformCallback: () => id++,
       unregisterCallback: () => undefined,
       convertFileSrc: (p: string) => p,
-      invoke: async (cmd: string) => {
+      invoke: async (cmd: string, args?: unknown) => {
         const c = ctl();
         if (cmd === 'plugin:updater|check') {
           if (c.check === 'hang') return never();
           if (c.check === 'offline') throw 'error sending request for url (https://github.com/...)';
-          if (c.check === 'ready') return { rid: 7, currentVersion: '0.6.0', version: c.version ?? '0.6.1', rawJson: {} };
+          if (c.check === 'ready') {
+            const n = Number(localStorage.getItem('vl.e2e.rid') ?? '7') + 1;
+            localStorage.setItem('vl.e2e.rid', String(n));
+            log(`check:${n}`);
+            return { rid: n, currentVersion: '0.6.0', version: c.version ?? '0.6.1', rawJson: {} };
+          }
           return null;
         }
         if (cmd === 'plugin:updater|download') {
+          log(`download:${rid(args)}:${c.download === 'fail' ? 'bad' : 'ok'}`);
           if (c.download === 'fail') throw 'the signature verification failed';
           return 8;
         }
         // on Windows the installer ends the app: here the page just waits
-        if (cmd === 'plugin:updater|install' || cmd === 'plugin:process|restart') return never();
+        if (cmd === 'plugin:updater|install') {
+          log(`install:${rid(args)}`);
+          return never();
+        }
+        if (cmd === 'plugin:process|restart') return never();
         if (cmd === 'plugin:resources|close') return null;
         throw new Error(`unexpected Tauri command ${cmd}`);
       },
@@ -55,6 +80,7 @@ async function asWindowsApp(page: Page): Promise<void> {
 }
 
 const setCtl = (page: Page, c: Ctl) => page.evaluate((v) => localStorage.setItem('vl.e2e.update', JSON.stringify(v)), c);
+const bridgeLog = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('vl.e2e.log') ?? '[]') as string[]);
 
 async function shot(page: Page, name: string, lang: string): Promise<void> {
   if (!CAPTURE) return;
@@ -245,6 +271,69 @@ test.describe('Windows app screens @full', () => {
       await page.goto('./#/today');
       await expect(route(page)).toBeVisible();
     }
+    noErrors();
+  });
+
+  test('About: a bad signature, then the right one; "Update" again in the same session and after a restart (B1)', async ({ page }) => {
+    const noErrors = watchErrors(page);
+    await asWindowsApp(page);
+    await welcome(page, 'en');
+    await setup(page);
+    await knowledgeCheck(page);
+    await result(page);
+    const card = page.getByTestId('about-updates');
+    const line = card.getByRole('status');
+    const install = card.getByRole('button', { name: UPDATE.install, exact: true });
+
+    // the rehearsal's negative step: the served manifest carries another file's signature
+    await setCtl(page, { check: 'ready', download: 'fail' });
+    await page.goto('./#/about');
+    await page.reload();
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1')); // pressed "Check for updates"
+    await install.click();
+    await expect(line).toHaveText(UPDATE.failed);
+    // About now shows only "Update": the helper takes its line and presses nothing
+    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.failed });
+    expect(await updateOffered(page)).toBe(UPDATE.failed);
+
+    // the right manifest now, same session: "Update" asks the endpoint again and installs the new handle
+    await setCtl(page, { check: 'ready', download: 'ok' });
+    await install.click();
+    await expect(line).toHaveText(UPDATE.installing);
+    await expect.poll(() => bridgeLog(page)).toEqual(['check:8', 'download:8:bad', 'check:9', 'download:9:ok', 'install:9']);
+
+    // a restart the same day (the positive step starts the app again): "Version 0.6.1 is ready." from updateFound,
+    // no "Check for updates", no new check until "Update"
+    await page.reload();
+    await expect(card).toBeVisible();
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1'));
+    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.readyVersion('0.6.1') });
+    expect(await bridgeLog(page)).toHaveLength(5);
+    await install.click();
+    await expect(line).toHaveText(UPDATE.installing);
+    await expect.poll(async () => (await bridgeLog(page)).slice(5)).toEqual(['check:10', 'download:10:ok', 'install:10']);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    noErrors();
+  });
+
+  test('About: a version found earlier today that is not newer than this build is not offered (M13)', async ({ page }) => {
+    const noErrors = watchErrors(page);
+    await asWindowsApp(page);
+    await welcome(page, 'en');
+    await setup(page);
+    await knowledgeCheck(page);
+    await result(page);
+    await setCtl(page, { check: 'ready', version: '0.0.1' });
+    await page.goto('./#/about');
+    await page.reload();
+    const card = page.getByTestId('about-updates');
+    await card.getByRole('button', { name: UPDATE.check, exact: true }).click();
+    await expect(card.getByRole('status')).toHaveText(UPDATE.readyVersion('0.0.1')); // what the endpoint said
+    await setCtl(page, { check: 'none' });
+    await page.reload();
+    // a relaunch the same day: the stored find is older than this build, so About offers nothing
+    await expect(card).toBeVisible();
+    expect(await aboutUpdateLine(page)).toEqual({ button: 'check', line: '' });
     noErrors();
   });
 

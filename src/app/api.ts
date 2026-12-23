@@ -4,6 +4,7 @@
 // The ported v0.1 model (src/model/*.ts) is kept for the parity tests only; here only its bank index is used.
 /* eslint-disable @typescript-eslint/no-explicit-any -- the bank index is untyped (Bank = any) */
 import { indexBank, type Bank } from '../model/bank';
+import { sameRuleFrom } from '../model/sameRule';
 import { GLOSS, markKey, markUnits } from '../model/marks';
 import {
   type Clock,
@@ -1025,9 +1026,10 @@ async function markShown(q: string): Promise<void> {
 }
 
 /**
- * A VERO statement of the same subtopic as `qid`, from the verified bank (the engine's bank), never `qid` itself and
- * none of this session's or today's plan: one never answered and not shown lately first, then any other. Null when the
- * subtopic has no other VERO statement.
+ * A VERO statement of the same subtopic as `qid` and on the same rule (D-56, D-60), from the verified bank (the
+ * engine's bank). Never `qid` itself, none of this session's or today's plan, no open mistake (its answer would help
+ * close it falsely, D-06) and no reading shown in the last 14 days. Of those, only one with the same figure or a shared
+ * content word qualifies (`pickSameRule`). Null, and no card, when none is left.
  */
 function sameRuleFor(qid: string, l: Live): string | null {
   const eb = need(eng).eb;
@@ -1036,12 +1038,22 @@ function sameRuleFor(qid: string, l: Live): string | null {
   const plan = prefsDoc.plan as StoredPlan | undefined;
   const busy = new Set<string>([...l.row.qids, ...(plan && Array.isArray(plan.blocks) ? plan.blocks.flatMap((b) => b.qids) : [])]);
   const st = engState();
-  const shown = shownMap();
-  const pool = (eb.bySub.get(eb.key[i]!) ?? []).filter((j) => eb.ans[j] === 1 && j !== i && !busy.has(eb.qid[j]!)).map((j) => eb.qid[j]!);
-  if (!pool.length) return null;
-  const unseen = pool.filter((q) => !st.items.has(q) && !(q in shown));
-  const from = unseen.length ? unseen : pool;
-  return from[Math.floor(Math.random() * from.length)] ?? null;
+  const siblings = (eb.bySub.get(eb.key[i]!) ?? [])
+    .filter((j) => eb.ans[j] === 1 && j !== i)
+    .map((j) => stmt(qiOf(eb.qid[j]!)));
+  const m = stmt(qiOf(qid));
+  return sameRuleFrom({ text: m.text, figure: m.figure }, subName(B.q[qiOf(qid)]), siblings, {
+    busy,
+    shown: shownMap(),
+    history: (q) => st.items.get(q),
+  });
+}
+
+/** The ministry name of a bank row's subtopic ("" when the chapter lists none). */
+function subName(q: unknown[]): string {
+  const ch = (B.chapters as { subs?: unknown[] }[])[q[0] as number];
+  const n = ch && Array.isArray(ch.subs) ? ch.subs[q[4] as number] : undefined;
+  return typeof n === 'string' ? n : '';
 }
 
 /** The answer log of a mock at hand-in: one event per answered statement, with its time and change (D-55). A mock

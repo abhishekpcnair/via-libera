@@ -33,9 +33,11 @@ Not tested: the warnings themselves, which depend on the browser and on Windows.
   under `HKCU`; nothing new appears under `Program Files`, `Program Files (x86)` or the `HKLM` uninstall keys.
 - The app goes to `%LOCALAPPDATA%\Via Libera`. Tested: the exe is there with the release's version.
 - The installer is under 15 MB. Tested.
-- Window: 1100 by 680 to start, never smaller than 1024 by 640. Tested: the window size at start.
-- One app at a time: opening it again brings the open window to the front. Tested: a second launch leaves one process and the
-  window title "Via Libera".
+- Window: 1100 by 680 to start, never smaller than 1024 by 640. Tested: `src/platform/tauri-conf.test.ts` checks these four
+  sizes in the app's configuration; `windows-smoke` step W2.4 checks that the window is at least 1024 by 640 at start. **Not
+  tested**: the exact 1100 by 680 on the runner's screen.
+- One app at a time: opening it again brings the open window to the front. Tested: a second launch leaves one process and
+  the window title "Via Libera". **Not tested**: that the open window comes to the front.
 
 ## WebView2
 
@@ -47,24 +49,27 @@ installer downloads a small Microsoft component once. It needs internet for that
 
 ## Where your progress lives
 
-- In `%LOCALAPPDATA%\it.vialibera.app`, on this Windows account only. Nothing is sent anywhere.
+- In `%LOCALAPPDATA%\it.vialibera.app`, on this Windows account only. No study data is sent anywhere.
   Tested: the folder is there after a silent uninstall (see below).
 - The app's address inside the window is `http://tauri.localhost`, fixed from 0.6.0 so the progress stays readable after
   every update. Tested: the page origin.
 - Works without internet. Tested: a practice block with all outbound traffic of the app blocked by the firewall.
-- The app only talks to its own pages. Tested: the request log of the whole smoke run holds only `http://tauri.localhost` and
-  the app's internal channel.
+- The app only talks to its own pages. Tested: the request log of the smoke steps holds only `http://tauri.localhost` and the
+  app's internal channel. Each step loads the app again once the log is on, so every start's loading (page, scripts, fonts,
+  content, figures) is in it. Not in it: what the app requests between two steps.
 
 ## The web app and the Windows app keep separate progress
 
 The browser and the Windows app each keep their own progress. To move it: in the one you used so far, Settings, then
 "Save a copy". In the other one, Settings, then "Restore from a copy" (on a new install: "I have a saved copy").
 Tested: in the Windows app, Save a copy, Delete all progress, then restore the copy, through the Windows Save and Open
-dialogs; the answer count and Today's plan are the same before and after.
+dialogs; the answer count and Today's plan are the same before and after. The step runs 5 times on each tag and its
+summary gives the pass count; at 2 failures in 5 the D-08 fallback applies (journey 3 stays covered on the web, and the
+dialog driving becomes a known risk).
 
 ## Updates
 
-- The app asks GitHub once a day, at launch, whether there is a new version. It sends no study data. It never checks or
+- The app asks GitHub once a day whether there is a new version: at launch, or when a new day starts while it is open. It sends no study data. It never checks or
   installs during the check, a practice block or a mock. Tested in `src/platform/updater.test.ts` (Tauri plugin
   mocked): one check at launch and none again that day, none during a session and one when it ends, the store closed
   before the install. Not tested on Windows: that the request carries no study data (the Rust plugin sends only the
@@ -73,7 +78,12 @@ dialogs; the answer count and Today's plan are the same before and after.
   Tested: `src/platform/UpdateNotice.test.tsx` and `tests/e2e/windows-app.spec.ts` (the app in a browser over a stand-in
   Tauri bridge).
 - In the app, Settings, then About, has "Check for updates". Tested: the same two files for every line it can show, and
-  `windows-smoke` step W3.3 on the runner.
+  `windows-smoke` step W3.3 on the runner against the real endpoint. Before the first published release carries
+  `latest.json` (the rc and v0.6.0) that endpoint answers 404, so W3.3 can only see "Could not check"; from v0.6.1 it needs
+  "You have the latest version.".
+- After "The update did not finish", "Update" asks GitHub again before it downloads, so a retry never reuses the failed file.
+  Tested: `src/platform/updater.test.ts` (a bad signature, then the right one, "Update" twice) and
+  `tests/e2e/windows-app.spec.ts` (the same in the browser, and again after a restart).
 - An update keeps every answer. Tested: `update-rehearsal` (on `-rc` tags, and on every tag while no release of its
   minor is published, D-59) installs a build, gives it 50 answers, then updates it through About from a local server;
   `update-proof` (on the first tag after the first published release of a minor, D-59) does the same from the published
@@ -81,7 +91,9 @@ dialogs; the answer count and Today's plan are the same before and after.
   exe, the same 50 answers and the same Progress page, and still nothing in `HKLM` or `Program Files`.
 - A damaged or forged update is refused and nothing changes. Tested: an update with the wrong signature ends in "The update
   did not finish", with the old version and the 50 answers unchanged; a file with one changed byte fails the signature check.
-- Offline, the check fails without a message. Tested: no notice and no error with outbound traffic blocked.
+- Offline, the check fails without a message. Tested (`windows-smoke` W2.6): with the app's outbound traffic blocked and the
+  day of the last check cleared, the launch check runs (its day is stored again), About then says "Could not check. Are you
+  online?", and Today shows no notice and no error.
 
 ## Uninstall
 
@@ -98,6 +110,9 @@ Windows Settings, then Apps, then "Via Libera", then Uninstall.
 - The WebView2 download path is not tested.
 - The real update proof runs after the new version is already the latest. The rehearsal on the x.y.0 tag runs the same path
   first, before anything is published.
+- Until a published release carries `latest.json`, the real endpoint cannot be tested: a bad public key, a TLS error or a
+  broken redirect would look the same as "Could not check" in W3.3. The rehearsal covers signature checks and install over a
+  local endpoint; the HTTPS path through GitHub is first used by `update-proof`, after v0.6.1 is public.
 
 ---
 
@@ -124,23 +139,38 @@ Il programma di installazione non è ancora firmato, quindi compaiono due avvisi
 
 - Per il solo utente. Non servono diritti di amministratore.
 - L'app va in `%LOCALAPPDATA%\Via Libera`.
+- Finestra: 1100 per 680 all'avvio, mai più piccola di 1024 per 640. Provato: le quattro misure nella configurazione
+  dell'app, e che all'avvio la finestra sia almeno 1024 per 640. **Non provato**: la misura esatta di 1100 per 680.
+- Una sola app alla volta: se la riapri, compare la finestra già aperta. Provato: un secondo avvio lascia un solo processo.
+  **Non provato**: che la finestra aperta venga in primo piano.
 - Se manca WebView2 (un componente Microsoft che di solito Windows ha già), il programma lo scarica una volta. Serve internet.
   Questo download non è provato.
 
 ### Dove restano i tuoi progressi
 
-- In `%LOCALAPPDATA%\it.vialibera.app`, solo su questo account di Windows. Non viene inviato nulla.
+- In `%LOCALAPPDATA%\it.vialibera.app`, solo su questo account di Windows. Nessun dato di studio viene inviato.
 - Funziona senza internet.
+- L'app parla solo con le sue pagine. Provato: il registro delle richieste dei passi della prova contiene solo
+  `http://tauri.localhost` e il canale interno dell'app. Ogni passo ricarica l'app dopo aver acceso il registro, quindi ogni
+  avvio è registrato per intero. Non registrato: quello che l'app chiede tra due passi.
 - L'app web e l'app per Windows tengono progressi separati. Per spostarli: in quella usata finora, Impostazioni, poi "Salva
   una copia". Nell'altra, Impostazioni, poi "Ripristina da una copia" (su una nuova installazione: "Ho una copia salvata").
 
 ### Aggiornamenti
 
-- Una volta al giorno, all'avvio, l'app chiede a GitHub se c'è una nuova versione. Non invia dati di studio. Non controlla e non
+- Una volta al giorno l'app chiede a GitHub se c'è una nuova versione: all'avvio, oppure quando inizia un nuovo giorno mentre è
+  aperta. Non invia dati di studio. Non controlla e non
   installa mai durante il test iniziale, un blocco di esercizi o una simulazione.
 - Quando un aggiornamento è pronto, Oggi mostra "È pronta una nuova versione." con "Aggiorna" e "Non ora".
-- In Impostazioni, poi Informazioni, c'è "Cerca aggiornamenti".
+- In Impostazioni, poi Informazioni, c'è "Cerca aggiornamenti". Prima che una versione pubblicata abbia `latest.json` (la rc
+  e la v0.6.0) la prova sul runner può vedere solo "Controllo non riuscito"; dalla v0.6.1 deve vedere "Hai già l'ultima
+  versione.".
+- Dopo "L'aggiornamento non è riuscito", "Aggiorna" chiede di nuovo a GitHub prima di scaricare: un nuovo tentativo non
+  riusa mai il file fallito.
 - Un aggiornamento tiene tutte le risposte. Un aggiornamento danneggiato o falso viene rifiutato e non cambia nulla.
+- Senza internet il controllo fallisce senza messaggi. Provato: con il traffico in uscita dell'app bloccato e il giorno
+  dell'ultimo controllo cancellato, il controllo all'avvio parte (il giorno viene salvato di nuovo), Informazioni dice
+  "Controllo non riuscito. Sei connesso a internet?" e Oggi non mostra né avvisi né errori.
 
 ### Disinstallare
 
@@ -153,3 +183,6 @@ cancellarli: nell'app, Impostazioni, poi "Cancella tutti i progressi", prima di 
 - Il download di WebView2 non è provato.
 - La prova reale dell'aggiornamento avviene quando la nuova versione è già l'ultima. La prova generale sul tag x.y.0 percorre
   la stessa strada prima, senza pubblicare nulla.
+- Finché nessuna versione pubblicata ha `latest.json`, l'indirizzo reale degli aggiornamenti non si può provare: una chiave
+  pubblica sbagliata, un errore TLS o un reindirizzamento rotto sembrerebbero "Controllo non riuscito". La strada HTTPS
+  attraverso GitHub è usata la prima volta da `update-proof`, dopo la pubblicazione della v0.6.1.

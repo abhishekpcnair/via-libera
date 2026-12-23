@@ -13,7 +13,7 @@ Stato: in sviluppo. L'app web va online con la versione v0.5.0. Vedi `docs/PLAN.
 ## Come ottenerla
 
 - **App web**: https://abhishekpcnair.github.io/via-libera/ (dalla v0.5.0)
-- **App per Windows**: scaricala dalla pagina [Releases](https://github.com/abhishekpcnair/via-libera/releases) (in arrivo con la v0.6; non è firmata, quindi Windows SmartScreen mostra un avviso: clicca su "Ulteriori informazioni" e poi su "Esegui comunque")
+- **App per Windows** (dalla v0.6.0): [scarica il programma di installazione](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), sempre l'ultima versione. Si installa solo per il tuo account di Windows, senza diritti di amministratore. Non è firmata, quindi Edge e Windows SmartScreen mostrano un avviso: in SmartScreen clicca su «Ulteriori informazioni» e poi su «Esegui comunque». Controlla una volta al giorno se c'è una nuova versione, mai durante una sessione. Dettagli e prove: [`docs/WINDOWS.md`](docs/WINDOWS.md#in-italiano).
 
 ### Cosa aspettarti dall'app web
 

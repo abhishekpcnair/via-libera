@@ -700,6 +700,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
     - It is a reading, not a question. It writes no answer event, so replay is unchanged.
     - It is left out of that day's plan, and the mock draw treats it as seen that day.
     - It never appears in the check, a mock or the Debrief.
+    - **Amended by D-60**: the sibling must be on the same rule (same figure, or a shared content word), and it is never an open mistake or a reading of the last 14 days. With none left there is no card; nothing falls back in.
 - **Why**: these are the ruling's mock-hygiene and error-review points that change no gate limit. Booking stays on D-05 until the SME's own entry.
 
 ### D-57 Sibling error review and its ship gate (ruling #4, with #11 and #12 as needed)
@@ -808,9 +809,45 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
     - Both simulations the Tester asked for ("0.6.0 failed, then 0.6.1" and "0.6.0 published, then 0.6.1") and the other cases are unit tests in `src/platform/release-plan.test.ts`.
     - This amends D-54's "rehearsal on v0.6.0 and on `-rc` tags" and "proof on v0.6.1".
   - **R1, taken (PO)**: the first Windows tag is `v0.6.0-rc.1`, from a green `main` once round 2 passes. It rehearses, stays a pre-release (never `latest`, no Pages) and spends no public version number. `v0.6.0` follows when the Tester records GO on the rc run. This is within D-26 (Windows only on tags from v0.6.0). The release commit sets the version fields to `0.6.0-rc.1`.
-  - **Not changed**: no gate row, `LIMITS` value or D-49 rule. The majors of round 1 (qa M1 to M10, ux M1 to M4) stay open with their owners for round 2. M1 is now testable: the W2.6 relaunch can clear `updateCheckedOn` and read it back.
+  - **Not changed**: no gate row, `LIMITS` value or D-49 rule. The majors of round 1 (qa M1 to M10, ux M1 to M4) stay open with their owners for round 2. M1 is now testable: the W2.6 relaunch can clear `updateCheckedOn` and read it back. Added by D-60 (SME round 2 M2): SME round 1 M1 and M2 (the same-rule card) were open for the v0.6.0 tag too; SME round 1 M3 and M4 (rule card title, opposite sibling always first) are conditions for turning on `TUNE.errSiblings` in v0.9, with the SME's subtopic-to-note mapping in `content/lang/it/notes.json`.
 - **Acceptance**: `npm test` and the full local e2e pass, `tests/e2e/windows-app.spec.ts` covers the screens UX B1 names (Today notice with and without the goal card and on day one, "Not now", every About line including "The update did not finish", Help in both builds) at 1280×800, 1024×640 and 390×844 in IT and EN (`VL_CAPTURE=<dir>`). The Tester confirms B1 to B5 closed and UX and the SME confirm the strings in round 2. Until then the entry is provisional.
 - **Why**: the stories make S0 the first PR; without it no Windows tag can pass. The plan rule follows the Tester's failure case: the rehearsal guards the first release of a minor, whatever its patch number.
+
+### D-60 v0.6 review round 2 fixes (same-rule card, update retry and helper, W2 checks that test something, PO docs)
+- **Issue**: round 2 (`w5-r2-qa.md`, `w5-r2-sme.md`, `w5-r2-ux.md`) held `v0.6.0-rc.1` and `v0.6.0`:
+  - SME B1, B2 (round 1 M1, M2): the same-rule card drew any VERO statement of the subtopic (14% of figureless pairs share no content word), and its fallback could show the answer to an open mistake or a reading of the last 14 days.
+  - Tester B1: after the rehearsal's negative step About shows only "Update", so the positive step's "Check for updates" could never be pressed; and `installUpdate` kept the failed update handle, so a retry reused the first manifest's signature.
+  - Tester B2: in `update-proof` the fresh install's launch check already finds the new release, so the same press fails there too. The fix must be in the v0.6.0 tag, because the published 0.6.0 is the "from" side of every first update.
+  - Tester M1 to M4 (round 1, still gating): W2.6 made no check, W2.7 missed every boot, W2.5's fallback rule could not be measured, and `docs/WINDOWS.md` claimed tests that do not exist. M10: no TEST-PLAN rows for the Windows steps, stale TEST-PLAN and README lines, no RELEASE-NOTES.
+- **Views**: SME (veto on the card; way out 1 or 2, PO's choice), Tester (veto on B1, B2, M1 to M4; asks M11 and M13 in the same change), UX (no blocker; agrees with the SME; N1, N2 and M1 to M4 before `v0.6.0`). FE and BE fixed it in one pass; the PO takes the SME's way out 1 (fix, no flag).
+- **Decision**:
+  - **Same-rule card** (`src/model/sameRule.ts`, called from `api.ts` `sameRuleFor`):
+    - Left out first: the missed statement, this session and today's plan, every open mistake (tracked, not closed) and every reading shown in the last 14 days. Nothing falls back in.
+    - Of the rest a sibling qualifies when it shows the same figure, or shares at least one content word with the missed statement. Content words are 5-letter stems of words of 4+ letters (`stems()` of the rule notes), less Italian function words, the bank's set phrases ("Il segnale raffigurato", "Chi guida un veicolo", "Salvo diversa…") and the words of the subtopic's own name, which every sibling has.
+    - Ranked: same figure, then most shared words, then never answered; ties at random. None qualifies: no card.
+    - On the current bank, with no history, 3,320 of 3,485 checked FALSO statements still get a card (1,295 of 1,452 without a figure; 2,025 of 2,026 with one).
+    - Tests: `tests/model/sameRule.test.ts` (both round 1 examples: the 60 km/h miss never gets the crosswind statement and gets the speed-limit one; the horn miss gets no card; same figure first; every card over the bank shares the figure or a word; every sibling an open mistake gives no card; an open, shown or busy sibling is never replaced by an unrelated one) and a facade test in `tests/ui/sameRule.test.ts` (a card is never an open mistake).
+    - The heading "True, on the same rule" / "Vera, sulla stessa regola" stays, for the SME to confirm after re-running the pairing check.
+  - **Updater, in the v0.6.0 tag** (`src/platform/updater.ts`):
+    - A failed "Update" forgets the update handle. The next "Update" asks the endpoint again, so a retry never reuses a failed file or signature. Unit tests: a bad signature then the right one, "Update" twice, installs the second; a failed install then nothing on offer ends in "none".
+    - A version found earlier the same day is offered again only when newer than this build (`isNewer`, a pre-release before its release; Tester M13).
+  - **About helper** (`tests/windows/about.ts`, shared by the Windows specs and `tests/e2e/windows-app.spec.ts`): it reads the state About is in. With "Update" shown it returns that line and presses nothing; otherwise it waits out a running check and presses "Check for updates".
+    - The rehearsal's and the proof's positive step start the app again first, as a learner's next launch. About then offers the update from `updateFound` and "Update" asks the endpoint.
+    - The seed step stores what About shows after the launch check in `state.json`; both summaries print it.
+    - New e2e over the stand-in bridge: a bad signature, then the right one, in one session and again after a restart, with the bridge's call log (check, download and install with their handles); and the M13 case.
+  - **W2 steps that test something**:
+    - W2.6: the step clears `updateCheckedOn` and loads the app again with the firewall rule on. It then asserts the day is stored again and About says "Could not check. Are you online?", and only then that Today shows no notice and no alert (M1).
+    - Every `attach()` loads the page again once the request log is on, so every start's boot is in the W2.7 log (M2). Requests between two steps are not, and `WINDOWS.md` says so.
+    - W2.5 runs with `--repeat-each 5`; the summary gives the pass count, and 2 failures in 5 meet the D-08 fallback (M3).
+    - W3.3 asks the endpoint first: on HTTP 200 it needs "You have the latest version.", otherwise it accepts only "Could not check" and the summary says the real endpoint is not testable before the first release. `WINDOWS.md` "Known risks" names the gap (M11).
+    - `tauri-conf.test.ts` checks the window sizes 1100×680 and 1024×640 minimum. `WINDOWS.md` marks the exact start size and the front window as not tested, says "No study data is sent anywhere", and gives the W2.6 and W2.7 lines their real tests, in EN and IT (M4).
+  - **PO docs (M10)**: TEST-PLAN section 2 gains one row per Windows step name of `release.yml`, and its strategy, tag-run and report lines follow D-54 and D-59 (EN and IT). README and README.it link the stable installer. `docs/RELEASE-NOTES.md` exists, with the v0.6.0 Windows app and same-rule lines.
+  - **Strings** (SME round 2 M1, m1): Italian Help step 2 names the warning «Windows ha protetto il PC», as Windows does; the Help Updates line quotes «Cerca aggiornamenti». The Tester still confirms the SmartScreen title on an Italian Windows before `v0.6.0`.
+  - **UI-SPEC** 5.6 (EN, IT) describes the same-rule card and its no-card case; 5.12 says "Update" after a failure asks again, and when a stored find is offered.
+  - **Not changed**: no gate row, `LIMITS` value, D-49 rule or stored format; the kv keys are the same. On the web the only change a learner sees is fewer, better-matched same-rule cards.
+  - **Still open, with owners**: SME re-runs the pairing check and confirms the D-56 heading. Tester round 2 M5 to M9 (DEF-45 to DEF-49) and M12 (BE, PO records). UX N1 (focus in the update controls), N2 (install step numbers), round 1 M1 and M4, and the minors, before `v0.6.0`. SME round 2 M1 (Italian Windows title) on the rc run.
+- **Acceptance**: `npm test`, the full local e2e and `tsc -p tests/windows` pass. The Tester confirms B1, B2 and M1 to M4, M10, M11 and M13 closed, and the SME confirms B1 and B2 closed, in round 3. Until then the entry is provisional.
+- **Why**: the SME's way out 1 keeps the card that D-56 ships, on the rule it promises. The updater fixes go into 0.6.0 because that build's updater cannot change after it ships. The W2 checks are the Tester's minimum for an rc run worth its number.
 
 ## Rejected or changed proposals
 | Proposal | By | Outcome |

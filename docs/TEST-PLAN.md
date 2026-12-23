@@ -12,7 +12,7 @@ Owner: Tester. Applies to every milestone from v0.0 to v1.0. Decisions cited as 
 | Learning engine | Wrong plan, false "you are ready", unreachable goals hidden. | Deep |
 | Content pipeline | Wrong answer key, missing figure, broken id. | Medium (build-time checks) |
 | UI | Confusing or broken screen. Visible, easy to fix. | Light (6 journeys + layout checks) |
-| Windows shell, updater | Install or update fails. | Light (`windows-smoke` on tag, update proof at v0.6 and RC) |
+| Windows shell, updater | Install or update fails. | Light (`windows-smoke` on every Windows tag; `update-rehearsal` on `-rc` tags and while no release of the minor is published; `update-proof` on the next patch, D-54, D-59) |
 
 Rules:
 - Logic is tested in `src/model` and `src/store`, never through the UI.
@@ -80,7 +80,40 @@ Journeys assert on roles and visible text, not CSS classes. The check is driven 
 - Runs in WSL only, against `vite preview` on WSL loopback. Not on Windows (loopback TCP is broken on this PC).
 - `@playwright/test` is pinned to **1.48.2**, which matches the Chromium already at `~/.cache/ms-playwright` (`chromium-1140`), so nothing is downloaded locally. CI installs its own Chromium (`npx playwright install --with-deps chromium`), cached by Playwright version.
 - Journey 5 needs the service worker, so e2e always runs against the built app.
-- The installed Windows app is driven only in CI (`windows-smoke`, D-08).
+- The installed Windows app is driven only in CI (`windows-smoke`, D-08). Its update screens and the About helper
+  (`tests/windows/about.ts`) also run in the browser over a stand-in Tauri bridge (`tests/e2e/windows-app.spec.ts`), so
+  each update step is tried on Linux before a tag.
+
+### Windows release steps (from v0.6.0; D-08, D-54, D-59)
+
+One row per `release.yml` step name. A failed step fails its job; `publish` needs `windows`, `windows-smoke` and the
+rehearsal (when it runs), so the Release stays a draft. The Tester reads the tag run against this table for the GO.
+
+| Job | Step | Acceptance | Passes when |
+|---|---|---|---|
+| `windows` | Tag matches tauri.conf.json version; Installer size check (15 MB) | W1 | The versions match; the NSIS installer is at most 15 MB |
+| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` reads `asInvoker`; the installer strings hold `MicrosoftEdgeWebview2Setup`; under 15 MB |
+| `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Exit 0; the exe under `%LOCALAPPDATA%\Via Libera` with the tag's version; uninstall entry under HKCU; nothing new in Program Files or the HKLM uninstall keys |
+| `windows-smoke` | W2.4 journey 1 short | W2.4 | Language, check ended at 25, Result, Today, one practice block; the window is at least 1024×640 (the 1100×680 start size is in `tauri-conf.test.ts`) |
+| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Save a copy, Delete all progress, restore through the Save and Open dialogs; answer count and plan equal. Run 5 times; the summary gives the pass count. 2 failures in 5 meet the D-08 fallback, which the Tester records |
+| `windows-smoke` | W2.6 offline practice block, the launch check runs and fails silently | W2.6 | With the firewall rule on and `updateCheckedOn` cleared, the launch check runs (the day is stored again), About says "Could not check. Are you online?", a practice block finishes, Today has no notice and no alert |
+| `windows-smoke` | W3.3 About, Check for updates (real endpoint) | W3.3 | The step asks the endpoint first. HTTP 200: "You have the latest version."; otherwise only "Could not check. Are you online?" (summary: "real endpoint not testable before the first release"). No alert |
+| `windows-smoke` | W2.8 window title and single instance | W2.8 | Title "Via Libera"; a second launch leaves one process (the focus is not tested) |
+| `windows-smoke` | W2.9 frozen origin | W2.9 | The page origin is `http://tauri.localhost` |
+| `windows-smoke` | W2.7 allowed hosts over the whole run | W2.7 | Every logged request is the app origin, Tauri IPC, `data:` or `blob:`. Each step reloads the app once the log is on, so each start's boot is logged |
+| `windows-smoke` | Silent uninstall keeps the data | W2.1 | Exe and uninstall entry gone; `%LOCALAPPDATA%\it.vialibera.app` still there |
+| `update-rehearsal` | Build A and B; Serve the update folder; Install A | W4a | Both builds exist (only endpoint, transport flag and version differ); A installs per user |
+| `update-rehearsal` | Seed 50 answers in A | W4a | 50 events; Progress text and the launch check's outcome saved in `state.json` |
+| `update-rehearsal` | Negative control (another file's signature) | W4a | About offers B; "Update" ends in "The update did not finish"; version, 50 answers and Progress unchanged; A still installed |
+| `update-rehearsal` | The update A to B; B is installed per user | W4a | A is started again, About offers B from the morning's find ("Update", no "Check for updates"); "Update" asks again and installs B; About shows B with the same 50 answers and Progress; HKCU and exe say B |
+| `update-rehearsal` | Rehearsal summary | W4a | Prints A to B, events and the launch check after the seed |
+| `publish` | Required assets; latest.json matches the tag and its signature verifies | W1 | Installer, `.sig` and `latest.json` on the draft; the signature verifies against this tag's pubkey |
+| `publish` | Stable installer name ViaLibera-setup.exe, byte-equal; Undraft; The stable link reaches the installer (W5) | W1, W5 | SHA-256 equal; the Release is published (`-rc`: pre-release); the stable link returns 200 with the installer's size (not on `-rc`) |
+| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | The hash equals the one the previous release run recorded |
+| `update-proof` | This release's latest.json verifies against the previous release's pubkey; a flipped byte does not | W4b | Verifies; the flipped copy fails |
+| `update-proof` | Install the previous release; Seed 50 answers | W4b | The previous version installs per user; 50 events; the launch check's outcome saved (it normally has already found this release) |
+| `update-proof` | About, Update (real endpoint); The new version is installed per user | W4b | The previous version is started again, About offers this release, "Update" installs it; same 50 answers and Progress; HKCU and exe say the new version |
+| `update-proof` | Proof summary | W4b | Prints from and to, events and the launch check after the seed |
 
 ## 3. What runs where
 
@@ -89,9 +122,8 @@ Journeys assert on roles and visible text, not CSS classes. The check is driven 
 | Local (WSL), by the tester | Full Vitest incl. calibration, all 6 journeys, layout checks, screenshots. Run for every PR that touches `src/model`, `src/store` or `src/ui`; the summary is attached per milestone tag. | 6–8 min |
 | CI on PR (Linux) | `gate` job (required status): passes at once on docs-only changes, else needs `check`: typecheck, lint, Vitest `model` + `store` + benches, `content:check`, `vite build`, size check. Paths: `src/**`, `content/**`, `tools/**`, `tests/**`, `package*.json`, `tsconfig*.json`, `vite.config.ts`, `eslint.config.*`, `index.html`, `public/**`, `src-tauri/**`, the workflow files. A 40-learner calibration quick run, report only, when `src/model/**`, `content/priors.json` or `tools/simulate/**` change. Older runs cancelled; npm cache. | ~3 min |
 | CI on main | Same checks, web build, size check, site uploaded as an artifact. **No deploy.** | ~4 min |
-| CI on version tag | `verify` (checks + the section 5 gate run, table in the job summary) → `smoke` (journeys 1, 3, 5 on the built artifact) → `windows` build → `windows-smoke` (D-08) → `publish`; Pages deploy for tags from v0.5.0 that are not `-rc`. | ~30 min |
+| CI on version tag | `verify` (checks + the section 5 gate run, table in the job summary) → `smoke` (journeys 1, 3, 5 on the built artifact); from v0.6.0 (D-26) also `windows` build (a draft Release) → `windows-smoke` → `update-rehearsal` (when the plan says so) → `publish` → `update-proof` (when the plan says so). `meta` reads the plan from `.github/scripts/release-plan.mjs` (D-59). Pages deploy for tags from v0.5.0 that are not `-rc`, after `publish` on Windows tags. Rows in "Windows release steps" below. | ~30 min; ~85 min with the rehearsal |
 | Manual `e2e-manual.yml` | Full e2e (6 journeys), layout checks and the gate run. Required before RC and before the release. | ~12 min |
-| Manual `update-proof.yml` | Windows update proof (D-08). At v0.6 and at RC. | ~25 min |
 
 Timings against the PRD budgets (cold start, answer to verdict) are measured locally in WSL with 4× CPU throttle, median of 5 runs, reported each milestone and gated at RC and v1.0.
 
@@ -161,7 +193,7 @@ Sizes (CI). Timings: median of 5, 4x throttle (gated at RC and v1.0).
 Sizes and languages reviewed; issues found.
 
 ## Windows (from v0.6)
-windows-smoke run; update-proof log (v0.6, RC); one manual PWA install (v0.5).
+The tag run's Windows jobs, step by step against "Windows release steps" (section 2): `windows-smoke`, `update-rehearsal` (on `-rc` tags and while no release of the minor is published), `update-proof` (on the next patch); one manual PWA install (v0.5).
 
 ## Content (SME)
 Audit files and results. "MIT list page checked on <date>, source" (every deployed release).

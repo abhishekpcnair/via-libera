@@ -16,7 +16,9 @@ const statementFig = (page: Page) => page.locator('main figure:not([data-same-ru
 async function figureWhole(page: Page): Promise<boolean> {
   const img = statementFig(page);
   if (!(await img.count())) return false;
-  await expect.poll(async () => (await img.boundingBox())?.height ?? 0).toBeGreaterThan(60);
+  // wait for the image itself, not a height: a wide panel figure (e.g. the striped rear panel) is 180 by 60
+  await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)).toBe(true);
+  await expect.poll(async () => (await img.boundingBox())?.height ?? 0).toBeGreaterThan(0);
   const fig = (await img.boundingBox())!;
   const ans = (await btn(page, 'VERO').boundingBox())!;
   expect(fig.y + fig.height, 'figure bottom against the answers').toBeLessThanOrEqual(ans.y);
