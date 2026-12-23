@@ -6,12 +6,15 @@ import { CHECK_SIZE, tab, watchErrors } from './flows';
 test.use({ viewport: { width: 1024, height: 640 } });
 
 const dialogs = (page: Page) => page.locator('dialog[open]');
-const enlarge = (page: Page) => page.getByRole('button', { name: 'Ingrandisci la figura' });
+const enlarge = (page: Page) => page.getByRole('button', { name: 'Ingrandisci la figura' }).first();
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** The statement's own figure: after a wrong answer the "true on the same rule" card (D-56) may show one more below. */
+const statementFig = (page: Page) => page.locator('main figure img').first();
 
 /** The figure (if any) is whole: above the answers and inside the window. Returns true when there is one. */
 async function figureWhole(page: Page): Promise<boolean> {
-  const img = page.locator('main figure img');
+  const img = statementFig(page);
   if (!(await img.count())) return false;
   await expect.poll(async () => (await img.boundingBox())?.height ?? 0).toBeGreaterThan(60);
   const fig = (await img.boundingBox())!;
@@ -23,7 +26,7 @@ async function figureWhole(page: Page): Promise<boolean> {
 
 /** Enlarge, check the size, Esc: no dialog is left and focus is back on the figure. */
 async function lightbox(page: Page): Promise<void> {
-  const before = (await page.locator('main figure img').boundingBox())!;
+  const before = (await statementFig(page).boundingBox())!;
   await enlarge(page).focus();
   await page.keyboard.press('Enter');
   await expect(dialogs(page)).toHaveCount(1);
@@ -71,7 +74,7 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
       looked = true;
       await lightbox(page);
     }
-    const before = has ? await page.locator('main figure img').boundingBox() : null;
+    const before = has ? await statementFig(page).boundingBox() : null;
     await btn(page, 'VERO').click();
     const next = btn(page, 'Avanti');
     await expect(next).toBeFocused();
@@ -80,7 +83,7 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
     if (pinned) expect(at).toMatchObject(pinned); // Next never moves
     pinned = { x: at.x, y: at.y };
     if (before) {
-      const after = (await page.locator('main figure img').boundingBox())!;
+      const after = (await statementFig(page).boundingBox())!;
       expect([after.width, after.height]).toEqual([before.width, before.height]);
     }
     if (!kept) {
