@@ -92,6 +92,7 @@
   "reason.rules": "Read the rules again.",
   "reason.checkStart": "It shows where you stand, so the plan fits you.",
   "reason.check": "Finish the check for a better plan.",
+  "reason.errors": "Same rules as your mistakes, new questions.",
   "error.title": "Something went wrong.",
   "error.safe": "Your progress is safe.",
   "error.copy": "Copy details",

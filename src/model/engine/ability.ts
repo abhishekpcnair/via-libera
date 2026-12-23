@@ -222,8 +222,8 @@ export function update(
   const parts: { x: Gauss; J: number }[] = [],
     skill = !REVIEW_MODES_V2.has(ev.mode as string) && (first || opts.skillFromRepeats);
   if (skill) {
-    // the overall and chapter levels learn only from unbiased samples (check, mocks, baseline); targeted practice
-    // changes the learner while it measures, so it moves the subtopic only
+    // the overall level and the reading skill learn only from unbiased samples (LEVEL_MODES: check, mocks,
+    // diagnostic); targeted practice changes the learner while it measures, so it moves the chapter and subtopic only
     const level = LEVEL_MODES.has(ev.mode as string) || opts.skillFromRepeats;
     if (level) parts.push({ x: a.g, J: 1 });
     parts.push({ x: ch, J: 1 }, { x: sb, J: 1 });

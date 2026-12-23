@@ -12,7 +12,7 @@ import { chapterPWrong } from './expected';
 import { SIGN_CHAPTERS, type EngineBank } from './priors';
 import { dayOf, DAY_MS, GUESS, hash32, knowFromP, seededRng, SLIP, type Clock, type Mode, type Qid, type Rng } from './types';
 
-export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check';
+export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'errors';
 /** i18n key per reason (src/i18n/{en,it}.json, param {topic} = chapter). */
 export const REASON_KEY: Record<Reason, string> = {
   share: 'reason.share',
@@ -22,6 +22,7 @@ export const REASON_KEY: Record<Reason, string> = {
   mock: 'reason.mock',
   rules: 'reason.rules',
   check: 'reason.check',
+  errors: 'reason.errors',
 };
 export interface Block {
   id: string;
@@ -74,7 +75,16 @@ export const stepOf = (k: number, rate = 1): number => rate * (1 - k) * 4;
  *  step times the slope of its whole subtopic (off: the v0.2.0 per-item gain). The review share grows from
  *  reviewLo (E at or above reviewEHi) to reviewHi (E at or below reviewELo): near the bar the errors that are left
  *  are mostly the learner's own open mistakes. */
-export const TUNE = { subGain: true, reviewLo: REVIEW_SHARE, reviewHi: REVIEW_SHARE, reviewEHi: 4, reviewELo: 2, beta: 0.01, mistakes: true };
+export const TUNE = {
+  subGain: true, reviewLo: REVIEW_SHARE, reviewHi: REVIEW_SHARE, reviewEHi: 4, reviewELo: 2, beta: 0.01, mistakes: true,
+  /** Error review on new statements of the missed rules (D-57, ruling #4) in place of the re-ask of the missed ones.
+   *  Off until the held-out ablation shows it lowers true E (DECISIONS D-58). */
+  errSiblings: false as boolean,
+  /** The ablation's sham arm: the same review, but from a random other chapter (simulator only). */
+  errSham: false as boolean,
+  /** With errSiblings: also after a practice block with errors, not only after a mock. */
+  errPractice: true as boolean,
+};
 /** Review share of the slots at expected errors E (see TUNE). */
 export function reviewShare(E: number): number {
   const t = Math.min(1, Math.max(0, (TUNE.reviewEHi - E) / Math.max(1e-9, TUNE.reviewEHi - TUNE.reviewELo)));
@@ -362,4 +372,98 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     bn++;
   }
   return { day, seed, slots, minutes: ctx.minutes, blocks };
+}
+
+/** Error review (D-57, ruling #4): at most this many missed subtopics, 3 new statements each, about 12 minutes. */
+export const ERR_SUBS = 5;
+export const ERR_PER_SUB = 3;
+export const ERR_MINUTES = 12;
+/** A subtopic with fewer statements than this takes its siblings from the whole chapter. */
+export const ERR_MIN_SUB = 4;
+
+export interface ErrorReviewCtx {
+  /** the statements just answered wrong (a mock or a practice block), in the order asked */
+  missed: Qid[];
+  /** missedSubs of the last mocks, newest last (TestRow.missedSubs, D-56): a subtopic missed in 2 of the last 5 goes first */
+  pastMissedSubs?: string[][];
+  available?: (q: Qid) => boolean;
+  /** time last seen outside the answer log (the "true on the same rule" readings) */
+  seen?: (q: Qid) => number | undefined;
+  /** the ablation's sham arm: siblings from a random other chapter */
+  sham?: boolean;
+}
+
+/**
+ * The error review after a mock or a practice block with errors: for each missed subtopic, 3 statements of the same
+ * rule that are not the missed ones, at least one with the opposite answer, none answered in the last 3 days, never
+ * seen first. Subtopics missed in 2 of the last 5 mocks first, then by exam weight (chapter quota over its
+ * subtopics). Mode 'w' (practice). Null when nothing is left to ask.
+ */
+export function errorReview(eb: EngineBank, st: EngineState, ctx: ErrorReviewCtx, clock: Pick<Clock, 'now'>, rng: Rng): Block | null {
+  const now = clock.now,
+    missed = new Set(ctx.missed),
+    seen = seenOf(st, now, ctx.seen),
+    avoid = now - AVOID_DAYS * DAY_MS;
+  const firstMiss = new Map<string, number>();
+  for (const q of ctx.missed) {
+    const i = eb.idx.get(q);
+    if (i !== undefined && !firstMiss.has(eb.key[i]!)) firstMiss.set(eb.key[i]!, i);
+  }
+  if (!firstMiss.size) return null;
+  const past = (ctx.pastMissedSubs ?? []).slice(-5);
+  const often = (k: string) => past.filter((l) => l.includes(k)).length >= 2;
+  const weight = (k: string) => {
+    const c = +k.split(':')[0]!;
+    return eb.quota[c]! / Math.max(1, eb.subsOf[c]!.length);
+  };
+  const order = [...firstMiss.keys()]
+    .map((k, n) => ({ k, n, o: often(k) ? 1 : 0, w: weight(k) }))
+    .sort((x, y) => y.o - x.o || y.w - x.w || x.n - y.n)
+    .slice(0, ERR_SUBS);
+  const taken = new Set<number>(),
+    items: number[] = [];
+  let secs = 0;
+  for (const { k } of order) {
+    const miss = firstMiss.get(k)!,
+      c = eb.ch[miss]!;
+    let from: number[];
+    if (ctx.sham) {
+      const other = Array.from({ length: eb.chapters }, (_, x) => x).filter((x) => x !== c);
+      from = eb.byCh[other[Math.floor(rng() * other.length)]!]!;
+    } else {
+      const sub = eb.bySub.get(k) ?? [];
+      from = sub.length < ERR_MIN_SUB ? eb.byCh[c]! : sub;
+    }
+    const pool = from.filter((i) => {
+      const q = eb.qid[i]!;
+      if (missed.has(q) || taken.has(i) || (ctx.available && !ctx.available(q))) return false;
+      const t = seen.last(q);
+      return t === undefined || t < avoid;
+    });
+    for (let x = pool.length - 1; x > 0; x--) {
+      const j = Math.floor(rng() * (x + 1));
+      [pool[x], pool[j]] = [pool[j]!, pool[x]!];
+    }
+    // never seen first (in random order), then the least recently seen
+    const ranked = pool
+      .map((i, n) => ({ i, n, t: seen.last(eb.qid[i]!) }))
+      .sort((x, y) => (x.t === undefined ? 0 : 1) - (y.t === undefined ? 0 : 1) || (x.t ?? 0) - (y.t ?? 0) || x.n - y.n)
+      .map((x) => x.i);
+    const pick: number[] = [];
+    const opp = ranked.find((i) => eb.ans[i] !== eb.ans[miss]);
+    if (opp !== undefined) pick.push(opp);
+    for (const i of ranked) {
+      if (pick.length >= ERR_PER_SUB) break;
+      if (!pick.includes(i)) pick.push(i);
+    }
+    const cost = pick.reduce((a, i) => a + secondsFor(eb, st, i), 0);
+    if (items.length && secs + cost > ERR_MINUTES * 60) break;
+    for (const i of pick) {
+      taken.add(i);
+      items.push(i);
+    }
+    secs += cost;
+  }
+  if (!items.length) return null;
+  return { id: 'errors', mode: 'w', items: items.map((i) => eb.qid[i]!), minutes: secs / 60, reason: 'errors', reasonKey: REASON_KEY.errors };
 }

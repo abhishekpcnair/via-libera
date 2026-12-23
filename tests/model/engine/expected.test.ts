@@ -45,7 +45,7 @@ describe('expected: E and the Poisson-binomial', () => {
 });
 
 describe('expected: range on the engine state', () => {
-  it('a new learner: lo ≤ mid ≤ hi, E near 30 × 0.2 floored at the guess', () => {
+  it('a new learner: lo ≤ mid ≤ hi, E near 30 × NEW_LEARNER_PWRONG (0.3) floored at the guess', () => {
     const E = eb(),
       st = initState(E),
       r = expected(E, st, { now: T0 }, seededRng(1), 60);

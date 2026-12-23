@@ -14,7 +14,7 @@ const plain = first((i) => !E.trap[i]),
   trapped = first((i) => !!E.trap[i]);
 
 describe('ability: start and P(correct)', () => {
-  it('a new learner has mean P(wrong) of about 0.2 over the bank', () => {
+  it('a new learner has mean P(wrong) of NEW_LEARNER_PWRONG (0.3) over the bank', () => {
     const a = initAbility(E);
     let w = 0;
     for (let i = 0; i < E.n; i++) w += 1 - pSkill(a, E, i);

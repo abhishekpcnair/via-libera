@@ -6,10 +6,13 @@
 // Learners run in child processes (one Vite loader each), one learner per job.
 // Usage: node tools/simulate.mjs [--n 50] [--days 30] [--seed-base 1000] [--sets gate,guess,stress,bar,goal,book]
 //          [--goal-n 30] [--book-n 30] [--raw raw.json] [--workers 8] [--opts '{"learnStep":0.3}'] [--select '{"reviewHi":0.3}'] [--ablation] [--json out.json]
-//          [--out-dir test-results] [--strict]
+//          [--out-dir test-results] [--strict] [--ablate errSiblings]
 //   --n: learners per persona (6 gate personas; default 50 = 300 learners)
 //   --out-dir: write gates.md (the report), gates.json, reliability.md and reliability.svg (reliability plot of P(correct))
 //   --strict: exit 1 when a row of the gate table fails (the release workflow uses it)
+//   --ablate errSiblings: only the D-57 paired ablation of the sibling error review on the gate personas: off (the
+//     re-ask), on, and the sham arm (siblings from another chapter), the same learners in each; writes
+//     ablation-errSiblings.md and .json to --out-dir
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -94,6 +97,7 @@ if (process.env.SIM_WORKER === '1') {
     BOOK_N = +arg('book-n', Math.min(N, 30)),
     WORKERS = Math.max(1, +arg('workers', Math.max(1, availableParallelism() - 2))),
     ABL = process.argv.includes('--ablation'),
+    ABLATE = arg('ablate', null),
     // engine options over the defaults, for tuning runs: --opts '{"learnStep":0.3}'
     OPTS = JSON.parse(arg('opts', '{}')),
     // selection settings over the defaults (select.ts TUNE): --select '{"reviewHi":0.3}'
@@ -105,7 +109,7 @@ if (process.env.SIM_WORKER === '1') {
     RAW_OUT = arg('raw', null);
 
   /** Run jobs over a pool of workers; resolves with the outputs in job order. */
-  async function runPool(jobs, opts) {
+  async function runPool(jobs, opts, select = SELECT) {
     const out = new Array(jobs.length);
     if (!jobs.length) return out;
     let next = 0,
@@ -120,7 +124,7 @@ if (process.env.SIM_WORKER === '1') {
       };
       for (let k = 0; k < n; k++) {
         const wk = fork(fileURLToPath(import.meta.url), [], {
-          env: { ...process.env, SIM_WORKER: '1', SIM_OPTS: opts ? JSON.stringify(opts) : '', SIM_SELECT: SELECT },
+          env: { ...process.env, SIM_WORKER: '1', SIM_OPTS: opts ? JSON.stringify(opts) : '', SIM_SELECT: select },
           serialization: 'advanced',
           stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
         });
@@ -152,6 +156,87 @@ if (process.env.SIM_WORKER === '1') {
   }
 
   const { vite, S, E, world } = await load();
+  if (ABLATE) {
+    try {
+      if (ABLATE !== 'errSiblings') throw new Error(`unknown --ablate ${ABLATE}`);
+      await ablateErrSiblings();
+    } finally {
+      await vite.close();
+    }
+    process.exit(process.exitCode ?? 0);
+  }
+
+  /** D-57: the paired ablation of the sibling error review, judged by its ship-gate table. */
+  async function ablateErrSiblings() {
+    const t0 = Date.now();
+    const base = SELECT ? JSON.parse(SELECT) : {};
+    const jobs = S.gateJobs({ n: N, base: BASE, sets: ['gate'], legacy: false });
+    const arms = {
+      off: { ...base, errSiblings: false, errSham: false },
+      on: { ...base, errSiblings: true, errSham: false },
+      sham: { ...base, errSiblings: true, errSham: true },
+    };
+    const out = {};
+    for (const [k, sel] of Object.entries(arms)) {
+      process.stderr.write(`arm ${k}\n`);
+      out[k] = (await runPool(jobs, Object.keys(OPTS).length ? { ...E.DEFAULT_OPTS, ...OPTS } : undefined, JSON.stringify(sel))).map((o) => o.row);
+    }
+    const f = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
+    const sg = (x, d = 3) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(d) : 'n/a');
+    const key = (r) => r.pid + ':' + r.seed;
+    const byKey = (rows) => new Map(rows.map((r) => [key(r), r]));
+    const off = byKey(out.off);
+    const paired = (arm) => out[arm].map((r) => ({ pid: r.pid, d: r.en.trueE - off.get(key(r)).en.trueE }));
+    const stats = (arm) => S.summarize(out[arm]);
+    const st = { off: stats('off'), on: stats('on'), sham: stats('sham') };
+    const dOn = paired('on'),
+      dSham = paired('sham');
+    const [mOn, loOn, hiOn] = S.bootstrapMean(dOn.map((x) => x.d), 2000, BASE);
+    const [mSh, loSh, hiSh] = S.bootstrapMean(dSham.map((x) => x.d), 2000, BASE + 1);
+    const per = S.GATE_PERSONAS.map((pid) => {
+      const a = S.bootstrapMean(dOn.filter((x) => x.pid === pid).map((x) => x.d), 2000, BASE + 2);
+      const b = S.bootstrapMean(dSham.filter((x) => x.pid === pid).map((x) => x.d), 2000, BASE + 3);
+      const E = (arm) => S.mean(out[arm].filter((r) => r.pid === pid).map((r) => r.en.trueE));
+      return { pid, off: E('off'), on: E('on'), sham: E('sham'), d: a, ds: b, worse: a[1] > 0 };
+    });
+    const worse = per.filter((p) => p.worse).length;
+    const slopeOk = (st.on.slope >= 0.8 && st.on.slope <= 1.2) || Math.abs(st.on.slope - 1) <= Math.abs(st.off.slope - 1);
+    const shamGain = hiSh < 0;
+    const rowsT = [
+      ['Mean paired difference in day-30 true E, on − off (95% bootstrap, 2,000)', `${sg(mOn)} (${sg(loOn)} to ${sg(hiOn)})`, '< 0, top of the interval < 0', mOn < 0 && hiOn < 0],
+      ['Gate personas significantly worse with it on', `${worse} of ${per.length}`, '0', worse === 0],
+      ['eceFirst, on − off', `${sg(st.on.eceFirst - st.off.eceFirst, 4)} (${f(st.on.eceFirst, 4)} vs ${f(st.off.eceFirst, 4)})`, '≤ +0.01', st.on.eceFirst - st.off.eceFirst <= 0.01],
+      ['Within-learner AUC, on − off', `${sg(st.on.aucWithin - st.off.aucWithin, 4)} (${f(st.on.aucWithin, 4)} vs ${f(st.off.aucWithin, 4)})`, '≥ −0.01', st.on.aucWithin - st.off.aucWithin >= -0.01],
+      ['Calibration slope with it on', `${f(st.on.slope)} (off ${f(st.off.slope)})`, '0.8–1.2, or no farther from 1 than off', slopeOk],
+      ['Sham arm (siblings from another chapter), sham − off', `${sg(mSh)} (${sg(loSh)} to ${sg(hiSh)})`, 'no gain (top of the interval ≥ 0), else the gate is void', !shamGain],
+    ];
+    const L = [];
+    L.push(`## Ablation: sibling error review (TUNE.errSiblings, D-57)`);
+    L.push('');
+    L.push(`Seed base ${BASE}, ${N} learners per gate persona (${out.off.length} paired), ${DAYS} days. Off: the mock's missed statements re-asked (today's app). On: 3 new statements per missed subtopic after a mock and after a practice block with errors. Sham: the same review from a random other chapter.`);
+    L.push('');
+    L.push('| Persona | true E off | on | sham | on − off (95%) | sham − off (95%) |');
+    L.push('|---|---|---|---|---|---|');
+    for (const p of per) L.push(`| ${p.pid} | ${f(p.off)} | ${f(p.on)} | ${f(p.sham)} | ${sg(p.d[0])} (${sg(p.d[1])} to ${sg(p.d[2])}) | ${sg(p.ds[0])} (${sg(p.ds[1])} to ${sg(p.ds[2])}) |`);
+    L.push('');
+    L.push('| Ship-gate row | Value | Limit | Result |');
+    L.push('|---|---|---|---|');
+    for (const [n, v, lim, ok] of rowsT) L.push(`| ${n} | ${v} | ${lim} | ${ok ? 'pass' : 'FAIL'} |`);
+    L.push('');
+    for (const k of ['off', 'on', 'sham'])
+      L.push(`${k}: ECE ${f(st[k].ece, 4)}, eceFirst ${f(st[k].eceFirst, 4)}, AUC ${f(st[k].aucWithin, 4)}, slope ${f(st[k].slope)}, E − true E d10/20/30 ${[10, 20, 30].map((d) => sg(st[k].bias[d], 2)).join(' / ')}, MAE d10-30 ${f(st[k].maeTruth)}, minutes ${f(S.mean(out[k].map((r) => r.en.minutes)), 0)}, review sessions ${f(S.mean(out[k].map((r) => r.en.errReview?.sessions ?? 0)), 1)} with ${f(S.mean(out[k].map((r) => r.en.errReview?.items ?? 0)), 0)} statements per learner.`);
+    L.push('');
+    L.push(`The release gate rows with it on come from a full run with --select '{"errSiblings":true}'.`);
+    const md = L.join('\n');
+    console.log(md);
+    if (OUT_DIR) {
+      mkdirSync(OUT_DIR, { recursive: true });
+      writeFileSync(join(OUT_DIR, 'ablation-errSiblings.md'), md + '\n');
+      writeFileSync(join(OUT_DIR, 'ablation-errSiblings.json'), JSON.stringify({ base: BASE, n: N, days: DAYS, mean: [mOn, loOn, hiOn], sham: [mSh, loSh, hiSh], per, rows: rowsT, stats: { off: { ...st.off, reliability: undefined }, on: { ...st.on, reliability: undefined }, sham: { ...st.sham, reliability: undefined } } }, null, 1));
+    }
+    console.error(`total ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+
   try {
     const t0 = Date.now();
     const jobs = S.gateJobs({ n: N, base: BASE, goalN: GOAL_N, bookN: BOOK_N, sets: SETS });

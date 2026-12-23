@@ -1,6 +1,9 @@
-// buildPlan invariants (ruling #12, D-57): nothing answered today is in today's plan (D-56); more below in E5.
+// Engine invariants (ruling #12, D-57): nothing answered today is in today's plan (D-56); the error review asks only
+// new statements of the missed rules (D-57).
 import { describe, expect, it } from 'vitest';
-import { buildPlan, dayOf, nextCheckItem, replay, seededRng, type EngineState, type Ev } from '../../../src/model/engine';
+import {
+  AVOID_DAYS, buildPlan, dayOf, ERR_MIN_SUB, ERR_MINUTES, ERR_PER_SUB, ERR_SUBS, errorReview, nextCheckItem, replay, seededRng, type EngineState, type Ev,
+} from '../../../src/model/engine';
 import { clockAt, DAY, eb, T0, TZ } from './fixture';
 
 const E = eb();
@@ -64,5 +67,65 @@ describe('buildPlan: nothing answered today is in today\u2019s plan (D-56)', () 
     expect(dayOf(later.now, later)).not.toBe(dayOf(tMiss, later));
     const next = buildPlan(E, st, { minutes: 120, checkState: 'done', mockGap: Infinity, available: only }, later, seededRng(1));
     expect(next.blocks.filter((b) => b.mode === 'r').flatMap((b) => b.items)).toContain(q);
+  });
+});
+
+describe('errorReview invariants (D-57, ruling #4)', () => {
+  const run = (seed: number, sham = false) => {
+    const evs = history(seed, 6);
+    const st = replay(E, evs, TZ);
+    const now = evs[evs.length - 1]!.ts + 60000;
+    const r = seededRng(seed);
+    // a mock's worth of misses from different chapters
+    const missed = Array.from({ length: 8 }, () => E.qid[Math.floor(r() * E.n)]!);
+    const b = errorReview(E, st, { missed, sham }, { now }, seededRng(seed + 1));
+    return { st, now, missed, b };
+  };
+  for (const seed of [41, 42, 43, 44]) {
+    it(`new statements of the missed rules only, at most 5 subtopics, one opposite answer each (seed ${seed})`, () => {
+      const { st, now, missed, b } = run(seed);
+      expect(b).not.toBeNull();
+      expect(b!.mode).toBe('w');
+      expect(b!.reason).toBe('errors');
+      const items = b!.items;
+      expect(new Set(items).size).toBe(items.length);
+      expect(items.filter((q) => missed.includes(q))).toEqual([]);
+      for (const q of items) {
+        const last = st.items.get(q)?.last;
+        if (last) expect(now - last).toBeGreaterThanOrEqual(AVOID_DAYS * DAY);
+      }
+      // every item belongs to a missed subtopic, or to its chapter when the subtopic is small
+      const subs = new Map<string, number>();
+      for (const q of missed) subs.set(E.key[E.idx.get(q)!]!, E.idx.get(q)!);
+      const groups = new Map<string, number[]>();
+      for (const q of items) {
+        const i = E.idx.get(q)!;
+        const k = [...subs.keys()].find((s) => s === E.key[i]) ?? [...subs.keys()].find((s) => (E.bySub.get(s)?.length ?? 0) < ERR_MIN_SUB && +s.split(':')[0]! === E.ch[i]);
+        expect(k, `item ${q} is not on a missed rule`).toBeDefined();
+        groups.set(k!, [...(groups.get(k!) ?? []), i]);
+      }
+      expect(groups.size).toBeLessThanOrEqual(ERR_SUBS);
+      for (const [k, l] of groups) {
+        expect(l.length).toBeLessThanOrEqual(ERR_PER_SUB);
+        if (l.length >= 2) expect(l.some((i) => E.ans[i] !== E.ans[subs.get(k)!]), `subtopic ${k} has no opposite answer`).toBe(true);
+      }
+      expect(b!.minutes).toBeLessThanOrEqual(ERR_MINUTES + 2);
+    });
+  }
+  it('the sham arm draws from other chapters', () => {
+    const { missed, b } = run(45, true);
+    const chs = new Set(missed.map((q) => E.ch[E.idx.get(q)!]));
+    expect(b!.items.some((q) => !chs.has(E.ch[E.idx.get(q)!]!))).toBe(true);
+  });
+  it('a subtopic missed in 2 of the last 5 mocks goes first', () => {
+    const { st, now, missed } = run(46);
+    const last = E.key[E.idx.get(missed[missed.length - 1]!)!]!;
+    const b = errorReview(E, st, { missed, pastMissedSubs: [[last], [], [last]] }, { now }, seededRng(1))!;
+    const first = E.idx.get(b.items[0]!)!;
+    expect(E.key[first] === last || (E.bySub.get(last)!.length < ERR_MIN_SUB && E.ch[first] === +last.split(':')[0]!)).toBe(true);
+  });
+  it('nothing missed: no review', () => {
+    const st = replay(E, history(47, 2), TZ);
+    expect(errorReview(E, st, { missed: [] }, { now: T0 + 3 * DAY }, seededRng(1))).toBeNull();
   });
 });

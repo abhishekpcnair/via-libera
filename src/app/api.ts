@@ -75,7 +75,7 @@ export interface Prefs {
 }
 
 /** One reason sentence per code (i18n key `reason.<code>`). */
-export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading';
+export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading' | 'errors';
 
 export interface StatementView {
   qid: string;
@@ -647,7 +647,7 @@ function topicName(ch: number): string {
   return String(c.name);
 }
 
-const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading']);
+const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading', 'errors']);
 
 /**
  * A session belongs to a plan step only when the step id matches and it holds the step's own statements. Step ids

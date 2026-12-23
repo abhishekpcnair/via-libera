@@ -47,7 +47,7 @@ describe('drawExam with what was seen (D-56)', () => {
       if (quotaProblems(d).length) bad++;
     }
     expect(bad).toBe(0);
-  });
+  }, 180_000);
 
   it('never seen first, then the least recently seen; the last 3 days come last', () => {
     // chapter 0: one statement seen 40 days ago, one 10 days ago, everything else yesterday

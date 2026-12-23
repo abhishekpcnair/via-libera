@@ -11,7 +11,7 @@
 //   near the bar: strong learner, 45 minutes (engine ≥ port, DEF-14; "Book the exam")
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
-  applyEvent, bookTheExam, bookingMocks, createEngine, dailyTarget, drawExam, expected, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
+  applyEvent, bookTheExam, bookingMocks, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
   planGoal, retentionGap, seededRng, dayOf, DAY_MS, FRESH_DAYS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
@@ -267,6 +267,8 @@ export interface RunResult {
   chapters?: number[];
   /** per mock taken: the share of its statements not answered in the FRESH_DAYS before it (D-56, report only) */
   fresh?: number[];
+  /** error review (D-57): sessions run and statements asked in them */
+  errReview?: { sessions: number; items: number };
   debug?: { st: EngineState; truth: Truth };
 }
 
@@ -294,6 +296,8 @@ export interface RunOpts {
   noLegacy?: boolean;
   /** look for "Book the exam" at the end of each day */
   book?: boolean;
+  /** control (D-57): a random planner, statements drawn at random from the bank instead of the engine's plan */
+  randomPlan?: boolean;
   debug?: boolean;
 }
 /** Checkpoints for the E gates: days 1, 2 and 5 (early, DEF-08) and 10, 20, 30 (the v0.2 gate). */
@@ -356,12 +360,41 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
     (res.chapters = res.chapters || new Array(eb.chapters).fill(0))[eb.ch[i]!]++;
     if (curDay < horizon) res.answers++; // minutes and answers compare the policies over the same days
     usedMs += a.ms;
+    lastOk = a.ok;
     return a.ms + 2000;
   };
+  let lastOk: 0 | 1 = 0;
+  /** subtopics missed in each mock so far (TestRow.missedSubs, D-56) */
+  const mockMissed: string[][] = [];
+  /** The error review after a mock or a practice block with errors (D-57). With TUNE.errSiblings off the app re-asks
+   *  the missed statements of a mock (startMockReview) and nothing follows a practice block. */
+  const review = (wrong: string[], afterMock: boolean, sid: string): void => {
+    if (!wrong.length || usedMs >= budget) return;
+    let items: string[] = [],
+      mode = 'w';
+    if (TUNE.errSiblings) {
+      const b = errorReview(eb, st, { missed: wrong, pastMissedSubs: mockMissed.slice(0, afterMock ? -1 : undefined), sham: TUNE.errSham }, { now: t }, rng);
+      if (b) items = b.items;
+    } else if (afterMock) {
+      items = wrong;
+      mode = 'r';
+    }
+    if (!items.length) return;
+    const er = res.errReview || (res.errReview = { sessions: 0, items: 0 });
+    er.sessions++;
+    for (const q of items) {
+      if (usedMs >= budget) break;
+      t += ask(q, mode, t, sid + 'e');
+      er.items++;
+    }
+  };
+  let budget = 0,
+    t = T0;
   for (let d = 0; d < days; d++) {
     const dayStart = T0 + d * DAY_MS;
     const budgetMs = sched[d]! * 60000;
-    let t = dayStart;
+    budget = budgetMs;
+    t = dayStart;
     const sid = 's' + d;
     usedMs = 0;
     curDay = d;
@@ -394,7 +427,9 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
     while (usedMs < budgetMs && guard++ < 6) {
       const lastE = st.series.length ? st.series[st.series.length - 1]![1] : 6;
       // the plan comes from the facade (engine.plan), the same call the store makes, so the gates test the shipped path
-      const plan = eng.plan(st, { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2 }, { now: t, tzOffsetMin: 0 });
+      const plan = ro.randomPlan
+        ? { blocks: [{ mode: 'w', items: Array.from({ length: 40 }, () => eb.qid[Math.floor(rng() * eb.n)]!), exam: undefined }] }
+        : eng.plan(st, { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2 }, { now: t, tzOffsetMin: 0 });
       let any = false;
       for (const b of plan.blocks) {
         if (usedMs >= budgetMs) break;
@@ -403,11 +438,18 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
           const cut = t - FRESH_DAYS * DAY_MS;
           (res.fresh = res.fresh || []).push(b.items.filter((q) => !((st.items.get(q)?.last ?? -Infinity) >= cut)).length / b.items.length);
         }
+        const wrong: string[] = [];
         for (const q of b.items) {
           if (!b.exam && usedMs >= budgetMs) break;
           t += ask(q, b.mode, t, b.exam ? 'mock' + d : sid);
+          if (!lastOk) wrong.push(q);
           any = true;
         }
+        if (ro.randomPlan) continue;
+        if (b.exam) {
+          mockMissed.push([...new Set(wrong.map((q) => eb.key[eb.idx.get(q)!]!))]);
+          review(wrong, true, 'mock' + d);
+        } else if ((b.mode === 'w' || b.mode === 'f') && TUNE.errPractice) review(wrong, false, sid);
       }
       if (!any) break;
     }
@@ -578,6 +620,75 @@ export function reliability(preds: Pred[], bins = 10): ReliabilityBin[] {
     b.observed = b.n ? b.observed / b.n : NaN;
   }
   return out;
+}
+/** Area under the ROC curve of p against y (ties count half); NaN without both outcomes. */
+export function auc(preds: Pred[], key: (x: Pred) => number = (x) => x.p): number {
+  const s = preds.map((x) => ({ v: key(x), y: x.y })).sort((a, b) => a.v - b.v);
+  const pos = s.filter((x) => x.y).length,
+    neg = s.length - pos;
+  if (!pos || !neg) return NaN;
+  let rankSum = 0;
+  for (let i = 0; i < s.length; ) {
+    let j = i;
+    while (j < s.length && s[j]!.v === s[i]!.v) j++;
+    const r = (i + 1 + j) / 2;
+    for (let k = i; k < j; k++) if (s[k]!.y) rankSum += r;
+    i = j;
+  }
+  return (rankSum - (pos * (pos + 1)) / 2) / (pos * neg);
+}
+/** Within-learner AUC (D-57): the AUC of each learner's own answers, averaged over learners. It asks whether the
+ *  engine ranks one learner's statements, which a running accuracy (one number per learner at a time) cannot. */
+export function aucWithin(perLearner: Pred[][], key?: (x: Pred) => number): number {
+  return mean(perLearner.map((ps) => auc(ps, key)).filter(Number.isFinite));
+}
+/** Calibration slope: the logistic regression y ~ a + b·logit(p) (Newton steps); 1 is calibrated, < 1 overconfident. */
+export function calSlope(preds: Pred[]): number {
+  if (preds.length < 10) return NaN;
+  const x = preds.map((q) => {
+    const p = Math.min(1 - 1e-6, Math.max(1e-6, q.p));
+    return Math.log(p / (1 - p));
+  });
+  let a = 0,
+    b = 1;
+  for (let it = 0; it < 25; it++) {
+    let g0 = 0,
+      g1 = 0,
+      h00 = 0,
+      h01 = 0,
+      h11 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const m = 1 / (1 + Math.exp(-(a + b * x[i]!))),
+        r = preds[i]!.y - m,
+        w = m * (1 - m);
+      g0 += r;
+      g1 += r * x[i]!;
+      h00 += w;
+      h01 += w * x[i]!;
+      h11 += w * x[i]! * x[i]!;
+    }
+    const det = h00 * h11 - h01 * h01;
+    if (!(Math.abs(det) > 1e-12)) break;
+    const da = (h11 * g0 - h01 * g1) / det,
+      db = (h00 * g1 - h01 * g0) / det;
+    a += da;
+    b += db;
+    if (Math.abs(da) + Math.abs(db) < 1e-9) break;
+  }
+  return b;
+}
+/** Paired bootstrap of the mean difference: mean and 95% percentile interval over `reps` resamples. */
+export function bootstrapMean(d: number[], reps = 2000, seed = 1): [number, number, number] {
+  if (!d.length) return [NaN, NaN, NaN];
+  const r = seededRng(seed),
+    ms: number[] = [];
+  for (let k = 0; k < reps; k++) {
+    let t = 0;
+    for (let i = 0; i < d.length; i++) t += d[Math.floor(r() * d.length)]!;
+    ms.push(t / d.length);
+  }
+  ms.sort((a, b) => a - b);
+  return [mean(d), ms[Math.floor(0.025 * reps)]!, ms[Math.min(reps - 1, Math.floor(0.975 * reps))]!];
 }
 export function logLoss(preds: Pred[]): number {
   return preds.reduce((a, x) => a - Math.log(x.y ? Math.max(1e-6, x.p) : Math.max(1e-6, 1 - x.p)), 0) / Math.max(1, preds.length);
@@ -943,6 +1054,13 @@ export interface SetStats {
   resultMae: number;
   resultBias: number;
   resultCover: number;
+  /** D-57 measures (report only): within-learner AUC of P(correct) and of the running accuracy, the calibration
+   *  slope, the ECE on first answers to a statement, and E − true E at days 10, 20 and 30 */
+  aucWithin: number;
+  aucRunning: number;
+  slope: number;
+  eceFirst: number;
+  bias: Record<number, number>;
 }
 export interface GateReport extends SetStats {
   perPersona: PersonaRow[];
@@ -1002,6 +1120,11 @@ function setStats(rows: CohortRow[]): SetStats {
     resultMae: mean(res.map((x) => Math.abs(x.E - x.trueE))),
     resultBias: mean(res.map((x) => x.E - x.trueE)),
     resultCover: res.filter((x) => x.trueE >= x.lo && x.trueE <= x.hi).length / Math.max(1, res.length),
+    aucWithin: aucWithin(rows.map((r) => r.en.preds)),
+    aucRunning: aucWithin(rows.map((r) => r.en.preds), (x) => x.base ?? 0.5),
+    slope: calSlope(preds),
+    eceFirst: ece(preds.filter((p) => p.first)),
+    bias: Object.fromEntries([10, 20, 30].map((d) => [d, mean(cps.filter((c) => c.day === d).map((c) => c.E - c.trueE))])),
   };
 }
 export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: (RunResult['book'] | null)[] } = {}): GateReport {
@@ -1118,6 +1241,9 @@ export function formatReport(r: GateReport): string {
   if (r.stressMs) row(`${STRESS_N} answers: ms per call, measured alone`, Object.entries(r.stressMs).map(([k, v]) => `${k} ${f(v, 0)}`).join(', '), `< ${STRESS_LIMIT_MS}`, Object.values(r.stressMs).every((v) => v < STRESS_LIMIT_MS));
   L.push('');
   L.push(`Engine wins per learner: ${f(r.winShare * 100, 0)}%. Cohort goal cases ${r.goal.cases}, truly unreachable ${r.goal.trulyUnreachable}, flagged ${r.goal.flagged}.`);
+  L.push(
+    `Ranking and calibration (D-57, report only): within-learner AUC ${f(r.aucWithin)} (running accuracy ${f(r.aucRunning)}), calibration slope ${f(r.slope)}, ECE on first answers ${f(r.eceFirst, 4)}, E − true E at days 10 / 20 / 30 ${[10, 20, 30].map((d) => sgn(r.bias[d] ?? NaN)).join(' / ')}.`,
+  );
   {
     const ps = [...r.perPersona, ...(r.bar || []), ...(r.guess?.perPersona || []), ...(r.stress?.perPersona || [])];
     L.push(`Mock freshness (mean share of a mock's 30 statements not answered in the 14 days before it, D-56, report only): ${ps.map((p) => `${p.pid} ${f(p.fresh, 2)}`).join(', ')}.`);

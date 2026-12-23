@@ -92,6 +92,7 @@
   "reason.rules": "Rileggi le regole.",
   "reason.checkStart": "Mostra a che punto sei, così il piano è su misura.",
   "reason.check": "Finisci il test iniziale per un piano migliore.",
+  "reason.errors": "Stesse regole degli errori, domande nuove.",
   "error.title": "Qualcosa non ha funzionato.",
   "error.safe": "I tuoi progressi sono al sicuro.",
   "error.copy": "Copia i dettagli",
