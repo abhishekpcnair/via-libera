@@ -63,6 +63,8 @@ vi.mock('../../src/app/api', () => ({
   figuresReady: m.figuresReady,
   getMockDebrief: m.getMockDebrief,
   startMockReview: m.startMockReview,
+  errorReviewOn: () => false,
+  startErrorReview: vi.fn(),
   getWordHelp: m.getWordHelp,
   setWordSaved: m.setWordSaved,
   wordUnits: (text: string) =>
@@ -564,8 +566,8 @@ describe('Today', () => {
 
 // ---------------- Session ----------------
 
-function answerResult(correct: boolean, answerTrue: boolean, extra: { why?: string | null; meaning?: string | null; saved?: Promise<void> } = {}) {
-  return { correct, answerTrue, why: extra.why ?? null, meaning: extra.meaning ?? null, saved: extra.saved ?? Promise.resolve() };
+function answerResult(correct: boolean, answerTrue: boolean, extra: { why?: string | null; meaning?: string | null; saved?: Promise<void>; sameRule?: unknown } = {}) {
+  return { correct, answerTrue, why: extra.why ?? null, meaning: extra.meaning ?? null, sameRule: extra.sameRule ?? null, saved: extra.saved ?? Promise.resolve() };
 }
 
 describe('Session (practice)', () => {
@@ -609,6 +611,40 @@ describe('Session (practice)', () => {
     expect(screen.getByText('Explanation written for this app. The official answer is above.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('1 of 3')).toBeTruthy(); // still on statement 1 until Next
+  });
+
+  it('a wrong answer with a true statement on the same rule: the card under the Why, Italian, VERO (D-56)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView());
+    m.answer.mockReturnValue(
+      answerResult(false, false, {
+        why: 'Il giallo indica di fermarsi.',
+        sameRule: { item: { qid: 'q9', text: 'Con il giallo ci si deve fermare.', figure: null, chapter: 4 }, meaning: 'On amber you must stop.' },
+      }),
+    );
+    render(<Session />);
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    const card = document.querySelector('[data-same-rule]') as HTMLElement;
+    expect(card).toBeTruthy();
+    expect(within(card).getByText('True, on the same rule')).toBeTruthy();
+    expect(within(card).getByText('Con il giallo ci si deve fermare.').getAttribute('lang')).toBe('it');
+    expect(within(card).getByText('VERO').getAttribute('lang')).toBe('it');
+    expect(within(card).getByText('On amber you must stop.').getAttribute('lang')).toBe('en');
+    // a reading, not a question: no answer buttons in it
+    expect(within(card).queryByRole('button', { name: 'VERO' })).toBeNull();
+  });
+
+  it('the error review shows the rule card before a rule\'s first statement only (D-57)', async () => {
+    m.getLatestOpenSession.mockReturnValue(
+      sessionView({ reason: 'errors', rules: [{ title: 'Semafori', lines: ['Il giallo vuol dire fermarsi.'] }, null, null] }),
+    );
+    render(<Session />);
+    await flush();
+    const rule = screen.getByRole('complementary', { name: 'The rule' });
+    expect(within(rule).getByText('Semafori')).toBeTruthy();
+    expect(within(rule).getByText('Il giallo vuol dire fermarsi.')).toBeTruthy();
+    expect(screen.getByText('Same rules as your mistakes, new questions.')).toBeTruthy();
   });
 
   it('a right answer folds Why; EN users also get the English meaning', async () => {

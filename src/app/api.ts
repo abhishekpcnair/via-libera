@@ -23,6 +23,8 @@ import {
   daysFrom,
   drawExam,
   errorDist,
+  errorReview,
+  TUNE,
   hash32,
   meanSeconds,
   farMargin,
@@ -144,6 +146,16 @@ export interface SessionView {
   startedAt: number;
   /** Mock only: the clock ends here (ms since epoch). */
   deadline: number | null;
+  /** Error review (D-57): per item, the rule card shown before it (the first item of each missed rule), else null. */
+  rules: (RuleCardView | null)[] | null;
+}
+
+/** The rule of a missed subtopic, shown before its new statements in the error review (D-57). */
+export interface RuleCardView {
+  /** the topic name, or the Italian rule note's title in Italian */
+  title: string;
+  /** the Why of the missed statements of this rule, in the interface language (at most 2) */
+  lines: string[];
 }
 
 export interface AnswerInput {
@@ -362,7 +374,11 @@ export interface MockMark {
 }
 
 interface Live {
-  row: SessionRow & { kind: SessionKind; qids: string[]; stepId?: string | null; deadline?: number | null; modes?: string[]; mockLog?: (MockMark | null)[]; timed?: boolean };
+  row: SessionRow & {
+    kind: SessionKind; qids: string[]; stepId?: string | null; deadline?: number | null; modes?: string[]; mockLog?: (MockMark | null)[]; timed?: boolean;
+    /** error review (D-57): the rule card before each missed rule's first statement */
+    rules?: (RuleCardView | null)[];
+  };
   answers: (Choice | null)[];
   events: EventRow[];
   writing: Promise<void>;
@@ -869,13 +885,14 @@ function view(l: Live): SessionView {
     id: r.id,
     kind: r.kind,
     stepId: r.stepId ?? null,
-    reason: r.kind === 'check' ? 'check' : r.kind === 'mock' ? 'mock' : step ? step.reason : null,
+    reason: r.kind === 'check' ? 'check' : r.kind === 'mock' ? 'mock' : r.rules ? 'errors' : step ? step.reason : null,
     topic: step?.ch != null ? topicName(step.ch) : null,
     weight: step?.ch != null ? (B.quota[step.ch] ?? null) : null,
     items: r.qids.map((q) => stmt(qiOf(q))),
     answers: l.answers.slice(),
     startedAt: r.start,
     deadline: r.deadline ?? null,
+    rules: r.rules ?? null,
   };
 }
 
@@ -902,7 +919,7 @@ function syncMemory(l: Live) {
   events = events.filter((e) => e.sid !== l.row.id).concat(l.events);
 }
 
-async function openLive(kind: SessionKind, qids: string[], modes: string[], extra: { stepId?: string | null; deadline?: number | null }): Promise<Live> {
+async function openLive(kind: SessionKind, qids: string[], modes: string[], extra: { stepId?: string | null; deadline?: number | null; rules?: (RuleCardView | null)[] }): Promise<Live> {
   const now = Date.now();
   const id = newId(kind);
   const l: Live = {
@@ -1502,6 +1519,60 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
       weakest = { chapter, name: topicName(chapter), errors: n };
   }
   return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed };
+}
+
+/** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57). */
+export function errorReviewOn(): boolean {
+  return TUNE.errSiblings;
+}
+
+/**
+ * The error review (D-57, ruling #4): after a mock or a practice session with errors, 3 new statements for each missed
+ * rule (at most 5 rules, about 12 minutes), each rule's card first. Only with TUNE.errSiblings on; otherwise the mock
+ * keeps its re-ask (startMockReview).
+ */
+export async function startErrorReview(from: { mockId: string } | { sessionId: string }): Promise<SessionView> {
+  const e = need(eng);
+  let missed: string[];
+  if ('mockId' in from) {
+    const d = await getMockDebrief(from.mockId);
+    missed = d ? d.wrong.map((w) => w.item.qid) : [];
+  } else {
+    const l = live.get(from.sessionId);
+    const evs = l ? l.events : events.filter((x) => x.sid === from.sessionId);
+    missed = evs.filter((x) => x.ok === 0).map((x) => x.qid);
+  }
+  if (!missed.length) throw new Error('nothing to review');
+  const past = tests.filter((x) => Array.isArray(x.missedSubs)).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-5).map((x) => x.missedSubs as string[]);
+  const shown = shownToday();
+  const b = errorReview(e.eb, engState(), { missed, pastMissedSubs: past, available: (q) => !shown.has(q), seen: shownAt }, { now: Date.now() }, Math.random);
+  if (!b) throw new Error('no new statements for these rules');
+  const rules = ruleCards(b.items, missed);
+  return view(await openLive('practice', b.items, b.items.map(() => 'w'), { rules }));
+}
+
+/** The rule card before the first statement of each missed rule: the Why of the missed statements (D-57). In Italian
+ *  the title is the chapter's first Italian rule note, when there is one. */
+function ruleCards(items: string[], missed: string[]): (RuleCardView | null)[] {
+  const eb = need(eng).eb;
+  const help = pack();
+  const notes = getLang() === 'it' ? help?.notes : null;
+  const keyOf = (q: string) => eb.key[eb.idx.get(q) ?? -1];
+  const chOf = (q: string) => eb.ch[eb.idx.get(q) ?? -1];
+  const done = new Set<string>();
+  return items.map((q) => {
+    const k = keyOf(q);
+    const c = chOf(q);
+    const group = missed.filter((m) => keyOf(m) === k || (k !== undefined && (eb.bySub.get(k)?.length ?? 0) < 4 && chOf(m) === c));
+    const gk = group.length ? String(keyOf(group[0]!)) : String(k);
+    if (done.has(gk)) return null;
+    done.add(gk);
+    const note = c !== undefined ? (notes?.rules ?? []).find((r) => r.ch?.includes(c)) : undefined;
+    return {
+      title: note?.title ?? (c !== undefined ? topicName(c) : ''),
+      lines: group.map((m) => help?.why[m]).filter((x): x is string => !!x).slice(0, 2),
+    };
+  });
 }
 
 /** Open a practice session on the wrong and blank statements of a handed-in mock ("Practise these 6"). */

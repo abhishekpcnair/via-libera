@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   getTimedOutMock: vi.fn(),
   getMockDebrief: vi.fn(),
   startMockReview: vi.fn(),
+  errorReviewOn: vi.fn(() => false),
+  startErrorReview: vi.fn(),
 }));
 
 vi.mock('../../src/app/api', () => ({
@@ -24,6 +26,8 @@ vi.mock('../../src/app/api', () => ({
   getTimedOutMock: h.getTimedOutMock,
   getMockDebrief: h.getMockDebrief,
   startMockReview: h.startMockReview,
+  errorReviewOn: h.errorReviewOn,
+  startErrorReview: h.startErrorReview,
   figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
 }));
 
@@ -340,6 +344,21 @@ describe('Debrief', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Practise these 2' }));
     await waitFor(() => expect(h.startMockReview).toHaveBeenCalledWith('mock-1'));
     await waitFor(() => expect(location.hash).toBe('#/session'));
+  });
+
+  it('with the error review on (D-57): "Practise the rules you missed" opens it instead of the re-ask', async () => {
+    h.errorReviewOn.mockReturnValue(true);
+    try {
+      h.getMockDebrief.mockResolvedValue(debrief());
+      h.startErrorReview.mockResolvedValue({ id: 'practice-2' });
+      render(<Debrief />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Practise the rules you missed' }));
+      await waitFor(() => expect(h.startErrorReview).toHaveBeenCalledWith({ mockId: 'mock-1' }));
+      expect(h.startMockReview).not.toHaveBeenCalledWith('mock-1');
+      await waitFor(() => expect(location.hash).toBe('#/session'));
+    } finally {
+      h.errorReviewOn.mockReturnValue(false);
+    }
   });
 
   it('says Non superato in Italian with the exam term once', async () => {

@@ -116,3 +116,26 @@
   height: 24px;
   width: 60%;
 }
+
+/* the end card's actions: the error review (D-57) first when it is offered */
+.endActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* the rule card before a missed rule's new statements (D-57): help, so the blue rule on the left */
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-1) 0 var(--s-1) var(--s-4);
+  border-left: 3px solid var(--blu);
+  line-height: var(--lh-read);
+}
+
+.ruleTitle {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--blu);
+}

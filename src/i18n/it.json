@@ -160,6 +160,8 @@
   "mock.weakest": "La maggior parte degli errori era in: {topic}.",
   "mock.practise_one": "Esercitati su questa",
   "mock.practise_other": "Esercitati su queste {count}",
+  "errors.practise": "Ripassa le regole che hai sbagliato",
+  "errors.rule": "La regola",
   "mock.backToday": "Torna a Oggi",
   "mock.noDebrief": "Non c'è ancora nessuna simulazione da mostrare.",
   "mock.debriefError": "Il risultato della simulazione non si è caricato.",

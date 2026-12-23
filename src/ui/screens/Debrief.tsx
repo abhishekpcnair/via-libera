@@ -2,7 +2,7 @@
 // the fixed "aim for 2" line, the wrong and blank statements with the right answer and Why folded,
 // one line on the weakest topic, and one next step.
 import { useEffect, useState } from 'react';
-import { getMockDebrief, startMockReview, type MockDebriefView } from '../../app/api';
+import { errorReviewOn, getMockDebrief, startErrorReview, startMockReview, type MockDebriefView } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
@@ -151,7 +151,8 @@ export function Debrief() {
   const practise = async (id: string) => {
     setBusy(true);
     try {
-      await startMockReview(id);
+      // with the error review on (D-57) the missed rules come back on new statements, else the missed ones again
+      await (errorReviewOn() ? startErrorReview({ mockId: id }) : startMockReview(id));
       go('/session');
     } catch (e) {
       setBusy(false);
@@ -212,7 +213,7 @@ export function Debrief() {
           <div className={styles.actions}>
             {state.d.wrong.length > 0 ? (
               <Button variant="filled" disabled={busy} onClick={() => void practise(state.d.id)}>
-                {t('mock.practise', { count: state.d.wrong.length })}
+                {errorReviewOn() ? t('errors.practise') : t('mock.practise', { count: state.d.wrong.length })}
               </Button>
             ) : (
               <Button variant="filled" onClick={() => go('/today')}>

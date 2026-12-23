@@ -160,6 +160,8 @@
   "mock.weakest": "Most of your errors were in: {topic}.",
   "mock.practise_one": "Practise this one",
   "mock.practise_other": "Practise these {count}",
+  "errors.practise": "Practise the rules you missed",
+  "errors.rule": "The rule",
   "mock.backToday": "Back to today",
   "mock.noDebrief": "There is no mock to show yet.",
   "mock.debriefError": "The mock result did not load.",

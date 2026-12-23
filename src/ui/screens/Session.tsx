@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   api,
+  errorReviewOn,
   ISSUES_URL,
   getLatestOpenSession,
   getSessionView,
@@ -11,8 +12,10 @@ import {
   hideWhy,
   isWhyHidden,
   openExternal,
+  startErrorReview,
   wordUnits,
   type Choice,
+  type RuleCardView,
   type SameRuleView,
   type SessionSummary,
   type SessionView,
@@ -169,6 +172,19 @@ function initial(): { load: Load; index: number } {
   return { load: { state: 'ready', view: v }, index: at };
 }
 
+/** The rule of a missed subtopic, before its first new statement in the error review (D-57). */
+function RuleCard({ r }: { r: RuleCardView }) {
+  const { t } = useT();
+  return (
+    <aside className={styles.rule} aria-label={t('errors.rule')} data-rule-card>
+      <h2 className={styles.ruleTitle}>{r.title}</h2>
+      {r.lines.map((x, i) => (
+        <p key={i}>{x}</p>
+      ))}
+    </aside>
+  );
+}
+
 export function Session() {
   const { t, lang } = useT();
   useSyncExternalStore(api.subscribe, api.version);
@@ -311,8 +327,34 @@ export function Session() {
       <Page title="screen.session" strip>
         <Card>
           <p className={styles.endLine}>{t('daily.session.end', { done: summary.answered, right: summary.correct })}</p>
-          <div>
-            <Button ref={endRef} variant="filled" onClick={() => go('/today')}>
+          <div className={styles.endActions}>
+            {/* the error review (D-57), only when it is on and the session had errors; never after an error review */}
+            {errorReviewOn() && load.view && load.view.reason !== 'errors' && summary.correct < summary.answered && (
+              <Button
+                variant="filled"
+                onClick={() =>
+                  void startErrorReview({ sessionId: load.view!.id }).then(
+                    (v) => {
+                      // the same screen goes on with the new session
+                      try {
+                        sessionStorage.setItem(ACTIVE_KEY, v.id);
+                      } catch {
+                        /* private mode */
+                      }
+                      moved.current = true;
+                      setChosen(null);
+                      setShown(null);
+                      setIndex(0);
+                      setLoad({ state: 'ready', view: v });
+                    },
+                    () => go('/today'),
+                  )
+                }
+              >
+                {t('errors.practise')}
+              </Button>
+            )}
+            <Button ref={endRef} variant={errorReviewOn() && load.view?.reason !== 'errors' && summary.correct < summary.answered ? 'outlined' : 'filled'} onClick={() => go('/today')}>
               {t('daily.backToday')}
             </Button>
           </div>
@@ -371,6 +413,7 @@ export function Session() {
       <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
         <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
+          {view.rules?.[index] && <RuleCard r={view.rules[index]!} />}
           <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
           <div className={styles.answers}>
             <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} revealed={!!shown} keys={keys} />
