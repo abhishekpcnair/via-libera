@@ -1,0 +1,17 @@
+/* The update notice on Today and the Updates card in About (W3, D-54). Tokens only. */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+}
+
+.line {
+  margin: 0;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}

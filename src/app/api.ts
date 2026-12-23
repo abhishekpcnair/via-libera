@@ -45,7 +45,9 @@ import {
   serializeBackup,
 } from '../store/backup';
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
+import { APP_VERSION, isWindowsApp } from '../platform/windows';
 import { appBookingMocks, mockFacts } from './booking';
+import { currentRoute } from './router';
 import { dayOneBlocks } from './dayOne';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
@@ -399,6 +401,11 @@ let sessions: SessionRow[] = [];
 const live = new Map<string, Live>();
 let eng: Engine | null = null;
 let ver = 0;
+/** Resolves once init() has loaded the store (the Windows updater waits for it before its launch check). */
+let markReady: () => void = () => undefined;
+const storeReady = new Promise<void>((r) => {
+  markReady = r;
+});
 const listeners = new Set<() => void>();
 
 function bump() {
@@ -1113,6 +1120,7 @@ export const api: Api = {
     applyLook(prefs);
     if (prefs.lang) await loadPack(prefs.lang);
     bump();
+    markReady();
     return { prefs: { ...prefs }, lock };
   },
 
@@ -1582,30 +1590,8 @@ export async function startMockReview(id: string): Promise<SessionView> {
 
 // ---------- Settings, Help and About (added for UI-SPEC 5.12) ----------
 
-/** The public repo: source, issues (contact and takedown requests) and releases. */
-export const REPO_URL = 'https://github.com/abhishekpcnair/via-libera';
-export const ISSUES_URL = `${REPO_URL}/issues`;
-/** The latest GitHub Release, which holds the Windows installer. */
-export const INSTALLER_URL = `${REPO_URL}/releases/latest`;
-
-/** True inside the Windows app (Tauri); false in the browser. */
-export function isWindowsApp(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
-/** This build's version: CI sets VITE_APP_VERSION from the tag, vite.config.ts falls back to package.json. */
-export const APP_VERSION = String(import.meta.env.VITE_APP_VERSION ?? 'dev');
-
-/**
- * True when a Windows installer is on GitHub Releases: from v0.6.0 (release.yml builds Windows only from that tag), and
- * always inside the Windows app itself. Until then the web build leaves out the download steps and the sentences
- * about the Windows app (Help, About, Privacy, Licences), so the page never offers a file that does not exist.
- */
-export function windowsInstallerPublished(): boolean {
-  if (isWindowsApp()) return true;
-  const m = /^(\d+)\.(\d+)\./.exec(APP_VERSION);
-  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 6);
-}
+// The Windows-facing facts live in src/platform/windows.ts (S0 seam, D-53); re-exported so no import changes.
+export { APP_VERSION, INSTALLER_URL, ISSUES_URL, REPO_URL, isWindowsApp, openExternal, windowsInstallerPublished } from '../platform/windows';
 
 /** URL of a third-party licence text under licences/ (public/licences/, precached). */
 export function licenceUrl(file: string): string {
@@ -1634,16 +1620,6 @@ export async function getAboutInfo(): Promise<AboutInfo> {
   } catch {
     return { version, listCheckedOn: null };
   }
-}
-
-/** Open a link outside the app: the system browser in the Windows app, a new tab on the web. */
-export async function openExternal(url: string): Promise<void> {
-  if (isWindowsApp()) {
-    const { openUrl } = await import('@tauri-apps/plugin-opener');
-    await openUrl(url);
-    return;
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 export type SavedCopy = { fileName: string; where: 'downloads' | 'chosen' } | { fileName: string; where: 'cancelled' };
@@ -2179,6 +2155,48 @@ export function getTimedOutMock(): { id: string; day: string } | null {
   return best ? { id: best.id, day: best.day } : null;
 }
 
+// ---------- the platform seam (S0, D-53): what src/platform/updater.ts needs from the app ----------
+
+/** Resolves once the app has loaded its store. Never rejects; it stays pending if init() fails. */
+export function whenReady(): Promise<void> {
+  return storeReady;
+}
+
+/** A small value kept in the settings document (the updater's `updateCheckedOn` and `updateNotNow`). */
+export function kvGet(key: string): unknown {
+  return prefsDoc[key];
+}
+
+/** Keep a small value in the settings document; null removes it. */
+export async function kvSet(key: string, value: unknown): Promise<void> {
+  prefsDoc = await need(store).savePrefs({ [key]: value });
+  bump();
+}
+
+/** The local day (YYYY-MM-DD) the app counts in, and whole days from a to b. */
+export const localDay = (): string => dayAt();
+export const daysApart = (a: string, b: string): number => daysBetween(a, b);
+
+/** True while the learner is in a check, a practice or a mock session: no update check or install runs then (D-54). */
+export function inLiveSession(): boolean {
+  const r = currentRoute();
+  return r === 'check' || r === 'session' || r === 'mock';
+}
+
+/**
+ * Before an update installs: let every pending answer write land, then close the database so the installer never
+ * replaces the app under an open IndexedDB transaction (D-54). The returned function opens it again, for an update
+ * that did not finish.
+ */
+export async function closeForUpdate(): Promise<() => Promise<void>> {
+  const s = need(store);
+  for (const l of live.values()) await l.writing.catch(() => undefined);
+  s.db.close();
+  return async () => {
+    if (!s.db.isOpen()) await s.db.open();
+  };
+}
+
 // ---------- Today extras: pace line, welcome back and the notice slot (added for UI-SPEC 5.5) ----------
 
 export type TodayNotice = 'goal' | 'backup' | 'install';
@@ -2194,6 +2212,8 @@ export interface TodayExtras {
   pace: { planned: number; studied: number; readyAround: string } | null;
   /** The one notice for the slot, by priority (goal → backup → install), or null. Never on day one. */
   notice: TodayNotice | null;
+  /** False on day one, when no notice shows at all. The Windows update notice (D-29, D-54) follows it too. */
+  noticeDay: boolean;
 }
 
 const NOTICE_SNOOZE_DAYS = 7;
@@ -2255,7 +2275,8 @@ export async function getTodayExtras(): Promise<TodayExtras> {
   };
   let notice: TodayNotice | null = null;
   // none on day one (the check counts toward day one)
-  if (studyDays > 1 || (studyDays === 1 && days[0] !== today)) {
+  const noticeDay = studyDays > 1 || (studyDays === 1 && days[0] !== today);
+  if (noticeDay) {
     if ((goal.kind === 'past' || ((goal.kind === 'behind' || goal.kind === 'tight') && !goal.kept)) && !snoozed('goal')) notice = 'goal';
     else if (!snoozed('backup')) {
       const firstAt = (await storageMayBeCleared()) ? 1 : BACKUP_FIRST_DAYS;
@@ -2265,7 +2286,7 @@ export async function getTodayExtras(): Promise<TodayExtras> {
     if (!notice && !doc.installNever && !isWindowsApp() && studyDays >= INSTALL_AFTER_DAYS && installState() === 'ready')
       notice = 'install';
   }
-  return { studyDays, welcomeBack, goal, pace, notice };
+  return { studyDays, welcomeBack, goal, pace, notice, noticeDay };
 }
 
 /** "Not now" on a Today notice: it stays away for at least 7 days. For the install card it is for good. */

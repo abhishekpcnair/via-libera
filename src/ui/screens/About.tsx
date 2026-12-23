@@ -7,7 +7,9 @@ import {
   REPO_URL,
   contentUrl,
   getAboutInfo,
+  isWindowsApp,
 } from '../../app/api';
+import { UpdatePanel } from '../../platform/UpdatePanel';
 import { useT } from '../../i18n/t';
 import { Card } from '../shared/Card';
 import { Page } from '../shared/Page';
@@ -27,6 +29,8 @@ export function About() {
   }, []);
 
   const checked = info?.listCheckedOn ?? null;
+  const windows = isWindowsApp();
+  const realVersion = info && !/^(0\.0\.0|dev)$/.test(info.version) ? info.version : null;
 
   return (
     <Page title="screen.about">
@@ -36,6 +40,8 @@ export function About() {
           {t('nav.backSettings')}
         </a>
       </p>
+      {/* the Windows app: "Version X" and "Check for updates" first, in view without a scroll (D-54) */}
+      {windows && <UpdatePanel version={realVersion} />}
       <Card aria-labelledby="about-what">
         <h2 id="about-what">{t('settings.about.what')}</h2>
         <p>{t('settings.about.free')}</p>
@@ -103,7 +109,7 @@ export function About() {
       </Card>
 
       {/* an untagged build has no real number (package.json 0.0.0, or dev): say so rather than "Version 0.0.0" */}
-      {info && (
+      {info && (!windows || !realVersion) && (
         <p className={styles.meta}>
           {/^(0\.0\.0|dev)$/.test(info.version) ? t('settings.about.devBuild') : t('settings.about.version', { version: info.version })}
         </p>

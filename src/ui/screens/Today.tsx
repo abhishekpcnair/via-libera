@@ -1,6 +1,6 @@
 // Today (UI-SPEC 5.5): the daily route. Only the next step is an open card with the one filled button.
 // Done steps collapse to a ticked line, later steps are closed lines. First-run hints (D-30) are inline.
-// Around the route: "Welcome back", the pace line, one notice at most (D-29: goal → backup → install; none on day
+// Around the route: "Welcome back", the pace line, one notice at most (D-29: goal → update → backup → install; none on day
 // one or while a hint is open) and the quiet offline line.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
   type TodayView,
 } from '../../app/api';
 import { go, pathOf, useRoute } from '../../app/router';
+import { UpdateNotice, useUpdateNotice } from '../../platform/UpdateNotice';
 import { type Translator, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -197,11 +198,16 @@ function InstallNotice({ onGone }: { onGone: () => void }) {
 }
 
 function NoticeSlot({ extras }: { extras: TodayExtras }) {
-  const [gone, setGone] = useState<TodayNotice | null>(null);
+  const [gone, setGone] = useState<TodayNotice | 'update' | null>(null);
+  // the Windows app's "A new version is ready" comes right after the goal card (D-29, D-54)
+  const update = useUpdateNotice() && extras.noticeDay;
   const notice = extras.notice;
+  if (notice === 'goal') return <GoalNotice goal={extras.goal} />;
+  // "Not now" on the update leaves the slot empty for this visit, as for the other notices
+  if (gone === 'update') return null;
+  if (update) return <UpdateNotice onGone={() => setGone('update')} />;
   if (!notice || gone === notice) return null;
   const hide = () => setGone(notice);
-  if (notice === 'goal') return <GoalNotice goal={extras.goal} />;
   if (notice === 'backup') return <BackupNotice onGone={hide} />;
   return <InstallNotice onGone={hide} />;
 }
