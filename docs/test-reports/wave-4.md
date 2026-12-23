@@ -337,3 +337,112 @@ None accepted by anyone yet. Known and open:
 ```json
 {"v0.2.0":"GO","v0.3.0":"GO","v0.4.0":"GO","v0.5.0":"NO-GO","blocking":["DEF-34: github-pages environment allows deployments from branch main only; the Pages deploy from tag v0.5.0 would be refused"]}
 ```
+
+## Release day (23/12/2026, v0.5.0)
+
+Run by the Tester and BE in WSL (`~/via-libera`, node 22.11) on commit `79e62c1`, which is also `origin/main`. Logs: `test-results/release-day/` (git-ignored). Tags were not made or moved.
+
+### Verdict
+
+| Version | Verdict | Main reason |
+|---|---|---|
+| **v0.5.0** | **GO** | DEF-34 is closed: the `github-pages` environment now also accepts tags `v*.*.*`. The ministry list check was repeated today and passes. DEF-40 is fixed, and a new defect found today (DEF-42) is fixed. Two full local e2e runs on a release build pass, 33 of 33. `Main` is green on `79e62c1` |
+
+- Tester veto: **0 open blockers.**
+- Still to do, in this order, none of it before the tag: release commit (version 0.5.0 in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`), PO sign-off, tag `v0.5.0`, release run green, the live URL serves the app, manifest and service worker, the `@smoke` set against the live URL, one manual install in Edge or Chrome. If the tag's release run fails, it is fixed and released as v0.5.1. The tag is not moved.
+
+### 1. Deployment policy (DEF-34)
+
+`gh api repos/abhishekpcnair/via-libera/environments/github-pages/deployment-branch-policies`, read today:
+
+```json
+{"total_count":2,"branch_policies":[{"id":71855842,"name":"main","type":"branch"},{"id":72252333,"name":"v*.*.*","type":"tag"}]}
+```
+
+- The environment has one protection rule, the branch policy (`custom_branch_policies: true`), and no required reviewer or wait timer. Pages is set to build from a workflow (`build_type: workflow`).
+- `release.yml` triggers on tags `v*.*.*`, the same pattern, and the `pages` job runs from the tag ref. The deployment will be accepted. **DEF-34 closed.** The repo owner made the change; I only read it.
+- The Windows job runs only from v0.6.0 (`meta` step), so the v0.5.0 run is plan, gates, web build and smoke, and Pages.
+
+### 2. Ministry list check (D-17)
+
+Repeated today the same way as on 22/12 (the sources and checks recorded in `content/list-check.json`):
+
+| Check, 23/12/2026 | Result |
+|---|---|
+| Portal list page (`listati-quiz-patenti`) | HTTP 200, marked "aggiornamento: 30-10-2026", as yesterday. No mention of 2024, circolare 19281 or a new AB list |
+| AB links on that page | The "Patenti AB" heading links to `210926_Conseguimento A-B italiano.pdf` (the 2021 list); "Patenti AB (italiano)" links to `Conseguimento A-B Italiano.pdf` in another folder. The check of 22/12 named only the first |
+| The two AB PDFs, downloaded | Both 25,185,962 bytes; Last-Modified 21/09/2026 and 30/10/2026. They differ in 80 bytes, all in the PDF info dictionary (creation and change dates 17/09 and 29/10/2026) and the trailer ID; no page object differs. The second file is the same list, re-issued |
+| MIT page of circolare 19281 of 05/07/2024 | HTTP 200; published 17/07/2024, last changed 18/07/2024; no date from which the 2024 list is used at exams |
+| Web search | No ministry act putting the 2024 list into use. Secondary sources still say it is not in use |
+
+- The check passes: the list published for the AB exam is still the 2021 list. I set `checkedOn` to 2026-12-23 and recorded the second link and the PDF comparison in `checks`. `npm run content` rebuilt `content/manifest.json` (`listCheckedOn` 2026-12-23) and the date line in `content/SOURCES.md`. Commit `3363564`.
+- Not checked, as before: the text of the portal PDF against `official-ab-2021.json` (DEF-38 stays open), and the circular's PDF attachment.
+- This is a content check owned by the SME (D-17). I repeated it as written; the SME may re-read it.
+
+### 3. DEF-40 fixed (commit `e3f6e25`)
+
+- Cause, as in the rerun: when the statement scrolls, the cue line "The statement continues" and its gap are added above the answers, but a figure beside the text could still take the full `--fig-max`. With figure 292 (a tall post) at Larger text the page grew 15 px.
+- Fix: while the statement scrolls, the mock lowers `--fig-max` by the cue's height and gap (`.cued` in `Mock.module.css`). Only a figure taller than the new limit changes; the 180 px floor stays. No gate limit or spec text changed.
+- Test: `fit.spec.ts` now puts the longest figure statement beside **every figure of the bank** in turn (408), not only the figures the mock draws, and fails if the mock drew no figure statement.
+- Proof the test sees the fault: on the code before the fix, the new test fails at once at 1280x800 with "figure 292: the page scrolls 15px", every run. With the fix: 10 of 10 passes (`--repeat-each 5`, both sizes).
+- **DEF-40 closed.** DEF-41 (one timeout in 30) was not seen again in 12 runs of `fit.spec.ts` today; it stays open to watch.
+
+### 4. New today: DEF-42, found and fixed (commit `79e62c1`)
+
+- Found in the first full e2e run today: `backup.spec.ts` (`@smoke`) failed, "This copy holds 10 answers" where it expects at least 60. Repeated: 5 of 10 failed, and 5 of 8 on the clean `6ffabab`, so the fault was already there.
+- Cause: the saved copy held all 70 answers, but one check answer had a negative time (−910 to −976 ms). The import refuses a session with an event under 0 ms, so the whole first check was dropped from the restore. The screens timed each answer with `Date.now()`, the wall clock. The WSL clock steps back about every 31 s today (`systemd-resolved: Clock change detected`), and a step between showing a statement and answering it gives a negative time. A clock that NTP or the learner sets back does the same on a real device.
+- What it means for the learner: a backup made after such an answer silently loses that whole session on restore (the copy holds it, the restore skips it with a problem line). Severity: **major**, data loss on restore, no wrong exam fact.
+- Fix: the check, practice and mock screens time answers with `performance.now()` (monotonic); `api.answer` never stores a time below 0; reading a backup turns a negative time into 0, so a copy made before the fix restores in full. New unit case in `tests/store/backup.test.ts`.
+- After the fix: `backup.spec.ts` 10 of 10 passes while the clock stepped 9 times in 5 minutes.
+- Backward compatibility: existing copies restore as before, plus the sessions that were dropped. No format change. **DEF-42 closed.**
+
+### 5. Results on `79e62c1`
+
+| Suite | Passed | Failed | Skipped | Time |
+|---|---|---|---|---|
+| `npm run typecheck` | pass | 0 | | |
+| `npm run lint` | pass, 0 warnings | 0 | | 9 s |
+| `npm run check-i18n` | 524 keys, 0 errors, 0 warnings | 0 | | |
+| `npm test` (32 files) | 554 | 0 | 8 | 38 s |
+| `VL_RELEASE=1 VITE_BASE=/via-libera/ VITE_APP_VERSION=0.5.0 npm run build` | exit 0 | | | 9 s |
+| `VL_RELEASE=1 VITE_BASE=/ VITE_APP_VERSION=0.5.0 npm run build`; `dist/content/manifest.json` has `listCheckedOn` 2026-12-23 | exit 0 | | | 9 s |
+| Full local e2e (17 files, 33 tests, `@full` included) on that release build, `PW_NO_BUILD=1`, run 1 | 33 | 0 | 0 | 3.7 min |
+| The same, run 2 | 33 | 0 | 0 | 3.7 min |
+| `fit.spec.ts`, 5 repeats each size | 10 | 0 | | 3.7 min |
+| `backup.spec.ts`, 10 repeats | 10 | 0 | | 2.2 min |
+| CI `Main` on `79e62c1` (run 51275651164) | success | | | 1 min 49 s |
+
+- The full e2e set includes `install.spec.ts`, `offline.spec.ts` and `network.spec.ts`, the three v0.5.0 checks, on a release build: all pass.
+- The full gate run was not repeated: no engine, model or content-bank file changed since `bd6b7b3` (the fixes touch screens, the answer timing and backup reading). The tag's release run repeats it on CI.
+- `release.yml` is unchanged, so DEF-37 stands: its smoke step builds again without `VL_RELEASE`. The full set above ran on a release build.
+- The live site still returns 404, as it must before the tag.
+
+### v0.5.0 conditions
+
+| Condition (rerun "Conditions", PO "Second pass") | State |
+|---|---|
+| DEF-34: tag policy `v*.*.*` on `github-pages`, shown by the `gh api` call | **Met** (section 1) |
+| Tester reads the policy and rules | **Met**: GO |
+| Ministry list check repeated on the release day (D-17) | **Met**: 23/12/2026 (section 2) |
+| A full local e2e run green on the release commit, or DEF-40 fixed first | **Met**: DEF-40 fixed, and the full set green twice on `79e62c1`. The release commit changes only the three version fields; if it changes anything else, run the full set again before the tag |
+| Install, offline, no third-party requests on a release build | **Met** |
+| No open blocker | **Met**: DEF-34, DEF-40, DEF-42 closed |
+| Release commit, PO sign-off, tag, release run, live checks, manual install | Owed, after this report |
+
+### Defects changed today
+
+| Id | Severity | State |
+|---|---|---|
+| DEF-34 | Blocker for v0.5.0 | **Closed**: tag policy `v*.*.*` added by the repo owner |
+| DEF-40 | Minor | **Closed**: `e3f6e25`; the test tries every figure |
+| DEF-42 | Major, **new** | **Closed**: `79e62c1`. A clock that steps back gave a negative answer time, and the restore dropped that whole session |
+| DEF-41 | Minor | Open, watch: not seen in 12 runs today |
+
+Other open defects are as in the rerun above (DEF-05, DEF-31 to DEF-33, DEF-35 to DEF-39). None blocks v0.5.0.
+
+- No gate limit was changed, so no DECISIONS entry was needed. The new import rule (a negative time reads as 0) is a bug fix with no change to scope or content. The PO may record it.
+- No personal data, key or learner file was added; no licence or copyright notice was added to the figures.
+
+```json
+{"v0.5.0":"GO","commit":"79e62c1","blocking":[],"owed_after_tag":["release commit 0.5.0","PO sign-off","tag v0.5.0","release run green","live URL serves the app","@smoke against the live URL","one manual install in Edge or Chrome"]}
+```
