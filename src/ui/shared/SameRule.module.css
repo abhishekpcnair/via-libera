@@ -1,0 +1,25 @@
+/* A reading, not a question: the help rule on the left (blue = help), the answer word in ink. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-1) 0 var(--s-1) var(--s-4);
+  border-left: 3px solid var(--blu);
+}
+
+.label {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--blu);
+}
+
+.answer {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.meaning {
+  font-size: var(--fs-body);
+  line-height: var(--lh-read);
+}

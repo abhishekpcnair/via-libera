@@ -13,6 +13,7 @@ import {
   openExternal,
   wordUnits,
   type Choice,
+  type SameRuleView,
   type SessionSummary,
   type SessionView,
   type WordHelp,
@@ -29,6 +30,7 @@ import { Lightbox } from '../shared/Lightbox';
 import { clearAnnouncement } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
+import { SameRule } from '../shared/SameRule';
 import { Verdict } from '../shared/Verdict';
 import { WhyLine } from '../shared/WhyLine';
 import styles from './Session.module.css';
@@ -136,6 +138,8 @@ interface Shown {
   answerTrue: boolean;
   why: string | null;
   meaning: string | null;
+  /** A true statement on the same rule, after a wrong answer (D-56). */
+  sameRule: SameRuleView | null;
   /** The statement has a figure (it may scroll up so an open Why is read in full). */
   figure: boolean;
 }
@@ -330,7 +334,7 @@ export function Session() {
     if (shown) return;
     const r = api.answer({ sessionId: view.id, index, choice, ms: performance.now() - shownAt.current });
     setChosen(choice);
-    setShown({ correct: r.correct, answerTrue: r.answerTrue, why: r.why, meaning: r.meaning, figure: item.figure !== null });
+    setShown({ correct: r.correct, answerTrue: r.answerTrue, why: r.why, meaning: r.meaning, sameRule: r.sameRule ?? null, figure: item.figure !== null });
     r.saved.catch((e: unknown) => setLoad({ state: 'error', message: 'daily.session.saveError', detail: errText(e) }));
   };
 
@@ -389,6 +393,7 @@ export function Session() {
                 defaultOpen={!shown.correct}
                 onReport={() => report.current?.showModal?.()}
               />
+              {shown.sameRule && <SameRule s={shown.sameRule} onEnlarge={setFigure} />}
               <p className={styles.small}>{t('word.hint')}</p>
             </Verdict>
             </div>

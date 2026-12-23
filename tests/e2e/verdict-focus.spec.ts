@@ -57,7 +57,8 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
           expect(clear, 'the Why ends above the fade over Next').toBe(true);
           checked++;
         }
-        // walk back from "Next" through the panel: each focused control is clear of the pinned block
+        // walk back from "Next" through the panel: each focused control is clear of the pinned block (the figure button
+        // of a "true on the same rule" card, D-56, comes first when there is one)
         await expect(page.getByRole('button', { name: EN.next, exact: true })).toBeFocused();
         for (let i = 0; i < 4; i++) {
           await page.keyboard.press('Shift+Tab');

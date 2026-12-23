@@ -3,6 +3,7 @@
 // the app's own sessions, plan and answer log (D-55, D-56, D-57). The clock is the Date mock: setNow moves it.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import Dexie from 'dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { vi } from 'vitest';
 
@@ -26,8 +27,12 @@ export type ApiModule = typeof import('../../src/app/api');
 export async function freshApi(now: number, lang: 'it' | 'en' = 'it'): Promise<ApiModule> {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
-  vi.stubGlobal('indexedDB', new IDBFactory());
+  const idb = new IDBFactory();
+  vi.stubGlobal('indexedDB', idb);
   vi.stubGlobal('IDBKeyRange', IDBKeyRange);
+  // Dexie is not reset with the app modules and keeps the factory it saw first: give it this test's empty one
+  Dexie.dependencies.indexedDB = idb;
+  Dexie.dependencies.IDBKeyRange = IDBKeyRange;
   serveContent();
   vi.resetModules();
   const m = (await import('../../src/app/api')) as ApiModule;

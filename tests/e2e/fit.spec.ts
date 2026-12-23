@@ -95,5 +95,19 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
     });
     expect(seen, 'the statement is still on screen').toBe(true);
     await expect(page.locator('main').getByText(EN.wrong)).toBeInViewport({ ratio: 1 });
+    // the "true on the same rule" card (D-56) sits under the Why: Italian statement, VERO in ink, never wider than the panel
+    const card = page.locator('[data-same-rule]');
+    if ((await card.count()) > 0) {
+      await expect(card.getByText('True, on the same rule')).toBeVisible();
+      await expect(card.locator('p[lang=it]')).toHaveCount(1);
+      const fits = await card.evaluate((c) => {
+        const panel = c.closest('section')!.getBoundingClientRect();
+        const r = c.getBoundingClientRect();
+        const vero = Array.from(c.querySelectorAll('span[lang=it]')).find((x) => x.textContent === 'VERO');
+        return { inside: r.left >= panel.left - 1 && r.right <= panel.right + 1, ink: vero ? getComputedStyle(vero).color : '' };
+      });
+      expect(fits.inside, 'the card stays inside the verdict panel').toBe(true);
+      expect(fits.ink, 'VERO in ink, not the green of a right answer').toBe('rgb(35, 40, 44)');
+    }
     noErrors();
   });

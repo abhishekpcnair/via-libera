@@ -154,6 +154,13 @@ export interface AnswerInput {
   ms: number;
 }
 
+/** "True, on the same rule" (D-56): a VERO statement of the same subtopic, shown after a wrong answer in practice. */
+export interface SameRuleView {
+  item: StatementView;
+  /** Its English meaning, for EN users; else null. */
+  meaning: string | null;
+}
+
 export interface AnswerResult {
   /** Right or wrong; for "Non lo so" always false. */
   correct: boolean;
@@ -163,6 +170,8 @@ export interface AnswerResult {
   why: string | null;
   /** The English meaning: EN users only. */
   meaning: string | null;
+  /** Practice, wrong answer: a true statement on the same rule, to read (never in the check or a mock); else null. */
+  sameRule: SameRuleView | null;
   /** Resolves when the answer is stored; rejects on a store error (show the error card). */
   saved: Promise<void>;
 }
@@ -696,7 +705,9 @@ async function currentPlan(): Promise<StoredPlan> {
   const checkMin = checkMinutesToday(day);
   const minutes = Math.max(5, prefs.minutes - checkMin);
   const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(derived().miles);
-  const plan = e.plan(st, { minutes, checkState: prefs.checkState, mockGap: gap }, c);
+  // the readings shown today stay out of today's plan; the mock draw counts them as seen (D-56)
+  const shown = shownToday();
+  const plan = e.plan(st, { minutes, checkState: prefs.checkState, mockGap: gap, seen: shownAt, available: shown.size ? (q) => !shown.has(q) : undefined }, c);
   const { rank: ranks } = chapterRanks(e.eb, st, c);
   // the check is its own step on Today (see getToday), so the engine's check block is left out here
   const fresh: StoredBlock[] = plan.blocks
@@ -740,7 +751,7 @@ function byRank(blocks: StoredBlock[]): StoredBlock[] {
 /** One block on a topic the engine's draw left out of the day, picked by the engine; none of it is in another step. */
 function topicBlock(ch: number, others: StoredBlock[]): StoredBlock | null {
   const e = need(eng);
-  const taken = new Set(others.flatMap((b) => b.qids));
+  const taken = new Set([...others.flatMap((b) => b.qids), ...shownToday()]);
   const available = (q: string) => {
     const i = e.eb.idx.get(q);
     return i !== undefined && e.eb.ch[i] === ch && !taken.has(q);
@@ -801,16 +812,18 @@ function invalidatePlan(): Promise<unknown> {
 /** A practice block in one chapter, picked by the engine's selection policy; topped up at random from the chapter. */
 function chapterDraw(ch: number, n: number): string[] {
   const e = need(eng);
+  const shownNow = shownToday();
   const inCh = (q: string) => {
     const i = e.eb.idx.get(q);
-    return i !== undefined && e.eb.ch[i] === ch;
+    return i !== undefined && e.eb.ch[i] === ch && !shownNow.has(q);
   };
   // 5 minutes: one block and no mock; no checkState: no check block
   const plan = e.plan(engState(), { minutes: 5, available: inCh }, clock(), Math.random);
   const out = [...new Set(plan.blocks.filter((b) => !b.exam).flatMap((b) => b.items))].slice(0, n);
   // the top-up never brings back a statement missed today (D-56)
   const missed = missedToday();
-  const pool = (e.eb.byCh[ch] ?? []).map((i) => e.eb.qid[i] as string).filter((q) => !out.includes(q) && !missed.has(q));
+  const shown = shownToday();
+  const pool = (e.eb.byCh[ch] ?? []).map((i) => e.eb.qid[i] as string).filter((q) => !out.includes(q) && !missed.has(q) && !shown.has(q));
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0] as string);
   return out;
 }
@@ -953,9 +966,58 @@ function mockFactsOf(l: Live) {
   });
 }
 
-/** What the mock draw counts as seen: the engine's last answers, now (D-56). */
+/** What the mock draw counts as seen: the engine's last answers and the "true on the same rule" readings (D-56). */
 function seenNow() {
-  return seenOf(engState(), Date.now());
+  return seenOf(engState(), Date.now(), shownAt);
+}
+
+/** Days a "true on the same rule" reading is remembered (kv `sameRuleShown`, qid to day). */
+const SHOWN_KEEP_DAYS = 14;
+
+/** The readings shown in the last 14 days: qid to the local day it was shown (exported for tests). */
+export function shownMap(): Record<string, string> {
+  const m = prefsDoc.sameRuleShown;
+  return m && typeof m === 'object' && !Array.isArray(m) ? (m as Record<string, string>) : {};
+}
+/** When a reading was shown, as the start of that local day (the draw ranks it as seen on that day). */
+function shownAt(q: string): number | undefined {
+  const d = shownMap()[q];
+  if (typeof d !== 'string') return undefined;
+  const t = new Date(`${d}T00:00:00`).getTime();
+  return Number.isFinite(t) ? t : undefined;
+}
+/** Readings shown today: left out of today's plan and its top-ups (D-56). */
+function shownToday(): Set<string> {
+  const today = dayAt();
+  return new Set(Object.entries(shownMap()).filter(([, d]) => d === today).map(([q]) => q));
+}
+async function markShown(q: string): Promise<void> {
+  const today = dayAt();
+  // the prefs merge is per key: null drops a reading older than 14 days
+  const patch: Record<string, string | null> = {};
+  for (const [k, d] of Object.entries(shownMap())) if (typeof d !== 'string' || daysBetween(d, today) >= SHOWN_KEEP_DAYS) patch[k] = null;
+  patch[q] = today;
+  prefsDoc = await need(store).savePrefs({ sameRuleShown: patch });
+}
+
+/**
+ * A VERO statement of the same subtopic as `qid`, from the verified bank (the engine's bank), never `qid` itself and
+ * none of this session's or today's plan: one never answered and not shown lately first, then any other. Null when the
+ * subtopic has no other VERO statement.
+ */
+function sameRuleFor(qid: string, l: Live): string | null {
+  const eb = need(eng).eb;
+  const i = eb.idx.get(qid);
+  if (i === undefined) return null;
+  const plan = prefsDoc.plan as StoredPlan | undefined;
+  const busy = new Set<string>([...l.row.qids, ...(plan && Array.isArray(plan.blocks) ? plan.blocks.flatMap((b) => b.qids) : [])]);
+  const st = engState();
+  const shown = shownMap();
+  const pool = (eb.bySub.get(eb.key[i]!) ?? []).filter((j) => eb.ans[j] === 1 && j !== i && !busy.has(eb.qid[j]!)).map((j) => eb.qid[j]!);
+  if (!pool.length) return null;
+  const unseen = pool.filter((q) => !st.items.has(q) && !(q in shown));
+  const from = unseen.length ? unseen : pool;
+  return from[Math.floor(Math.random() * from.length)] ?? null;
 }
 
 /** The answer log of a mock at hand-in: one event per answered statement, with its time and change (D-55). A mock
@@ -1161,6 +1223,15 @@ export const api: Api = {
       saved = persist(l);
     }
     syncMemory(l);
+    // a wrong answer in practice: one true statement on the same rule, read and not asked (D-56)
+    let sameRule: SameRuleView | null = null;
+    if (l.row.kind === 'practice' && right === 0 && choice !== 'N') {
+      const sib = sameRuleFor(qid, l);
+      if (sib) {
+        sameRule = { item: stmt(qiOf(sib)), meaning: getLang() === 'en' ? (pack()?.meaning[sib] ?? null) : null };
+        saved = Promise.all([saved, markShown(sib)]).then(() => undefined);
+      }
+    }
     bump();
     const help = l.row.kind === 'practice' ? pack() : null;
     return {
@@ -1168,6 +1239,7 @@ export const api: Api = {
       answerTrue,
       why: help?.why[qid] ?? null,
       meaning: help?.meaning[qid] ?? null,
+      sameRule,
       saved,
     };
   },

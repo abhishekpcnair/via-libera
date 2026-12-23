@@ -19,7 +19,10 @@ describe('a statement missed today (D-56)', () => {
     const ch = e.byCh.map((l, c) => ({ c, n: l.length })).sort((a, b) => a.n - b.n)[0]!.c;
     let missed: string | null = null;
     const answered = new Set<string>();
-    for (let k = 0; k < 30 && answered.size < e.byCh[ch]!.length; k++) {
+    // the "true on the same rule" readings shown today are left out of today's sessions too
+    const read = new Set<string>();
+    const covered = () => new Set([...answered, ...read]).size;
+    for (let k = 0; k < 30 && covered() < e.byCh[ch]!.length; k++) {
       const s = await m.api.startSession({ kind: 'practice', chapter: ch });
       for (let i = 0; i < s.items.length; i++) {
         const q = s.items[i]!.qid;
@@ -27,12 +30,14 @@ describe('a statement missed today (D-56)', () => {
         if (wrong) missed = q;
         answered.add(q);
         setNow(T0 + answered.size * 20000);
-        await m.api.answer({ sessionId: s.id, index: i, choice: choiceFor(q, !wrong), ms: 8000 }).saved;
+        const r = m.api.answer({ sessionId: s.id, index: i, choice: choiceFor(q, !wrong), ms: 8000 });
+        await r.saved;
+        if (r.sameRule) read.add(r.sameRule.item.qid);
       }
       await m.api.finishSession(s.id, 'done');
     }
     expect(missed).not.toBeNull();
-    expect(answered.size).toBe(e.byCh[ch]!.length);
+    expect(covered()).toBe(e.byCh[ch]!.length);
     for (let k = 0; k < 15; k++) {
       const s = await m.api.startSession({ kind: 'practice', chapter: ch });
       expect(s.items.length).toBeGreaterThan(0);
