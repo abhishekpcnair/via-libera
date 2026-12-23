@@ -11,7 +11,9 @@ import {
   type EngineState,
   type Ev,
   type Priors,
+  DAY_MS,
   ENGINE_VERSION,
+  FRESH_DAYS,
   TARGET_E,
   bookTheExam,
   chapterRanks,
@@ -25,6 +27,7 @@ import {
   farMargin,
   planGoal,
   seededRng,
+  seenOf,
   studyDays as engineStudyDays,
 } from '../model/engine';
 import { type EventRow, type PrefsDoc, type SessionRow, type Store, type TestRow, openStore } from '../store/db';
@@ -39,7 +42,7 @@ import {
   serializeBackup,
 } from '../store/backup';
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
-import { appBookingMocks } from './booking';
+import { appBookingMocks, mockFacts } from './booking';
 import { dayOneBlocks } from './dayOne';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
@@ -923,6 +926,26 @@ function mockChange(qid: string, m: MockMark | null | undefined, final: Choice):
   return m.first !== 'N' && ok(qid, m.first) === 1 && ok(qid, final) === 0 ? 1 : 2;
 }
 
+/** Fresh and missed subtopics of a mock at hand-in (D-56), from the answers stored before it started. */
+function mockFactsOf(l: Live) {
+  const eb = need(eng).eb;
+  const from = l.row.start - FRESH_DAYS * DAY_MS;
+  const before = new Set(events.filter((e) => e.sid !== l.row.id && e.ts >= from && e.ts < l.row.start).map((e) => e.qid));
+  const right = l.row.qids.map((q, i) => {
+    const c = l.answers[i];
+    return c ? ok(q, c) : null;
+  });
+  return mockFacts(l.row.qids, right, (q) => before.has(q), (q) => {
+    const i = eb.idx.get(q);
+    return i === undefined ? undefined : eb.key[i];
+  });
+}
+
+/** What the mock draw counts as seen: the engine's last answers, now (D-56). */
+function seenNow() {
+  return seenOf(engState(), Date.now());
+}
+
 /** The answer log of a mock at hand-in: one event per answered statement, with its time and change (D-55). A mock
  *  started before v0.6.0 has no marks: its events keep ms 0 and changed 0, as they were stored then. */
 function mockEvents(l: Live): EventRow[] {
@@ -1068,7 +1091,8 @@ export const api: Api = {
     if (req.kind === 'mock') {
       const open = findOpen((l) => l.row.kind === 'mock');
       if (open) return view(open);
-      const qids = drawExam(need(eng).eb, Math.random);
+      // unseen statements first, those answered in the last 3 days last (D-56)
+      const qids = drawExam(need(eng).eb, Math.random, undefined, seenNow());
       const l = await openLive('mock', qids, qids.map(() => 'x'), { deadline: Date.now() + MOCK_MS });
       return view(l);
     }
@@ -1163,7 +1187,10 @@ export const api: Api = {
     syncMemory(l);
     await persist(l);
     if (l.row.kind === 'mock' && how !== 'leave') {
-      const t: TestRow = { id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000) };
+      const t: TestRow = {
+        id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000),
+        ...mockFactsOf(l),
+      };
       await need(store).saveTest(t);
       tests = tests.filter((x) => x.id !== id).concat([t]);
     }

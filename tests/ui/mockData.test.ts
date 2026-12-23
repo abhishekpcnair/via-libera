@@ -64,6 +64,27 @@ describe('mock answer data at hand-in (D-55)', () => {
   });
 });
 
+describe('fresh and missedSubs on the mock row (D-56)', () => {
+  it('a handed-in mock stores both; they survive a backup round trip; a 0.5.1 row imports without them', async () => {
+    const m = await freshApi(T0);
+    const s = await m.api.startSession({ kind: 'mock' });
+    for (let i = 0; i < 28; i++) await m.api.answer({ sessionId: s.id, index: i, choice: choiceFor(s.items[i]!.qid, i !== 3), ms: 2000 }).saved;
+    await m.api.finishSession(s.id, 'handIn');
+    const file = JSON.parse((await m.api.backup.save()).text);
+    const t = file.data.tests.find((x: { id: string }) => x.id === s.id);
+    expect(t.fresh).toBe(true); // nothing answered before it
+    expect(t.missedSubs.length).toBeGreaterThanOrEqual(1);
+    expect(t.missedSubs.length).toBeLessThanOrEqual(3);
+    expect(new Set(t.missedSubs).size).toBe(t.missedSubs.length);
+    file.data.tests.push({ id: 'mock-051', date: '2027-02-20', errors: 2, secs: 900 });
+    const m2 = await freshApi(T0);
+    await m2.api.backup.restore(JSON.stringify(file));
+    const back = JSON.parse((await m2.api.backup.save()).text);
+    expect(back.data.tests.find((x: { id: string }) => x.id === s.id)).toEqual(t);
+    expect(back.data.tests.find((x: { id: string }) => x.id === 'mock-051')).toEqual({ id: 'mock-051', date: '2027-02-20', errors: 2, secs: 900 });
+  });
+});
+
 describe('engine: mock minutes and the pace window (D-55)', () => {
   const eng = createEngine(bank, priors);
   const qids = eng.eb.qid;

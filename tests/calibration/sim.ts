@@ -12,7 +12,7 @@
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
   applyEvent, bookTheExam, bookingMocks, createEngine, dailyTarget, drawExam, expected, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
-  planGoal, retentionGap, seededRng, dayOf, DAY_MS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
+  planGoal, retentionGap, seededRng, dayOf, DAY_MS, FRESH_DAYS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
 import { buildModel } from '../../src/model/model';
@@ -265,6 +265,8 @@ export interface RunResult {
   book?: { day: number; E: number; hi: number; truePass: number; mockErrors: number };
   modes?: Record<string, number>;
   chapters?: number[];
+  /** per mock taken: the share of its statements not answered in the FRESH_DAYS before it (D-56, report only) */
+  fresh?: number[];
   debug?: { st: EngineState; truth: Truth };
 }
 
@@ -397,6 +399,10 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       for (const b of plan.blocks) {
         if (usedMs >= budgetMs) break;
         if (b.exam && budgetMs - usedMs < 20 * 60000) continue;
+        if (b.exam) {
+          const cut = t - FRESH_DAYS * DAY_MS;
+          (res.fresh = res.fresh || []).push(b.items.filter((q) => !((st.items.get(q)?.last ?? -Infinity) >= cut)).length / b.items.length);
+        }
         for (const q of b.items) {
           if (!b.exam && usedMs >= budgetMs) break;
           t += ask(q, b.mode, t, b.exam ? 'mock' + d : sid);
@@ -919,6 +925,8 @@ export interface PersonaRow {
   resultMae: number;
   resultBias: number;
   targets: number;
+  /** mean share of a mock's statements not answered in the 14 days before it (D-56, report only) */
+  fresh: number;
 }
 export interface SetStats {
   learners: number;
@@ -972,6 +980,7 @@ function personaRow(pid: PersonaId, rs: CohortRow[]): PersonaRow {
     engineMin: mean(rs.map((r) => r.en.minutes)), legacyMin: withLg.length ? mean(withLg.map((r) => r.lg!.minutes)) : NaN,
     maeTruth: mean(late.map((c) => Math.abs(c.E - c.trueE))), resultMae: mean(res.map((x) => Math.abs(x.E - x.trueE))), resultBias: mean(res.map((x) => x.E - x.trueE)),
     targets: tg.reduce((a, x) => a + x.met, 0) / Math.max(1, tg.reduce((a, x) => a + x.days, 0)),
+    fresh: mean(rs.flatMap((r) => r.en.fresh ?? [])),
   };
 }
 function setStats(rows: CohortRow[]): SetStats {
@@ -1109,6 +1118,10 @@ export function formatReport(r: GateReport): string {
   if (r.stressMs) row(`${STRESS_N} answers: ms per call, measured alone`, Object.entries(r.stressMs).map(([k, v]) => `${k} ${f(v, 0)}`).join(', '), `< ${STRESS_LIMIT_MS}`, Object.values(r.stressMs).every((v) => v < STRESS_LIMIT_MS));
   L.push('');
   L.push(`Engine wins per learner: ${f(r.winShare * 100, 0)}%. Cohort goal cases ${r.goal.cases}, truly unreachable ${r.goal.trulyUnreachable}, flagged ${r.goal.flagged}.`);
+  {
+    const ps = [...r.perPersona, ...(r.bar || []), ...(r.guess?.perPersona || []), ...(r.stress?.perPersona || [])];
+    L.push(`Mock freshness (mean share of a mock's 30 statements not answered in the 14 days before it, D-56, report only): ${ps.map((p) => `${p.pid} ${f(p.fresh, 2)}`).join(', ')}.`);
+  }
   if (r.goalSet) {
     const g = r.goalSet;
     L.push(

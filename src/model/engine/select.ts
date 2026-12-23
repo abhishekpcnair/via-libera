@@ -50,6 +50,8 @@ export interface PlanCtx {
   available?: (q: Qid) => boolean;
   /** fitted learning-rate scale (goals.ts); 1 by default */
   rate?: number;
+  /** statements seen outside the answer log (a "true on the same rule" reading, D-56): time last shown */
+  seen?: (q: Qid) => number | undefined;
 }
 export const BLOCK_MAX = 10;
 export const REVIEW_SHARE = 0.15;
@@ -110,8 +112,32 @@ export function reasonKeyOf(reason: Reason, rank: number | undefined, quota: num
   return reason === 'share' && rank === 1 && quota === 2 ? 'reason.shareTop' : REASON_KEY[reason];
 }
 
-/** A mock by the quota table: a quota-2 chapter's two items come from different subtopics and figures; no figure twice. */
-export function drawExam(eb: EngineBank, rng: Rng, available?: (q: Qid) => boolean): Qid[] {
+/** What the learner has seen, for the mock draw (D-56): each statement's last answer time (or the day it was shown as
+ *  a reading, E7), and now. */
+export interface Seen {
+  last: (q: Qid) => number | undefined;
+  now: number;
+}
+/** Statements answered this many days before a mock go last in its draw (D-56). */
+export const DRAW_RECENT_DAYS = 3;
+/** A mock counts as fresh when at least this share of its 30 statements was not answered in the FRESH_DAYS before it. */
+export const FRESH_DAYS = 14;
+export const FRESH_SHARE = 0.7;
+/** The engine's own view of what was seen: the last answer of every statement. */
+export const seenOf = (st: EngineState, now: number, also?: (q: Qid) => number | undefined): Seen => ({
+  now,
+  last: (q) => {
+    const a = st.items.get(q)?.last,
+      b = also ? also(q) : undefined;
+    return a === undefined ? b : b === undefined ? a : Math.max(a, b);
+  },
+});
+
+/** A mock by the quota table: a quota-2 chapter's two items come from different subtopics and figures; no figure twice.
+ *  With `seen` (D-56): never-seen statements first, then the least recently seen, and those answered in the last
+ *  DRAW_RECENT_DAYS days last. Without it, the plain random draw (the simulator's true-mock measure uses it). */
+export function drawExam(eb: EngineBank, rng: Rng, available?: (q: Qid) => boolean, seen?: Seen): Qid[] {
+  if (seen) return drawUnseenFirst(eb, rng, seen, available);
   const out: number[] = [],
     figs = new Set<number>();
   for (let c = 0; c < eb.chapters; c++) {
@@ -125,6 +151,46 @@ export function drawExam(eb: EngineBank, rng: Rng, available?: (q: Qid) => boole
       subs.add(eb.key[i]!);
       if (eb.fig[i]) figs.add(eb.fig[i]!);
       got++;
+    }
+  }
+  for (let k = out.length - 1; k > 0; k--) {
+    const j = Math.floor(rng() * (k + 1));
+    [out[k], out[j]] = [out[j]!, out[k]!];
+  }
+  return out.map((i) => eb.qid[i]!);
+}
+
+function drawUnseenFirst(eb: EngineBank, rng: Rng, seen: Seen, available?: (q: Qid) => boolean): Qid[] {
+  const out: number[] = [],
+    figs = new Set<number>(),
+    taken = new Set<number>(),
+    recent = seen.now - DRAW_RECENT_DAYS * DAY_MS;
+  // 0: never seen (in random order), 1: seen before the last 3 days, 2: seen in them; within 1 and 2 the oldest first
+  const tier = (t: number | undefined) => (t === undefined ? 0 : t < recent ? 1 : 2);
+  for (let c = 0; c < eb.chapters; c++) {
+    const pool = eb.byCh[c]!.filter((i) => !available || available(eb.qid[i]!));
+    for (let k = pool.length - 1; k > 0; k--) {
+      const j = Math.floor(rng() * (k + 1));
+      [pool[k], pool[j]] = [pool[j]!, pool[k]!];
+    }
+    const at = new Map(pool.map((i) => [i, seen.last(eb.qid[i]!)]));
+    const order = pool
+      .map((i, k) => ({ i, k, t: at.get(i), r: tier(at.get(i)) }))
+      .sort((x, y) => x.r - y.r || (x.r ? x.t! - y.t! : 0) || x.k - y.k)
+      .map((x) => x.i);
+    const subs = new Set<string>();
+    let got = 0;
+    // the subtopic rule first; only when the chapter cannot meet it is a second statement of one subtopic taken
+    for (const distinct of [true, false]) {
+      for (const i of order) {
+        if (got >= eb.quota[c]!) break;
+        if (taken.has(i) || (eb.fig[i] && figs.has(eb.fig[i]!)) || (distinct && subs.has(eb.key[i]!))) continue;
+        out.push(i);
+        taken.add(i);
+        subs.add(eb.key[i]!);
+        if (eb.fig[i]) figs.add(eb.fig[i]!);
+        got++;
+      }
     }
   }
   for (let k = out.length - 1; k > 0; k--) {
@@ -162,7 +228,7 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
   const lastMock = mockDays[mockDays.length - 1],
     gap = lastMock ? Math.round((Date.parse(day) - Date.parse(lastMock)) / DAY_MS) : 99;
   if ((ctx.checkState === undefined || ctx.checkState === 'done') && ctx.minutes >= 20 && gap >= (ctx.mockGap ?? 7) && st.n >= CHECK_N) {
-    const items = drawExam(eb, r, ctx.available);
+    const items = drawExam(eb, r, ctx.available, seenOf(st, clock.now, ctx.seen));
     items.forEach((q) => used.add(q));
     blocks.push({ id: 'mock', mode: 'x', items, minutes: 20, reason: 'mock', reasonKey: REASON_KEY.mock, exam: true });
     left -= Math.round((20 * 60) / secs);
