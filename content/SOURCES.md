@@ -35,7 +35,7 @@ The ministry's own figure images are not in this repository. `content/img/` is a
 
 ## Ministry sources
 - In use: "Patenti AB (italiano)", 26/09/2021, https://www.ilportaledellautomobilista.it/web/portale-automobilista/listati-quiz-patenti
-- Next list: circolare 19281 of 05/07/2024. When last checked (2026-12-22) it was not yet in use, https://www.mit.gov.it/normativa/circolare-protocollo-19281-del-05072024
+- Next list: circolare 19281 of 05/07/2024. When last checked (2026-12-23) it was not yet in use, https://www.mit.gov.it/normativa/circolare-protocollo-19281-del-05072024
 
 ## Known risks
 - AI-assisted explanations may contain mistakes; the app has a "This explanation looks wrong" link.
