@@ -62,7 +62,7 @@ To turn it, in this order:
 
 ## Live results
 
-None. The site is not deployed.
+None. The site is not deployed. After the release, see `v0.5-live.md` (23/12/2026): live, smoke 1 of 5, DEF-43.
 
 | Check | Result |
 |---|---|
