@@ -19,7 +19,8 @@ export * from './select';
 export * from './goals';
 export * from './checkdraw';
 
-export const ENGINE_VERSION = 'v0.2.0';
+/** The engine that built a stored plan; a plan from another version is rebuilt on the day of the update (D-21, D-55). */
+export const ENGINE_VERSION = 'v0.6.0';
 
 export interface GoalPrefs {
   minutes: number;

@@ -201,6 +201,10 @@ export function Debrief() {
               <ExamTerm passed={state.d.passed} />
             </span>
           </p>
+          {/* answers changed before hand-in (D-55): only when there were some; the hand-in sheet itself shows none */}
+          {state.d.changed.n > 0 && (
+            <p data-testid="debrief-changed">{t('mock.changed', { count: state.d.changed.n, m: state.d.changed.rightToWrong })}</p>
+          )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}
 

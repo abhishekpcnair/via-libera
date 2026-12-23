@@ -339,8 +339,17 @@ interface StoredPlan {
   stale?: boolean;
 }
 
+/** One mock statement while the mock runs (D-55): the first and the last answer, the time spent on it over every
+ *  visit, and when it was last answered. Written to the answer log at hand-in. */
+export interface MockMark {
+  first: Choice;
+  last: Choice;
+  ms: number;
+  ts: number;
+}
+
 interface Live {
-  row: SessionRow & { kind: SessionKind; qids: string[]; stepId?: string | null; deadline?: number | null; modes?: string[] };
+  row: SessionRow & { kind: SessionKind; qids: string[]; stepId?: string | null; deadline?: number | null; modes?: string[]; mockLog?: (MockMark | null)[]; timed?: boolean };
   answers: (Choice | null)[];
   events: EventRow[];
   writing: Promise<void>;
@@ -523,6 +532,8 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   let examN = 0;
   let hurt = 0;
   const perCh = new Array<number>(eb.chapters).fill(0);
+  // the change count reads only mocks that stored first-versus-final answers (D-55): older mock rows say 0
+  const timed = new Set(sessions.filter((s) => s.timed === true).map((s) => s.id));
   for (const e of events) {
     const i = eb.idx.get(e.qid);
     if (i === undefined || REVIEW_MODES.has(e.mode)) continue;
@@ -536,7 +547,7 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
       pn++;
       if (wrong) pwr++;
     }
-    if (e.mode === 'x') {
+    if (e.mode === 'x' && timed.has(e.sid)) {
       examN++;
       if (e.changed === 1) hurt++;
     }
@@ -872,7 +883,12 @@ async function openLive(kind: SessionKind, qids: string[], modes: string[], extr
     events: [],
     writing: Promise.resolve(),
   };
-  if (kind === 'mock') l.row.testId = id;
+  if (kind === 'mock') {
+    l.row.testId = id;
+    // a mock from v0.6.0 on stores real times and first-versus-final answers (D-55); older mock rows do not
+    l.row.timed = true;
+    l.row.mockLog = qids.map(() => null);
+  }
   live.set(id, l);
   syncMemory(l);
   await persist(l);
@@ -899,6 +915,27 @@ function restoreLive(rows: SessionRow[], evs: EventRow[]) {
     }
     live.set(row.id, { row, answers, events: mine, writing: Promise.resolve() });
   }
+}
+
+/** changed: 1 when the first answer was right and the final one wrong, 2 for any other change, 0 for none (D-55). */
+function mockChange(qid: string, m: MockMark | null | undefined, final: Choice): 0 | 1 | 2 {
+  if (!m || m.first === final) return 0;
+  return m.first !== 'N' && ok(qid, m.first) === 1 && ok(qid, final) === 0 ? 1 : 2;
+}
+
+/** The answer log of a mock at hand-in: one event per answered statement, with its time and change (D-55). A mock
+ *  started before v0.6.0 has no marks: its events keep ms 0 and changed 0, as they were stored then. */
+function mockEvents(l: Live): EventRow[] {
+  const r = l.row;
+  const log = Array.isArray(r.mockLog) ? r.mockLog : [];
+  return r.qids.flatMap((qid, i): EventRow[] => {
+    const c = l.answers[i];
+    if (!c) return [];
+    const m = log[i];
+    const ts = m && Number.isFinite(m.ts) && m.ts > 0 ? m.ts : r.start + i;
+    const ms = m && Number.isFinite(m.ms) && m.ms > 0 ? Math.round(m.ms) : 0;
+    return [{ sid: r.id, seq: i, qid, ok: ok(qid, c), ms, changed: mockChange(qid, m, c), mode: 'x', ts }];
+  });
 }
 
 function summary(l: Live): SessionSummary {
@@ -1063,8 +1100,13 @@ export const api: Api = {
     l.answers[index] = choice;
     let saved: Promise<void>;
     if (l.row.kind === 'mock') {
-      // a mock answer can change until hand-in; events are written then
+      // a mock answer can change until hand-in; events are written then, with the time spent and whether it changed
       (l.row as Record<string, unknown>).mockAns = l.answers.slice();
+      const took = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+      const log = Array.isArray(l.row.mockLog) ? l.row.mockLog.slice() : l.row.qids.map(() => null);
+      const was = log[index];
+      log[index] = was ? { ...was, last: choice, ms: was.ms + took, ts: Date.now() } : { first: choice, last: choice, ms: took, ts: Date.now() };
+      l.row.mockLog = log;
       saved = persist(l);
     } else {
       const ts = Date.now();
@@ -1114,11 +1156,7 @@ export const api: Api = {
     l.row.end = now;
     if (l.row.kind === 'mock') {
       l.row.abandoned = how === 'leave';
-      l.events = l.row.qids.flatMap((qid, i): EventRow[] => {
-        const c = l.answers[i];
-        if (!c) return [];
-        return [{ sid: id, seq: i, qid, ok: ok(qid, c), ms: 0, changed: 0, mode: 'x', ts: l.row.start + i }];
-      });
+      l.events = mockEvents(l);
       l.row.activeMs = Math.min(now, l.row.deadline ?? now) - l.row.start;
     }
     const sum = summary(l);
@@ -1309,6 +1347,8 @@ export interface MockDebriefView {
   wrong: MockDebriefItem[];
   /** The topic with most errors in this mock, or null with no errors. */
   weakest: { chapter: number; name: string; errors: number } | null;
+  /** Answers changed before hand-in, and how many of them went from right to wrong (D-55); 0 for older mocks. */
+  changed: { n: number; rightToWrong: number };
 }
 
 /**
@@ -1333,6 +1373,14 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     const qi = qiOf(qid);
     wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null });
   });
+  const log = Array.isArray((r as Live['row']).mockLog) ? ((r as Live['row']).mockLog as (MockMark | null)[]) : [];
+  const changed = { n: 0, rightToWrong: 0 };
+  r.qids.forEach((qid, i) => {
+    const c = given[i];
+    const k = c ? mockChange(qid, log[i], c) : 0;
+    if (k) changed.n++;
+    if (k === 1) changed.rightToWrong++;
+  });
   const per = new Map<number, number>();
   for (const w of wrong) per.set(w.item.chapter, (per.get(w.item.chapter) ?? 0) + 1);
   let weakest: MockDebriefView['weakest'] = null;
@@ -1340,7 +1388,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (!weakest || n > weakest.errors || (n === weakest.errors && (B.quota[chapter] ?? 0) > (B.quota[weakest.chapter] ?? 0)))
       weakest = { chapter, name: topicName(chapter), errors: n };
   }
-  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest };
+  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed };
 }
 
 /** Open a practice session on the wrong and blank statements of a handed-in mock ("Practise these 6"). */

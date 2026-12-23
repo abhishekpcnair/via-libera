@@ -307,7 +307,7 @@ export function initState(eb: EngineBank, opts: EngineOpts = DEFAULT_OPTS): Engi
 }
 export const evOrder = (x: Ev, y: Ev): number => x.ts - y.ts || (x.sid < y.sid ? -1 : x.sid > y.sid ? 1 : 0) || x.seq - y.seq;
 
-/** Median ms per character over the last 200 answers; null before 100 answers (D-06). */
+/** Median ms per character over the last 200 timed answers (ms > 0, D-55); null before 100 answers (D-06). */
 const paceMemo = new WeakMap<EngineState, { n: number; v: number | null }>();
 /** st.pace kept sorted alongside, by applyEvent (sorting 200 numbers on every answer was most of replay's time) */
 const paceSorted = new WeakMap<EngineState, number[]>();
@@ -430,12 +430,15 @@ export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<
     m.n++;
     if (!ok) m.errors++;
   }
-  const pv = ms / Math.max(20, eb.len[i]!);
-  let sorted = paceSorted.get(st);
-  if (!sorted || sorted.length !== st.pace.length) paceSorted.set(st, (sorted = st.pace.slice().sort((a, b) => a - b)));
-  st.pace.push(pv);
-  sorted.splice(lowerBound(sorted, pv), 0, pv);
-  if (st.pace.length > 200) sorted.splice(lowerBound(sorted, st.pace.shift()!), 1);
+  // an answer with no time (mock rows before v0.6.0 were stored with ms 0, D-55) says nothing about the pace: left out
+  if (ms > 0) {
+    const pv = ms / Math.max(20, eb.len[i]!);
+    let sorted = paceSorted.get(st);
+    if (!sorted || sorted.length !== st.pace.length) paceSorted.set(st, (sorted = st.pace.slice().sort((a, b) => a - b)));
+    st.pace.push(pv);
+    sorted.splice(lowerBound(sorted, pv), 0, pv);
+    if (st.pace.length > 200) sorted.splice(lowerBound(sorted, st.pace.shift()!), 1);
+  }
   st.lastTs = ts;
   return st;
 }

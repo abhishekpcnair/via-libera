@@ -203,6 +203,8 @@ describe('Mock: running', () => {
     fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
     const dlg = screen.getByRole('dialog', { name: 'Hand in the mock?' });
+    // the hand-in sheet shows no answer data: no right or wrong, no changed answers (D-34, D-55)
+    expect(within(dlg).queryByText(/Changed answers|right to wrong/)).toBeNull();
     expect(within(dlg).getByText('29 not answered. They count as errors.')).toBeTruthy();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Go back' }));
     expect(h.api.finishSession).not.toHaveBeenCalled();
@@ -275,6 +277,7 @@ function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
       { item: stmt(9, 1), choice: null, answerTrue: true, why: null },
     ],
     weakest: { chapter: 1, name: 'Right of way (Precedenza e incroci)', errors: 2 },
+    changed: { n: 0, rightToWrong: 0 },
     ...over,
   };
 }
@@ -282,6 +285,21 @@ function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
 describe('Debrief', () => {
   beforeEach(() => {
     location.hash = '#/debrief';
+  });
+
+  it('says how many answers changed before hand-in, in EN and IT, only when some did (D-55)', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief({ changed: { n: 3, rightToWrong: 1 } }));
+    const { unmount } = render(<Debrief />);
+    expect(await screen.findByText('Changed answers: 3, 1 from right to wrong.')).toBeTruthy();
+    unmount();
+    setLang('it');
+    render(<Debrief />);
+    expect(await screen.findByText('Risposte cambiate: 3, 1 da giusta a sbagliata.')).toBeTruthy();
+    cleanup();
+    h.getMockDebrief.mockResolvedValue(debrief());
+    render(<Debrief />);
+    await screen.findByTestId('verdict');
+    expect(screen.queryByTestId('debrief-changed')).toBeNull();
   });
 
   it('shows the verdict in words, the fixed line, the wrong statements and the weakest topic', async () => {

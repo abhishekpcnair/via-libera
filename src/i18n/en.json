@@ -153,6 +153,8 @@
   "mock.wrongCount_other": "{count} wrong",
   "mock.notAnswered_one": "1 not answered",
   "mock.notAnswered_other": "{count} not answered",
+  "mock.changed_one": "Changed answers: 1, {m} from right to wrong.",
+  "mock.changed_other": "Changed answers: {count}, {m} from right to wrong.",
   "mock.weakest": "Most of your errors were in: {topic}.",
   "mock.practise_one": "Practise this one",
   "mock.practise_other": "Practise these {count}",
