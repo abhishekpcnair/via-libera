@@ -6,7 +6,8 @@ import { api, daysApart, kvGet, kvSet, localDay } from '../app/api';
 import { useT } from '../i18n/t';
 import { Button } from '../ui/shared/Button';
 import { Card } from '../ui/shared/Card';
-import { installUpdate, useUpdateState } from './updater';
+import { announce } from '../ui/shared/LiveRegion';
+import { getUpdateState, installUpdate, useUpdateState } from './updater';
 import styles from './Update.module.css';
 import { isWindowsApp } from './windows';
 
@@ -28,6 +29,11 @@ export function useUpdateNotice(): boolean {
   return (s.kind === 'ready' || s.kind === 'failed') && !snoozed();
 }
 
+/** After the notice closes, focus goes to the screen's heading, not to the page body (w5-r2-ux N1). */
+function focusHeading(): void {
+  setTimeout(() => document.querySelector<HTMLElement>('main h1')?.focus(), 0);
+}
+
 export function UpdateNotice({ onGone }: { onGone?: () => void }) {
   const { t } = useT();
   const s = useUpdateState();
@@ -35,23 +41,35 @@ export function UpdateNotice({ onGone }: { onGone?: () => void }) {
   const [busy, setBusy] = useState(false);
   if (!shown) return null;
   const notNow = async () => {
+    if (busy || installing) return;
     setBusy(true);
     try {
       await kvSet(NOT_NOW_KEY, localDay());
     } finally {
       setBusy(false);
       onGone?.();
+      focusHeading();
+    }
+  };
+  const update = async () => {
+    if (busy || installing) return;
+    await installUpdate();
+    // a retry that finds nothing on offer closes the notice: say so, and keep the keyboard on the screen (w5-r3-ux 6)
+    if (getUpdateState().kind === 'none') {
+      announce(t('update.latest'));
+      focusHeading();
     }
   };
   const installing = s.kind === 'installing';
+  const off = busy || installing || undefined;
   return (
     <Card as="aside" aria-label={t('daily.notice.label')} data-testid="notice-update">
       <p className={styles.line}>{t('update.ready')}</p>
       <div className={styles.actions}>
-        <Button variant="outlined" disabled={busy || installing} onClick={() => void installUpdate()}>
+        <Button variant="outlined" aria-disabled={off} onClick={() => void update()}>
           {t('update.install')}
         </Button>
-        <Button variant="text" disabled={busy || installing} onClick={() => void notNow()}>
+        <Button variant="text" aria-disabled={off} onClick={() => void notNow()}>
           {t('update.notNow')}
         </Button>
       </div>

@@ -47,7 +47,13 @@ export async function updateOffered(page: Page): Promise<string> {
   const text = async () => ((await line.textContent()) ?? '').trim();
   // a launch or daily check may be running: "Check for updates" is disabled until it ends
   await expect
-    .poll(async () => (await install.count()) > 0 || ((await check.count()) > 0 && (await check.isEnabled())), { timeout: 120_000 })
+    .poll(
+      async () =>
+        (await install.count()) > 0 ||
+        // the button is never `disabled` (it keeps the focus, w5-r2-ux N1): aria-disabled says a check is running
+        ((await check.count()) > 0 && (await check.isEnabled()) && (await check.getAttribute('aria-disabled')) !== 'true'),
+      { timeout: 120_000 },
+    )
     .toBe(true);
   if ((await install.count()) === 0) {
     const before = await text();

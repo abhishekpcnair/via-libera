@@ -12,6 +12,8 @@ function pack(names: unknown, texts: string[]): string {
   mkdirSync(join(dir, 'lang', 'en'), { recursive: true });
   writeFileSync(join(dir, 'quiz.json'), JSON.stringify({ chapters: [{ name: 'A' }, { name: 'B' }], q: texts.map((t, i) => [0, t, 1, '', 0, `q${i}`, 1]) }));
   if (names !== undefined) writeFileSync(join(dir, 'lang', 'en', 'topics.json'), JSON.stringify(names));
+  // a dated ministry list check, so the release guard (VL_RELEASE=1, the tag's web job) does not answer first
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ listCheckedOn: '2026-12-21' }));
   return dir;
 }
 

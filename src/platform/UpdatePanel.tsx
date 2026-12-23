@@ -31,20 +31,25 @@ export function UpdatePanel({ version }: { version: string | null }) {
   const s = useUpdateState();
   const busy = s.kind === 'checking' || s.kind === 'installing';
   const line = lineOf(t, s);
+  const offer = s.kind === 'ready' || s.kind === 'failed';
   return (
     <Card aria-labelledby="about-updates" data-testid="about-updates">
       <h2 id="about-updates">{t('settings.about.updates')}</h2>
       {version && <p className={styles.line}>{t('settings.about.version', { version })}</p>}
       <div className={styles.actions}>
-        {s.kind === 'ready' || s.kind === 'failed' ? (
-          <Button variant="outlined" onClick={() => void installUpdate()}>
-            {t('update.install')}
-          </Button>
-        ) : (
-          <Button variant="outlined" disabled={busy} aria-busy={s.kind === 'checking' || undefined} onClick={() => void checkNow()}>
-            {t('update.check')}
-          </Button>
-        )}
+        {/* one button element whose label changes, never `disabled`: focus stays on it through every state
+            (w5-r2-ux N1, WCAG 2.4.3) */}
+        <Button
+          variant="outlined"
+          aria-disabled={busy || undefined}
+          aria-busy={s.kind === 'checking' || undefined}
+          onClick={() => {
+            if (busy) return;
+            void (offer ? installUpdate() : checkNow());
+          }}
+        >
+          {offer ? t('update.install') : t('update.check')}
+        </Button>
       </div>
       <p className={styles.line} role="status">
         {line}

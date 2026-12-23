@@ -204,7 +204,11 @@ export function Debrief() {
           </p>
           {/* answers changed before hand-in (D-55): only when there were some; the hand-in sheet itself shows none */}
           {state.d.changed.n > 0 && (
-            <p data-testid="debrief-changed">{t('mock.changed', { count: state.d.changed.n, m: state.d.changed.rightToWrong })}</p>
+            <p data-testid="debrief-changed">
+              {/* two plain sentences, a plural on each number (w5-r1-ux M4) */}
+              {t('mock.changed', { count: state.d.changed.n })}{' '}
+              {state.d.changed.rightToWrong > 0 ? t('mock.changedBad', { count: state.d.changed.rightToWrong }) : t('mock.changedNone')}
+            </p>
           )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}

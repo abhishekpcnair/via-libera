@@ -89,6 +89,8 @@ I percorsi verificano ruoli e testo visibile, non classi CSS. Il test iniziale �
 Una riga per ogni nome di passo in `release.yml`. Un passo fallito fa fallire il suo job; `publish` richiede `windows`,
 `windows-smoke` e la prova generale (quando gira), quindi la Release resta in bozza. Il Tester legge l'esecuzione del tag
 contro questa tabella per il GO. I nomi dei passi restano in inglese, come nel workflow.
+Il commit di rilascio imposta la versione in `package.json`, `package-lock.json` e `src-tauri/Cargo.toml` (`Cargo.lock` non è
+nel repo); `tauri.conf.json` legge `package.json` (D-61).
 
 | Job | Passo | Accettazione | Passa quando |
 |---|---|---|---|
@@ -96,13 +98,15 @@ contro questa tabella per il GO. I nomi dei passi restano in inglese, come nel w
 | `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` legge `asInvoker`; le stringhe dell'installer contengono `MicrosoftEdgeWebview2Setup`; sotto i 15 MB |
 | `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Uscita 0; l'exe in `%LOCALAPPDATA%\Via Libera` con la versione del tag; voce di disinstallazione in HKCU; niente di nuovo in Program Files o nelle chiavi HKLM |
 | `windows-smoke` | W2.4 journey 1 short | W2.4 | Lingua, test iniziale chiuso a 25, Risultato, Oggi, un blocco di esercizi; finestra almeno 1024×640 (la misura di partenza 1100×680 è in `tauri-conf.test.ts`) |
-| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Salva una copia, Cancella tutti i progressi, ripristina con le finestre Salva e Apri; numero di risposte e piano uguali. 5 esecuzioni; il riepilogo dà quante passano. 2 errori su 5 fanno scattare il ripiego D-08, che il Tester registra |
+| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Gira dopo W2.9, così un'esecuzione fallita non trascina gli altri passi W2 (D-61). Salva una copia, Cancella tutti i progressi, ripristina con le finestre Salva e Apri; numero di risposte e piano uguali. 5 esecuzioni; il riepilogo dà quante passano. 2 o più errori su 5 fanno fallire il job (scatta la regola di ripiego D-08). 1 errore è un avviso e un difetto; le righe D-08 sotto coprono la parte dei dati |
+| `windows-smoke` | D-08 reinstall, record the answers | D-08 | Si salvano il numero di risposte (più di 0) e il piano di Oggi; se W2.5 ha lasciato l'app sul Benvenuto, prima si danno di nuovo delle risposte |
 | `windows-smoke` | W2.6 offline practice block, the launch check runs and fails silently | W2.6 | Con la regola del firewall e `updateCheckedOn` cancellato, il controllo all'avvio parte (il giorno viene salvato di nuovo), Informazioni dice "Controllo non riuscito", un blocco finisce, Oggi senza avvisi né alert |
 | `windows-smoke` | W3.3 About, Check for updates (real endpoint) | W3.3 | Il passo interroga prima l'indirizzo. HTTP 200: "Hai già l'ultima versione."; altrimenti solo "Controllo non riuscito" (riepilogo: indirizzo reale non provabile prima del primo rilascio). Nessun alert |
 | `windows-smoke` | W2.8 window title and single instance | W2.8 | Titolo "Via Libera"; un secondo avvio lascia un solo processo (il primo piano non è provato) |
 | `windows-smoke` | W2.9 frozen origin | W2.9 | L'origine della pagina è `http://tauri.localhost` |
 | `windows-smoke` | W2.7 allowed hosts over the whole run | W2.7 | Ogni richiesta registrata è l'origine dell'app, l'IPC di Tauri, `data:` o `blob:`. Ogni passo ricarica l'app a registro acceso, quindi ogni avvio è registrato |
 | `windows-smoke` | Silent uninstall keeps the data | W2.1 | Exe e voce di disinstallazione spariti; `%LOCALAPPDATA%\it.vialibera.app` ancora presente |
+| `windows-smoke` | D-08 reinstall, install again; D-08 reinstall, the same answers and plan | D-08 | Lo stesso installer reinstalla per utente; numero di risposte e piano di Oggi uguali a quelli salvati |
 | `update-rehearsal` | Build A and B; Serve the update folder; Install A | W4a | Le due build esistono (cambiano solo indirizzo, flag di trasporto e versione); A si installa per utente |
 | `update-rehearsal` | Seed 50 answers in A | W4a | 50 eventi; testo di Progressi ed esito del controllo all'avvio salvati in `state.json` |
 | `update-rehearsal` | Negative control (another file's signature) | W4a | Informazioni offre B; "Aggiorna" finisce in "L'aggiornamento non è riuscito"; versione, 50 risposte e Progressi invariati; A ancora installata |
@@ -110,7 +114,8 @@ contro questa tabella per il GO. I nomi dei passi restano in inglese, come nel w
 | `update-rehearsal` | Rehearsal summary | W4a | Stampa A verso B, eventi ed esito del controllo all'avvio |
 | `publish` | Required assets; latest.json matches the tag and its signature verifies | W1 | Installer, `.sig` e `latest.json` nella bozza; la firma si verifica con la chiave pubblica di questo tag |
 | `publish` | Stable installer name ViaLibera-setup.exe, byte-equal; Undraft; The stable link reaches the installer (W5) | W1, W5 | SHA-256 uguali; Release pubblicata (`-rc`: pre-release); il link fisso risponde 200 con la dimensione dell'installer (non su `-rc`) |
-| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | L'hash coincide con quello registrato dall'esecuzione della versione precedente |
+| `publish` | SHA256SUMS on the Release | W4b, D-61 | `SHA256SUMS` (installer con versione e installer fisso) è un asset della Release e coincide con il file scritto nel passo prima |
+| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | L'hash coincide con quello dell'asset `SHA256SUMS` della versione precedente; per una versione senza quell'asset, con quello dell'artefatto `release-hashes` della sua ultima esecuzione completata che lo ha (D-61) |
 | `update-proof` | This release's latest.json verifies against the previous release's pubkey; a flipped byte does not | W4b | Si verifica; la copia con un byte cambiato no |
 | `update-proof` | Install the previous release; Seed 50 answers | W4b | La versione precedente si installa per utente; 50 eventi; esito del controllo all'avvio salvato (di norma ha già trovato questa versione) |
 | `update-proof` | About, Update (real endpoint); The new version is installed per user | W4b | La versione precedente viene riavviata, Informazioni offre questa versione, "Aggiorna" la installa; stesse 50 risposte e Progressi; HKCU ed exe dicono la nuova versione |
@@ -167,6 +172,7 @@ Note:
 - Lo storico reale del proprietario si esegue in locale e si riporta soltanto.
 - Un grafico di affidabilità e la tabella delle soglie vanno in ogni report da v0.2.
 - L'esecuzione delle soglie fa parte di `release.yml` (`verify`) e di `e2e-manual.yml`. Una soglia non superata è bloccante.
+- La ripetizione simulata dopo una simulazione d'esame (`TUNE.errStep`) è spenta nelle esecuzioni delle soglie di rilascio e accesa in entrambi i bracci dell'ablazione D-57 (D-58). Accesa, la base 1.000.000 non supera due righe dell'insieme obiettivo, e senza di essa la pendenza di calibrazione è circa 1,22-1,26. Le soglie possono quindi essere ottimiste per chi fa la ripetizione (DEF-45). Il job `web` del tag esegue i test unitari con `VL_TIMING_SCALE=3` (D-61); la CI di Main mantiene i tempi normali.
 - Le note di rilascio dicono che il motore è stato verificato solo su studenti simulati.
 
 ## 6. Report go/no-go

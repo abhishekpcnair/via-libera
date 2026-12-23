@@ -42,6 +42,56 @@ async function misfit(page: Page, text?: string): Promise<string[]> {
   }, text);
 }
 
+/**
+ * w5-r1-ux M1: the same-rule card ends above the fade over "Next", or its heading and two lines are clear of the fade
+ * with the verdict line still in view (the statement stays on screen first, D-45).
+ */
+async function cardReadable(page: Page): Promise<void> {
+  const place = await page.locator('[data-same-rule]').evaluate((c) => {
+    const next = Array.from(document.querySelectorAll('button')).find((b) => /^(Next|Finish)$/.test(b.textContent?.trim() ?? ''));
+    const pin = next?.parentElement ?? null;
+    const fixed = pin && getComputedStyle(pin).position === 'fixed';
+    const fade = fixed ? pin!.getBoundingClientRect().top - 16 : window.innerHeight;
+    const bar = document.querySelector('[data-session-bar]')!.getBoundingClientRect().bottom;
+    const head = c.querySelector('h2')!.getBoundingClientRect();
+    const line = c.closest('section')!.querySelector('p')!.getBoundingClientRect();
+    const r = c.getBoundingClientRect();
+    return { whole: r.bottom <= fade + 1, head: Math.min(head.bottom + 48, r.bottom) <= fade + 1 && line.top >= bar - 1, top: Math.round(r.top), bottom: Math.round(r.bottom), fade: Math.round(fade), fig: !!c.querySelector('img') };
+  });
+  if (process.env.VL_FIT_LOG) console.log('same-rule card', JSON.stringify(place));
+  expect(place.whole || place.head, `the card is readable: ${JSON.stringify(place)}`).toBe(true);
+}
+
+test('normal text 1024x640, English: the same-rule card is reached by the verdict scroll (E7, w5-r1-ux M1) @full', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await welcome(page);
+  await setup(page);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Stop for now' }).click();
+  const card = page.locator('[data-same-rule]');
+  let found = false;
+  for (let block = 0; block < 8 && !found; block++) {
+    await page.goto('./#/practice');
+    await page.getByRole('button', { name: 'Practise this topic' }).click();
+    await expect(page).toHaveURL(/#\/session$/);
+    while (await answerUntilWrong(page, EN)) {
+      await page.waitForTimeout(500); // the smooth scroll
+      if ((await card.count()) > 0) {
+        found = true;
+        break;
+      }
+      const go = page.getByRole('button', { name: 'Next', exact: true });
+      if (!(await go.isVisible())) break;
+      await go.click();
+    }
+  }
+  expect(found, 'a wrong answer brought a same-rule card').toBe(true);
+  await cardReadable(page);
+  noErrors();
+});
+
 for (const [width, height] of [[1280, 800], [1024, 640]] as const)
   test(`largest text ${width}x${height}: mock and practice fit @full`, async ({ page }) => {
     const noErrors = watchErrors(page);
@@ -107,6 +157,7 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
         return { inside: r.left >= panel.left - 1 && r.right <= panel.right + 1, ink: vero ? getComputedStyle(vero).color : '' };
       });
       expect(fits.inside, 'the card stays inside the verdict panel').toBe(true);
+      await cardReadable(page);
       expect(fits.ink, 'VERO in ink, not the green of a right answer').toBe('rgb(35, 40, 44)');
     }
     noErrors();

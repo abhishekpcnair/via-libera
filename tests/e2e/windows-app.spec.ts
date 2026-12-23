@@ -149,9 +149,10 @@ test.describe('Windows app screens @full', () => {
     await expect(notice(page).getByRole('button', { name: 'Aggiorna', exact: true })).toBeVisible();
     await shot(page, 'today-update', 'it');
 
-    // "Non ora": gone now, after a reload, and for 7 days
+    // "Non ora": gone now, after a reload, and for 7 days; the keyboard focus goes to the Today heading (w5-r2-ux N1)
     await notice(page).getByRole('button', { name: 'Non ora' }).click();
     await expect(notice(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
     await expect(page.getByRole('complementary', { name: 'Avviso' })).toHaveCount(0);
     await shot(page, 'today-notnow', 'it');
     await page.reload();
@@ -250,9 +251,12 @@ test.describe('Windows app screens @full', () => {
       ];
       for (const [c, text, name] of states) {
         await open(c);
-        await card.getByRole('button', { name: T.check }).click();
+        // by keyboard: the focus stays on the one update button whatever the check ends in (w5-r2-ux N1)
+        await card.getByRole('button', { name: T.check }).focus();
+        await page.keyboard.press('Enter');
         await expect(line).toHaveText(text);
         await expect(page.getByRole('alert')).toHaveCount(0);
+        expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="about-updates"]') != null && document.activeElement?.tagName)).toBe('BUTTON');
         await shot(page, name, lang);
       }
       // the update found is offered again after a relaunch the same day: Update, then the installer runs
@@ -384,6 +388,8 @@ test.describe('web build: the Windows screens stay out, Help offers the installe
       if (published) {
         await expect(download).toHaveCount(1);
         await expect(card.locator('ol > li')).toHaveCount(3);
+        // the steps show their numbers (w5-r2-ux N2): each item is a list item, not a flex box
+        for (const d of await card.locator('ol > li').evaluateAll((els) => els.map((e) => getComputedStyle(e).display))) expect(d).toBe('list-item');
         await expect(card.getByText(lang === 'en' ? /^The Windows app checks once a day/ : /^L'app Windows controlla una volta al giorno/)).toBeVisible();
         await page.setViewportSize({ width: 1024, height: 640 });
         await download.scrollIntoViewIfNeeded();

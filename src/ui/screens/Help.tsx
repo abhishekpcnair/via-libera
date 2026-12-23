@@ -115,16 +115,23 @@ function WindowsApp() {
             </ExternalLink>
           </div>
           <ol className={styles.steps}>
+            {/* list items keep their numbers; the flex layout is on the inner div (w5-r2-ux N2) */}
             <li className={styles.step}>
-              <p>{t('settings.help.step1')}</p>
-              <DownloadPicture label={t('settings.help.step1Pic')} />
+              <div className={styles.stepBody}>
+                <p>{t('settings.help.step1')}</p>
+                <DownloadPicture label={t('settings.help.step1Pic')} />
+              </div>
             </li>
             <li className={styles.step}>
-              <p>{t('settings.help.step2')}</p>
-              <SmartScreenPicture label={t('settings.help.step2Pic')} />
+              <div className={styles.stepBody}>
+                <p>{t('settings.help.step2')}</p>
+                <SmartScreenPicture label={t('settings.help.step2Pic')} />
+              </div>
             </li>
             <li className={styles.step}>
-              <p>{t('settings.help.step3')}</p>
+              <div className={styles.stepBody}>
+                <p>{t('settings.help.step3')}</p>
+              </div>
             </li>
           </ol>
           {/* W5: how the installed app keeps itself up to date */}

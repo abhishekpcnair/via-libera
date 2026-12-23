@@ -88,6 +88,8 @@ Journeys assert on roles and visible text, not CSS classes. The check is driven 
 
 One row per `release.yml` step name. A failed step fails its job; `publish` needs `windows`, `windows-smoke` and the
 rehearsal (when it runs), so the Release stays a draft. The Tester reads the tag run against this table for the GO.
+The release commit sets the version in `package.json`, `package-lock.json` and `src-tauri/Cargo.toml` (`Cargo.lock` is not in
+the repo); `tauri.conf.json` reads `package.json` (D-61).
 
 | Job | Step | Acceptance | Passes when |
 |---|---|---|---|
@@ -95,13 +97,15 @@ rehearsal (when it runs), so the Release stays a draft. The Tester reads the tag
 | `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` reads `asInvoker`; the installer strings hold `MicrosoftEdgeWebview2Setup`; under 15 MB |
 | `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Exit 0; the exe under `%LOCALAPPDATA%\Via Libera` with the tag's version; uninstall entry under HKCU; nothing new in Program Files or the HKLM uninstall keys |
 | `windows-smoke` | W2.4 journey 1 short | W2.4 | Language, check ended at 25, Result, Today, one practice block; the window is at least 1024×640 (the 1100×680 start size is in `tauri-conf.test.ts`) |
-| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Save a copy, Delete all progress, restore through the Save and Open dialogs; answer count and plan equal. Run 5 times; the summary gives the pass count. 2 failures in 5 meet the D-08 fallback, which the Tester records |
+| `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Runs after W2.9, so a failed run cannot take the other W2 steps down (D-61). Save a copy, Delete all progress, restore through the Save and Open dialogs; answer count and plan equal. 5 runs; the summary gives the pass count. 2 or more failures in 5 fail the job (the D-08 fallback rule is met). 1 failure is a warning and a defect; the D-08 reinstall rows below carry the data part |
+| `windows-smoke` | D-08 reinstall, record the answers | D-08 | The answer count (more than 0) and Today's plan are saved; a run left on Welcome by W2.5 gets answers again first |
 | `windows-smoke` | W2.6 offline practice block, the launch check runs and fails silently | W2.6 | With the firewall rule on and `updateCheckedOn` cleared, the launch check runs (the day is stored again), About says "Could not check. Are you online?", a practice block finishes, Today has no notice and no alert |
 | `windows-smoke` | W3.3 About, Check for updates (real endpoint) | W3.3 | The step asks the endpoint first. HTTP 200: "You have the latest version."; otherwise only "Could not check. Are you online?" (summary: "real endpoint not testable before the first release"). No alert |
 | `windows-smoke` | W2.8 window title and single instance | W2.8 | Title "Via Libera"; a second launch leaves one process (the focus is not tested) |
 | `windows-smoke` | W2.9 frozen origin | W2.9 | The page origin is `http://tauri.localhost` |
 | `windows-smoke` | W2.7 allowed hosts over the whole run | W2.7 | Every logged request is the app origin, Tauri IPC, `data:` or `blob:`. Each step reloads the app once the log is on, so each start's boot is logged |
 | `windows-smoke` | Silent uninstall keeps the data | W2.1 | Exe and uninstall entry gone; `%LOCALAPPDATA%\it.vialibera.app` still there |
+| `windows-smoke` | D-08 reinstall, install again; D-08 reinstall, the same answers and plan | D-08 | The same installer installs per user again; the answer count and Today's plan equal the recorded ones |
 | `update-rehearsal` | Build A and B; Serve the update folder; Install A | W4a | Both builds exist (only endpoint, transport flag and version differ); A installs per user |
 | `update-rehearsal` | Seed 50 answers in A | W4a | 50 events; Progress text and the launch check's outcome saved in `state.json` |
 | `update-rehearsal` | Negative control (another file's signature) | W4a | About offers B; "Update" ends in "The update did not finish"; version, 50 answers and Progress unchanged; A still installed |
@@ -109,7 +113,8 @@ rehearsal (when it runs), so the Release stays a draft. The Tester reads the tag
 | `update-rehearsal` | Rehearsal summary | W4a | Prints A to B, events and the launch check after the seed |
 | `publish` | Required assets; latest.json matches the tag and its signature verifies | W1 | Installer, `.sig` and `latest.json` on the draft; the signature verifies against this tag's pubkey |
 | `publish` | Stable installer name ViaLibera-setup.exe, byte-equal; Undraft; The stable link reaches the installer (W5) | W1, W5 | SHA-256 equal; the Release is published (`-rc`: pre-release); the stable link returns 200 with the installer's size (not on `-rc`) |
-| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | The hash equals the one the previous release run recorded |
+| `publish` | SHA256SUMS on the Release | W4b, D-61 | `SHA256SUMS` (versioned and stable installer) is a Release asset and equal to the file written in the step before |
+| `update-proof` | Download the published installer of the previous release and check its SHA-256 | W4b | The hash equals the one in the previous release's `SHA256SUMS` asset; for a release without that asset, in the `release-hashes` artifact of its last completed run that has one (D-61) |
 | `update-proof` | This release's latest.json verifies against the previous release's pubkey; a flipped byte does not | W4b | Verifies; the flipped copy fails |
 | `update-proof` | Install the previous release; Seed 50 answers | W4b | The previous version installs per user; 50 events; the launch check's outcome saved (it normally has already found this release) |
 | `update-proof` | About, Update (real endpoint); The new version is installed per user | W4b | The previous version is started again, About offers this release, "Update" installs it; same 50 answers and Progress; HKCU and exe say the new version |
@@ -166,6 +171,7 @@ Notes:
 - The owner's real history is run locally and reported only.
 - A reliability plot and the gate table go in every report from v0.2.
 - The gate run is part of `release.yml` (`verify`) and `e2e-manual.yml`. A failed gate is a blocker.
+- The simulated re-ask after a mock (`TUNE.errStep`) is off in the release gate runs and on in both arms of the D-57 ablation (D-58). With it on, base 1,000,000 fails two goal-set rows, and the calibration slope is about 1.22 to 1.26 without it. So the gates may be optimistic for learners who take the re-ask (DEF-45). The tag's `web` job runs the unit tests with `VL_TIMING_SCALE=3` (D-61); Main CI keeps the plain timings.
 - The release notes say the engine was checked on simulated learners only.
 
 ## 6. Go/no-go report

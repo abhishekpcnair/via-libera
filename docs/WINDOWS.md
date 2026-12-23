@@ -53,7 +53,8 @@ installer downloads a small Microsoft component once. It needs internet for that
   Tested: the folder is there after a silent uninstall (see below).
 - The app's address inside the window is `http://tauri.localhost`, fixed from 0.6.0 so the progress stays readable after
   every update. Tested: the page origin.
-- Works without internet. Tested: a practice block with all outbound traffic of the app blocked by the firewall.
+- Works without internet. Tested: a practice block with the app's own update check blocked by the firewall, and no request
+  outside the app in the request log.
 - The app only talks to its own pages. Tested: the request log of the smoke steps holds only `http://tauri.localhost` and the
   app's internal channel. Each step loads the app again once the log is on, so every start's loading (page, scripts, fonts,
   content, figures) is in it. Not in it: what the app requests between two steps.
@@ -64,8 +65,8 @@ The browser and the Windows app each keep their own progress. To move it: in the
 "Save a copy". In the other one, Settings, then "Restore from a copy" (on a new install: "I have a saved copy").
 Tested: in the Windows app, Save a copy, Delete all progress, then restore the copy, through the Windows Save and Open
 dialogs; the answer count and Today's plan are the same before and after. The step runs 5 times on each tag and its
-summary gives the pass count; at 2 failures in 5 the D-08 fallback applies (journey 3 stays covered on the web, and the
-dialog driving becomes a known risk).
+summary gives the pass count. 2 failures in 5 fail the tag (the D-08 fallback rule); 1 failure is a warning and a defect,
+and the reinstall check below carries the data part (D-61).
 
 ## Updates
 
@@ -100,7 +101,8 @@ dialog driving becomes a known risk).
 Windows Settings, then Apps, then "Via Libera", then Uninstall.
 
 - A silent uninstall (`uninstall.exe /S`) removes the app and keeps your progress, so a reinstall finds it again.
-  Tested: the uninstall entry and the exe are gone, `%LOCALAPPDATA%\it.vialibera.app` is still there.
+  Tested: the uninstall entry and the exe are gone, `%LOCALAPPDATA%\it.vialibera.app` is still there; after the same
+  installer runs again, the answer count and Today's plan are the ones from before the uninstall (D-08, D-61).
 - The normal uninstall window may offer to delete the app data too. Not tested.
 - To delete your progress yourself: in the app, Settings, then "Delete all progress", before you uninstall.
 
@@ -149,7 +151,8 @@ Il programma di installazione non è ancora firmato, quindi compaiono due avvisi
 ### Dove restano i tuoi progressi
 
 - In `%LOCALAPPDATA%\it.vialibera.app`, solo su questo account di Windows. Nessun dato di studio viene inviato.
-- Funziona senza internet.
+- Funziona senza internet. Provato: un blocco di esercizi con il controllo aggiornamenti dell'app bloccato dal firewall, e
+  nessuna richiesta fuori dall'app nel registro.
 - L'app parla solo con le sue pagine. Provato: il registro delle richieste dei passi della prova contiene solo
   `http://tauri.localhost` e il canale interno dell'app. Ogni passo ricarica l'app dopo aver acceso il registro, quindi ogni
   avvio è registrato per intero. Non registrato: quello che l'app chiede tra due passi.
@@ -174,7 +177,9 @@ Il programma di installazione non è ancora firmato, quindi compaiono due avvisi
 
 ### Disinstallare
 
-Impostazioni di Windows, poi App, poi "Via Libera", poi Disinstalla. Una disinstallazione silenziosa tiene i progressi. Per
+Impostazioni di Windows, poi App, poi "Via Libera", poi Disinstalla. Una disinstallazione silenziosa tiene i progressi.
+Provato: dopo una nuova installazione con lo stesso installer, numero di risposte e piano di Oggi sono quelli di prima (D-08,
+D-61). Per
 cancellarli: nell'app, Impostazioni, poi "Cancella tutti i progressi", prima di disinstallare.
 
 ### Rischi noti

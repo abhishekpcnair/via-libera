@@ -42,6 +42,7 @@ vi.mock('./updater', () => ({
     void h.ver;
     return h.state;
   },
+  getUpdateState: () => h.state,
   installUpdate: h.install,
   checkNow: h.checkNow,
 }));
@@ -115,7 +116,8 @@ describe('UpdateNotice', () => {
     h.state = { kind: 'installing' };
     const { rerender } = render(<UpdateNotice />);
     expect(screen.getByRole('status').textContent).toBe('Updating. The app restarts by itself.');
-    expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true);
+    // aria-disabled, not disabled: the button keeps the keyboard focus (w5-r2-ux N1)
+    expect(screen.getByRole('button', { name: 'Update' }).getAttribute('aria-disabled')).toBe('true');
     h.state = { kind: 'failed' };
     bump();
     rerender(<UpdateNotice />);

@@ -15,7 +15,8 @@
   transition: background-color var(--t-1) var(--e-out), border-color var(--t-1) var(--e-out);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -31,7 +32,7 @@
   border-color: var(--line-ctl);
 }
 
-.outlined:hover:not(:disabled) {
+.outlined:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--panel-2);
 }
 

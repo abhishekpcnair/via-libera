@@ -248,6 +248,18 @@ export function Session() {
     const need = body ? body.getBoundingClientRect().bottom - floor : 0;
     if (need > by) by = shown.figure ? Math.min(need, box.top - bar - 8) : Math.max(by, Math.min(need, keepTop));
     by = Math.max(by, line + 8 - floor);
+    // the "True, on the same rule" card (D-56) is read in full when the statement can stay in view (D-45); otherwise at
+    // least its heading and two lines clear the fade, so the learner sees there is more, as long as the verdict line
+    // stays under the session bar (w5-r1-ux M1). A card with a figure would otherwise start under "Next".
+    const card = v.querySelector('[data-same-rule]');
+    if (card) {
+      const c = card.getBoundingClientRect();
+      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
+      const keepLine = lineTop - bar - 8;
+      by = Math.max(by, Math.min(c.bottom - floor, keepTop));
+      const head = (card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24;
+      by = Math.max(by, Math.min(Math.min(head, c.bottom) - floor, keepLine));
+    }
     if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });

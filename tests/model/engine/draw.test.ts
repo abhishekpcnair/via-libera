@@ -47,7 +47,7 @@ describe('drawExam with what was seen (D-56)', () => {
       if (quotaProblems(d).length) bad++;
     }
     expect(bad).toBe(0);
-  }, 180_000);
+  }, 180_000 * (Number(process.env.VL_TIMING_SCALE ?? 1) || 1)); // the tag's web job scales it (w5-r3-qa M15)
 
   it('never seen first, then the least recently seen; the last 3 days come last', () => {
     // chapter 0: one statement seen 40 days ago, one 10 days ago, everything else yesterday

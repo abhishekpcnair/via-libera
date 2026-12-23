@@ -1,10 +1,10 @@
 // windows-smoke (stories v0.6 W2): the installed app on the Windows runner, over CDP.
 // release.yml runs each test as its own step (--grep on the W2 acceptance number), in this order; the app and its
 // profile carry over from one step to the next. Steps 1 to 3 (install, manifest, bootstrapper) are PowerShell.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { finishBlock, planOf, tab, tour } from '../e2e/flows';
+import { finishBlock, planOf, tab, toToday, tour } from '../e2e/flows';
 import {
   APP_ORIGIN,
   IPC_ORIGIN,
@@ -138,4 +138,34 @@ test('W3.3 About, Check for updates: the line the real endpoint allows, no error
     expect(line).toBe(UPDATE.offline);
     note(`| W3.3 | endpoint ${status || 'not asked'} | ${line} (real endpoint not testable before the first release) |`);
   }
+});
+
+// D-08's fallback for journey 3 (w5-r3-qa M14): the data survives a silent uninstall and a reinstall. release.yml runs
+// the record step, the uninstall, the install and the compare step in that order, after the W2.5 runs.
+const REINSTALL = join(OUT, 'reinstall.json');
+
+test('D-08 reinstall: record the answers and the plan before the uninstall', async () => {
+  const { page } = await attach();
+  // a W2.5 run that failed after "Delete all progress" leaves the app on Welcome: give it answers again first
+  if ((await eventCount(page)) === 0) {
+    await welcomeEn(page);
+    await checkEndedAt(page, 25);
+    await toToday(page);
+    await tour(page);
+  }
+  await tab(page, 'Today');
+  const rec = { events: await eventCount(page), plan: await planOf(page) };
+  expect(rec.events).toBeGreaterThan(0);
+  writeFileSync(REINSTALL, JSON.stringify(rec));
+  stopApp();
+});
+
+test('D-08 reinstall: the same answers and plan after the uninstall and the install', async () => {
+  const rec = JSON.parse(readFileSync(REINSTALL, 'utf8')) as { events: number; plan: string[] };
+  const { page } = await attach();
+  await tab(page, 'Today');
+  expect(await eventCount(page)).toBe(rec.events);
+  expect(await planOf(page)).toEqual(rec.plan);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) appendFileSync(summary, `| D-08 reinstall | ${rec.events} answers kept, plan equal |\n`);
 });

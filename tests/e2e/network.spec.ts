@@ -35,14 +35,18 @@ test('a full journey makes no third-party request @smoke', async ({ page, contex
   await page.getByRole('link', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Use it like an app' })).toBeVisible();
-  // v0.5.0: no installer to offer yet (wave 3 blockers), so no download button to an empty release page
-  await expect(page.getByText('A Windows installer is coming.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Download the installer' })).toHaveCount(0);
+  // before 0.6.0 no installer to offer (wave 3 blockers), so no download button to an empty release page; from 0.6.0
+  // (the version under test, D-28, W5) the link to the stable installer asset instead
+  const soon = page.getByText('A Windows installer is coming.');
+  const installer = page.locator('a[href$="/releases/latest/download/ViaLibera-setup.exe"]');
+  await expect(soon.or(installer).first()).toBeVisible();
+  if ((await installer.count()) === 0) await expect(page.getByRole('link', { name: 'Download the installer' })).toHaveCount(0);
+  else await expect(soon).toHaveCount(0);
   await page.getByRole('link', { name: 'About Via Libera' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
   // the build carries its real version (About, error card and the prefilled GitHub report), never "dev"; an untagged
   // build (package.json 0.0.0) says so (D-50)
-  await expect(page.getByText(/^(Version \d+\.\d+\.\d+|Development build)$/)).toBeVisible();
+  await expect(page.getByText(/^(Version \d+\.\d+\.\d+(-[0-9A-Za-z.]+)?|Development build)$/)).toBeVisible();
   await expect(page.getByText('Version 0.0.0')).toHaveCount(0);
   await expect(page.getByText('Version dev')).toHaveCount(0);
   await page.getByRole('link', { name: 'All licences and libraries' }).click();

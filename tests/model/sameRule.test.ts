@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contentStems, pickSameRule, sameRuleFrom, type SiblingHistory } from '../../src/model/sameRule';
+import { contentStems, pickSameRule, sameRuleFrom, sameRuleLink, type SiblingHistory } from '../../src/model/sameRule';
 
 type Row = [number, string, number, number, number, string, number];
 const bank = JSON.parse(readFileSync(join(process.cwd(), 'content', 'quiz.json'), 'utf8')) as {
@@ -97,10 +97,44 @@ describe('same-rule card: the sibling is on the same rule (D-60, w5-r2-sme B1)',
       cards++;
       const sib = s.find((x) => x.qid === pick)!;
       const want = contentStems(r[1], topicOf(r));
-      const shared = [...contentStems(sib.text, topicOf(r))].filter((w) => want.has(w)).length;
-      expect(sib.figure !== null && sib.figure === (r[3] || null) ? true : shared > 0, `${r[5]} -> ${pick}`).toBe(true);
+      const shared = [...contentStems(sib.text, topicOf(r))].filter((w) => want.has(w));
+      expect(sameRuleLink(r[3] || null, sib.figure, shared), `${r[5]} -> ${pick}`).toBe(true);
     }
-    expect(cards).toBeGreaterThan(3000); // most misses still get a card (3,320 of 3,485 on this bank)
+    expect(cards).toBeGreaterThan(3150); // most misses still get a card (3,218 of 3,485 on this bank, w5-r3-sme M1)
+  });
+});
+
+describe('same-rule card: a lone predicate word is not the same rule (w5-r3-sme M1)', () => {
+  const figureOf = (qid: string | null) => (qid ? row(qid)[3] || null : null);
+
+  it('the "road closed" panel (figure 130) never gets another sign linked only by "indica"', () => {
+    const picks = allPicks(row('2aa0726a1b'));
+    for (const p of picks) expect([957, 944, 952, 970, 903, 915]).not.toContain(figureOf(p));
+    expect([...picks]).toEqual([null]);
+  });
+
+  it('the distance panel (figure 901) never gets the length-of-stretch panel linked only by "indica"', () => {
+    for (const p of allPicks(row('2b78a036f2'))) expect(figureOf(p)).not.toBe(122);
+  });
+
+  it('"migliorare le prestazioni del proprio veicolo" never gets the insurance forms ("prest", "propr" collisions)', () => {
+    for (const p of allPicks(row('a52205e141'))) if (p) expect(row(p)[1]).not.toMatch(/assicurazione|moduli/);
+  });
+
+  it('"Caso pioggia" still gets a card', () => {
+    const rows = bank.q.filter((q) => q[6] && q[2] === 0 && topicOf(q) === 'Caso pioggia');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((r) => sameRuleFrom(view(r), topicOf(r), siblingsOf(r), none, () => 0.5) !== null)).toBe(true);
+  });
+
+  it('the rule: same figure; else plain stems, or two of any kind with no figure on the missed statement', () => {
+    expect(sameRuleLink(7, 7, [])).toBe(true);
+    expect(sameRuleLink(null, null, ['indic'])).toBe(false);
+    expect(sameRuleLink(null, null, ['sosta'])).toBe(true);
+    expect(sameRuleLink(null, null, ['indic', 'vieta'])).toBe(true);
+    expect(sameRuleLink(null, null, ['prest', 'propr'])).toBe(false);
+    expect(sameRuleLink(7, 9, ['indic', 'sosta'])).toBe(false);
+    expect(sameRuleLink(7, null, ['sosta', 'veloc'])).toBe(true);
   });
 });
 

@@ -59,6 +59,20 @@ describe('true on the same rule (D-56)', () => {
         expect(r.sameRule.meaning).toBeNull();
       }
     }
+    await m.api.finishSession(s.id, 'done');
+    // a sign chapter can end with no card (w5-r3-sme M1: a lone "indica" is not the same rule): try more chapters
+    for (let ch = 1; ch < 10 && seen === 0; ch++) {
+      const t = await m.api.startSession({ kind: 'practice', chapter: ch });
+      for (let i = 0; i < t.items.length; i++) {
+        const r = m.api.answer({ sessionId: t.id, index: i, choice: choiceFor(t.items[i]!.qid, false), ms: 8000 });
+        await r.saved;
+        if (r.sameRule) {
+          seen++;
+          expect(r.sameRule.meaning).toBeNull();
+        }
+      }
+      await m.api.finishSession(t.id, 'done');
+    }
     expect(seen).toBeGreaterThan(0);
   }, 60_000);
 

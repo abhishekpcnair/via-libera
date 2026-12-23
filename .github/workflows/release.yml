@@ -108,7 +108,12 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      # w5-r3-qa M15 (DEF-46): the timing-bound unit tests get 3 times their time here, so a loaded runner does not
+      # lose the tag. Main CI runs them with the plain limits and stays the place where they are watched.
+      - name: Unit tests (timings scaled by 3)
+        run: npx vitest run --testTimeout=90000
+        env:
+          VL_TIMING_SCALE: '3'
       # D-17 / DEF-27: a release build stops without the dated ministry list check; the version comes from the tag
       - run: npm run build
       - name: The build carries the tag version (DEF-37)
@@ -226,19 +231,6 @@ jobs:
         run: ./tests/windows/ps/Assert-Install.ps1 -Version '${{ needs.meta.outputs.version }}'
       - name: W2.4 journey 1 short
         run: Invoke-Expression "$env:PW --grep 'W2\.4'"
-      # 5 runs in one step, so the D-08 fallback rule (2 failures in 5) is read from this job alone (w5-r2-qa M3).
-      # Each run saves a copy, deletes everything and restores it, so the next run starts from the same data.
-      - name: W2.5 journey 3 with the native dialogs (5 runs)
-        run: |
-          $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $env:VL_OUT 'w2.5.json'
-          Invoke-Expression "$env:PW --grep 'W2\.5' --repeat-each 5 '--reporter=list,json'"
-          $code = $LASTEXITCODE
-          $r = if (Test-Path $env:PLAYWRIGHT_JSON_OUTPUT_NAME) { Get-Content -Raw $env:PLAYWRIGHT_JSON_OUTPUT_NAME | ConvertFrom-Json } else { $null }
-          $pass = if ($r) { $r.stats.expected } else { '?' }
-          $fail = if ($r) { $r.stats.unexpected } else { '?' }
-          "| W2.5 runs (D-08 fallback at 2 failures in 5) | $pass passed, $fail failed |`n|---|---|" | Add-Content $env:GITHUB_STEP_SUMMARY
-          if ($r -and $r.stats.unexpected -ge 2) { "::warning::W2.5 failed $fail of 5 runs: the D-08 fallback rule is met; the Tester records it" }
-          exit $code
       - name: W2.6 offline practice block, the launch check runs and fails silently
         run: Invoke-Expression "$env:PW --grep 'W2\.6'"
       # The real endpoint answers 404 until a published release carries latest.json (the rc, v0.6.0): the test then
@@ -253,10 +245,38 @@ jobs:
         run: Invoke-Expression "$env:PW --grep 'W2\.8'"
       - name: W2.9 frozen origin
         run: Invoke-Expression "$env:PW --grep 'W2\.9'"
-      - name: W2.7 allowed hosts over the whole run
-        run: Invoke-Expression "$env:PW --grep 'W2\.7'"
+      # w5-r3-qa M14: W2.5 runs after the other W2 steps, so a run that fails after "Delete all progress" cannot take
+      # them down with it. 5 runs in one step; the step fails the job only at 2 or more failures in 5 (the D-08 fallback
+      # rule). 1 failure is a warning in the summary and a defect for the Tester; the D-08 reinstall steps below then
+      # carry the data part. Each run saves a copy, deletes everything and restores it.
+      - name: W2.5 journey 3 with the native dialogs (5 runs)
+        run: |
+          $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $env:VL_OUT 'w2.5.json'
+          Invoke-Expression "$env:PW --grep 'W2\.5' --repeat-each 5 '--reporter=list,json'"
+          $code = $LASTEXITCODE
+          $r = if (Test-Path $env:PLAYWRIGHT_JSON_OUTPUT_NAME) { Get-Content -Raw $env:PLAYWRIGHT_JSON_OUTPUT_NAME | ConvertFrom-Json } else { $null }
+          if (-not $r) { "::error::W2.5 wrote no report (exit $code)"; exit 1 }
+          $pass = $r.stats.expected
+          $fail = $r.stats.unexpected + $r.stats.flaky
+          "| W2.5 runs (fails the job at 2 failures in 5, D-08) | $pass passed, $fail failed |`n|---|---|" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($fail -ge 2) { "::error::W2.5 failed $fail of 5 runs: the D-08 fallback rule is met"; exit 1 }
+          if ($fail -eq 1) { "::warning::W2.5 failed 1 of 5 runs: a defect for the Tester; the D-08 reinstall steps carry the data part" }
+          if ($pass + $fail -ne 5) { "::error::W2.5 ran $($pass + $fail) times, not 5"; exit 1 }
+          exit 0
+      - name: D-08 reinstall, record the answers
+        run: |
+          Invoke-Expression "$env:PW --grep 'D-08 reinstall: record'"
       - name: Silent uninstall keeps the data
         run: ./tests/windows/ps/Uninstall-App.ps1
+      - name: D-08 reinstall, install again
+        run: |
+          ./tests/windows/ps/Install-App.ps1 -Installer $env:VL_INSTALLER; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/windows/ps/Assert-Install.ps1 -Version '${{ needs.meta.outputs.version }}'
+      - name: D-08 reinstall, the same answers and plan
+        run: |
+          Invoke-Expression "$env:PW --grep 'D-08 reinstall: the same'"
+      - name: W2.7 allowed hosts over the whole run
+        run: Invoke-Expression "$env:PW --grep 'W2\.7'"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -421,7 +441,14 @@ jobs:
           [ "$a" = "$b" ] || { echo "::error::ViaLibera-setup.exe differs from $EXE"; exit 1; }
           { echo '| Asset | SHA-256 |'; echo '|---|---|'; echo "| $EXE | $a |"; echo "| ViaLibera-setup.exe | $b |"; } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p hashes && printf '%s  %s\n%s  %s\n' "$a" "$EXE" "$b" ViaLibera-setup.exe > hashes/SHA256SUMS
-      # update-proof on the next patch checks the published installer against this file (W4b)
+      # w5-r3-qa M8 (DEF-48): SHA256SUMS is a Release asset, so update-proof on the next patch reads it from the
+      # published release itself: no run lookup, no artifact expiry, and a red job after publish does not matter
+      - name: SHA256SUMS on the Release
+        run: |
+          gh release upload "$TAG" hashes/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          mkdir -p check-sums && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir check-sums
+          cmp hashes/SHA256SUMS check-sums/SHA256SUMS || { echo "::error::SHA256SUMS on the Release differs"; exit 1; }
+      # the same file as a run artifact, for a proof from a release published before SHA256SUMS was an asset
       - uses: actions/upload-artifact@v4
         with:
           name: release-hashes
@@ -521,12 +548,23 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'from'
           gh release download $from --repo $env:GITHUB_REPOSITORY --pattern '*_x64-setup.exe' --dir $dir
           $exe = Get-ChildItem $dir -Filter '*_x64-setup.exe' | Select-Object -First 1
-          $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow release.yml --branch $from --status success --limit 1 --json databaseId -q '.[0].databaseId'
-          if (-not $run) { throw "no successful Release run for $from" }
-          gh run download $run --repo $env:GITHUB_REPOSITORY --name release-hashes --dir (Join-Path $env:RUNNER_TEMP 'from-hashes')
-          $want = (Get-Content (Join-Path $env:RUNNER_TEMP 'from-hashes/SHA256SUMS') | Where-Object { $_ -match [regex]::Escape($exe.Name) + '$' }) -split '\s+' | Select-Object -First 1
+          # w5-r3-qa M8 (DEF-48): SHA256SUMS from the published release; else the release-hashes artifact of the last
+          # completed run of that tag that has one (a red job after publish does not hide it)
+          $sums = Join-Path $env:RUNNER_TEMP 'from-hashes'
+          New-Item -ItemType Directory -Force $sums | Out-Null
+          $source = "Release asset of $from"
+          gh release download $from --repo $env:GITHUB_REPOSITORY --pattern SHA256SUMS --dir $sums 2>$null
+          if (-not (Test-Path (Join-Path $sums 'SHA256SUMS'))) {
+            $runs = gh run list --repo $env:GITHUB_REPOSITORY --workflow release.yml --branch $from --status completed --limit 20 --json databaseId -q '.[].databaseId'
+            foreach ($run in $runs) {
+              gh run download $run --repo $env:GITHUB_REPOSITORY --name release-hashes --dir $sums 2>$null
+              if (Test-Path (Join-Path $sums 'SHA256SUMS')) { $source = "release-hashes of the $from run #$run"; break }
+            }
+          }
+          if (-not (Test-Path (Join-Path $sums 'SHA256SUMS'))) { throw "no SHA256SUMS for $from (no Release asset, no release-hashes artifact)" }
+          $want = (Get-Content (Join-Path $sums 'SHA256SUMS') | Where-Object { $_ -match [regex]::Escape($exe.Name) + '$' }) -split '\s+' | Select-Object -First 1
           $got = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLower()
-          "| Installed from | $from |`n|---|---|`n| $($exe.Name) SHA-256 | $got |`n| SHA-256 in the $from run (#$run) | $want |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "| Installed from | $from |`n|---|---|`n| $($exe.Name) SHA-256 | $got |`n| SHA-256 in $source | $want |" | Add-Content $env:GITHUB_STEP_SUMMARY
           if ($got -ne $want) { throw "SHA-256 of $($exe.Name) is $got, the $from run recorded $want" }
           "VL_FROM_EXE=$($exe.FullName)" | Add-Content $env:GITHUB_ENV
       - name: This release's latest.json verifies against the previous release's pubkey; a flipped byte does not
