@@ -13,6 +13,7 @@ import {
   type Priors,
   ENGINE_VERSION,
   TARGET_E,
+  bookTheExam,
   chapterRanks,
   createEngine,
   dayOf,
@@ -38,6 +39,7 @@ import {
   serializeBackup,
 } from '../store/backup';
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
+import { appBookingMocks } from './booking';
 import { dayOneBlocks } from './dayOne';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
@@ -555,10 +557,11 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   const mean5 = last5.length ? last5.reduce((a, t) => a + t.errors, 0) / last5.length : null;
   const timeOk = last5.every((t) => t.secs === undefined || t.secs <= EXAM_SECS - 180);
   const m4 = last5.length === 5 && good5 >= 4 && (mean5 as number) <= 2 && timeOk;
-  // M5 Book the exam (D-05): E <= 1.8, top of the range <= 3.0, last 3 mocks on 3 days with 2 errors or fewer
+  // M5 Book the exam (D-05, D-55): the gated bookTheExam itself, over the same booking mocks the simulator uses
+  // (abandoned mocks left out, n = statements drawn). Its progress bar is unchanged.
   const good3 = last3.filter((t) => t.errors <= 2).length;
-  const three = last3.length === 3 && good3 === 3 && new Set(last3.map((t) => t.day)).size === 3;
   const eOk = E.mid <= TARGET_E && E.hi <= 3.0;
+  const m5 = bookTheExam(E, appBookingMocks(tests, sessions, dayAt));
   return [
     { id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N) },
     { id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)) },
@@ -575,7 +578,7 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
     },
     {
       id: 'M5',
-      done: three && eOk,
+      done: m5,
       progress: clamp01(0.4 * (good3 / 3) + 0.6 * (eOk ? 1 : Math.max(0, (6 - E.mid) / (6 - TARGET_E)))),
     },
   ];

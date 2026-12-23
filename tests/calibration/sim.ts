@@ -11,7 +11,7 @@
 //   near the bar: strong learner, 45 minutes (engine ≥ port, DEF-14; "Book the exam")
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
-  applyEvent, bookTheExam, createEngine, dailyTarget, drawExam, expected, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
+  applyEvent, bookTheExam, bookingMocks, createEngine, dailyTarget, drawExam, expected, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
   planGoal, retentionGap, seededRng, dayOf, DAY_MS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
@@ -423,7 +423,8 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       res.trace.cumMin.push(cum);
     }
     if (ro.book && !res.book) {
-      const mocks = Object.values(st.mocks);
+      // the app's M5 rule (D-55): the same booking list, abandoned mocks left out (the simulator never abandons one)
+      const mocks = bookingMocks(Object.values(st.mocks));
       // cheap test first: the mock rule; then E and its range
       if (bookTheExam({ mid: 0, hi: 0 }, mocks)) {
         const E = expected(eb, st, { now: end }, seededRng(seed + 77 + d));

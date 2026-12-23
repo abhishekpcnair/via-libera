@@ -164,6 +164,21 @@ export function dailyTarget(dayMinutes: number[], budget: number, secs: number):
  *  days, each with 2 errors or fewer. mocks: in the order they were taken. */
 export const BOOK_MOCK_ERRORS = 2;
 export const BOOK_E_HI = 3.0;
+export interface BookingMock {
+  day: string;
+  /** statements drawn: 30 for every mock handed in or timed out; blanks count as errors (D-34) */
+  n: number;
+  errors: number;
+}
+/** The mocks that count toward "Book the exam" (D-34, D-55), in the order they were taken: abandoned mocks are left
+ *  out. The app's M5 and the simulator both call bookTheExam on this list, so the gates test the shipped rule. */
+export function bookingMocks(rows: (BookingMock & { abandoned?: boolean })[]): BookingMock[] {
+  return rows
+    .map((r, k) => ({ r, k }))
+    .filter(({ r }) => !r.abandoned)
+    .sort((a, b) => (a.r.day < b.r.day ? -1 : a.r.day > b.r.day ? 1 : a.k - b.k))
+    .map(({ r }) => ({ day: r.day, n: r.n, errors: r.errors }));
+}
 export function bookTheExam(E: { mid: number; hi: number }, mocks: { day: string; n: number; errors: number }[], targetE = TARGET_E): boolean {
   const last3 = mocks.filter((m) => m.n >= 30).slice(-3);
   return (
