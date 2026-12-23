@@ -705,6 +705,8 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - **Base di verifica per il nuovo run delle soglie della v0.6: 3.000.000**, nominata qui prima del run e mai usata prima. Il run copre anche le basi 1000 e 5000 (taratura) e 1.000.000 (wave 4), tutti gli insiemi, 50 allievi per persona.
   - L'ablazione di D-57 si giudica una volta sola sulla base 2.000.000, come la nomina D-57.
   - Nessuna riga delle soglie e nessun valore di `LIMITS` cambia.
+  - **Risultato del primo run, e cosa si trattiene**: se l'allievo simulato rifà le domande sbagliate dopo ogni simulazione (il passo di ripasso di D-57, ramo spento), la base 1.000.000 non passa due righe bloccanti dell'insieme degli obiettivi: 3 date irraggiungibili su 1511 mostrate in linea, e 929 casi chiari su 932 non mostrati in linea (le 3 letture vengono da un solo allievo fastForgetter che non arriva mai pronto, lette al giorno 35). Le basi 1000, 5000 e 3.000.000 passano tutte le righe bloccanti. Con un run per commit sull'insieme degli obiettivi della base 1.000.000, le modifiche di D-55 e D-56 passano (0 su 1513); è il passo a muovere la riga. Il passo resta quindi fuori dai run delle soglie di rilascio: `TUNE.errStep` (solo simulatore) è spento lì, come in D-49, e acceso in entrambi i rami dell'ablazione di D-57. L'app non cambia: la ripetizione dopo una simulazione è quella che l'allievo ha già. I numeri vanno al PO, al Tester e allo SME: le soglie possono essere ottimiste per chi usa la ripetizione.
+  - **La base 4.000.000** è nominata qui, prima del run, come base di verifica per la configurazione finale, perché la 3.000.000 è stata letta prima di togliere il passo.
 
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |

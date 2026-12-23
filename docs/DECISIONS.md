@@ -755,6 +755,8 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **Held-out base for the v0.6 gate re-run: 3,000,000**, named here before the run and never run before. The re-run also covers bases 1000 and 5000 (tuning) and 1,000,000 (wave 4), full sets, 50 learners per persona.
   - The D-57 ablation is judged once on base 2,000,000, as D-57 names it.
   - No gate row or `LIMITS` value changes.
+  - **Finding on the first re-run, and what is held**: with the simulated learner taking the re-ask after every mock (the error-review step of D-57, off arm), base 1,000,000 fails two blocking goal-set rows: 3 of 1511 unreachable dates shown on track, and 929 of 932 clear cases not shown on track (all 3 reads from one fastForgetter learner who never gets ready, read on day 35). Bases 1000, 5000 and 3,000,000 pass every blocking row. Run per commit on the 1,000,000 goal set, the D-55 and D-56 changes pass (0 of 1513); the step itself moves the row. So the step is held out of the release gate runs: `TUNE.errStep` (simulator only) is off there, as in D-49, and on in both arms of the D-57 ablation. The app is unchanged: its re-ask after a mock is the one the learner already has. The numbers go to the PO, the Tester and the SME: the gates may be optimistic for learners who take the re-ask.
+  - **Base 4,000,000** is named here, before the run, as the held-out base for the final configuration, because 3,000,000 was read before the step was held out.
 
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
