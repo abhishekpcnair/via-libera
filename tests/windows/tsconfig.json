@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.node.json",
+  "compilerOptions": { "tsBuildInfoFile": "../../node_modules/.tmp/tsconfig.windows.tsbuildinfo", "lib": ["ES2023", "DOM"] },
+  "include": ["*.ts", "../e2e/flows.ts"]
+}
