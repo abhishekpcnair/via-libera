@@ -1,7 +1,11 @@
 name: Release
 
 # D-26: Pages deploys only here, after the smoke job, for tags >= v0.5.0 without '-rc'.
-# The Windows build runs only when src-tauri/ exists and the tag is >= v0.6.0.
+# D-54 (stories v0.6 W1 to W4): from v0.6.0 the Windows build goes into a draft Release; windows-smoke tests that
+# draft's installer, update-rehearsal (x.y.0 and -rc tags) rehearses an update, publish checks the assets and undrafts
+# the Release, then Pages deploys. update-proof (x.y.1 tags) updates the published previous release in place.
+# A failed Windows job leaves the draft: releases/latest stays on the version before and Pages does not deploy.
+# The Windows runner runs on tags only (no workflow_dispatch Windows job, D-26).
 on:
   push:
     tags: ['v*.*.*']
@@ -22,28 +26,51 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       pages: ${{ steps.plan.outputs.pages }}
       windows: ${{ steps.plan.outputs.windows }}
+      rehearsal: ${{ steps.plan.outputs.rehearsal }}
+      rehearsal_to: ${{ steps.plan.outputs.rehearsal_to }}
+      proof: ${{ steps.plan.outputs.proof }}
+      proof_from: ${{ steps.plan.outputs.proof_from }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        name: Decide Pages and Windows jobs
+        name: Decide the Pages and Windows jobs
         env:
           TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          # set to 'true' by the PO only to re-run the real proof on a later patch (fix forward, D-54)
+          PROOF_AGAIN: ${{ vars.VL_UPDATE_PROOF }}
         run: |
           v="${TAG#v}"
           core="${v%%-*}"
+          suffix="${v#"$core"}"
           # true when $1 >= $2 (dot-numeric compare)
           ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
           pkg=$(node -p "require('./package.json').version")
           if [ "$pkg" != "$v" ]; then echo "::error::tag $TAG does not match package.json version $pkg"; exit 1; fi
-          pages=false; windows=false
-          if ge "$core" 0.5.0 && [[ "$v" != *-rc* ]]; then pages=true; fi
+          IFS=. read -r major minor patch <<< "$core"
+          rc=false; [[ "$v" == *-rc* ]] && rc=true
+          pages=false; windows=false; rehearsal=false; proof=false; rehearsal_to=''; proof_from=''
+          if ge "$core" 0.5.0 && [ "$rc" = false ]; then pages=true; fi
           if [ -f src-tauri/tauri.conf.json ] && ge "$core" 0.6.0; then windows=true; fi
+          if [ "$windows" = true ] && { [ "$rc" = true ] || [ "$patch" = 0 ]; }; then
+            rehearsal=true; rehearsal_to="$major.$minor.$((patch + 1))$suffix"
+          fi
+          if [ "$windows" = true ] && [ "$rc" = false ] && [ "$patch" -ge 1 ] && { [ "$patch" = 1 ] || [ "$PROOF_AGAIN" = true ]; }; then
+            # the published release before this tag (releases/latest until publish runs)
+            prev=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
+            if [ -n "$prev" ] && ge "${prev#v}" 0.6.0 && [ "$prev" != "$TAG" ]; then proof=true; proof_from="${prev#v}"
+            else echo "::warning::no published Windows release before $TAG: update-proof skipped"; fi
+          fi
           {
-            echo "version=$v"
-            echo "pages=$pages"
-            echo "windows=$windows"
+            echo "version=$v"; echo "pages=$pages"; echo "windows=$windows"
+            echo "rehearsal=$rehearsal"; echo "rehearsal_to=$rehearsal_to"
+            echo "proof=$proof"; echo "proof_from=$proof_from"
           } >> "$GITHUB_OUTPUT"
-          printf '| Tag | Pages deploy | Windows build |\n|---|---|---|\n| %s | %s | %s |\n' "$TAG" "$pages" "$windows" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '| Tag | Pages deploy | Windows build | Draft Release | Update rehearsal | Update proof |'
+            echo '|---|---|---|---|---|---|'
+            echo "| $TAG | $pages | $windows | $windows | $rehearsal ${rehearsal_to:+($v to $rehearsal_to)} | $proof ${proof_from:+($proof_from to $v)} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # TEST-PLAN section 5 (DEF-22): the full engine gate run on the held-out seeds, before any build. A failed gate
   # stops the release. The gate table and the reliability plot of P(correct) go to the job summary and an artifact.
@@ -81,6 +108,9 @@ jobs:
     needs: [meta, gates]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      VL_RELEASE: '1'
+      VITE_APP_VERSION: ${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -95,9 +125,10 @@ jobs:
       - run: npm test
       # D-17 / DEF-27: a release build stops without the dated ministry list check; the version comes from the tag
       - run: npm run build
-        env:
-          VL_RELEASE: '1'
-          VITE_APP_VERSION: ${{ needs.meta.outputs.version }}
+      - name: The build carries the tag version (DEF-37)
+        run: |
+          grep -rlF "\"$VITE_APP_VERSION\"" dist/assets/*.js > /dev/null || { echo "::error::dist/ does not carry version $VITE_APP_VERSION"; exit 1; }
+          echo "Smoke runs on the VL_RELEASE build of $VITE_APP_VERSION (dist/, no second vite build)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Cache Playwright Chromium
         uses: actions/cache@v4
         with:
@@ -105,10 +136,12 @@ jobs:
           key: playwright-${{ runner.os }}-1.48.2
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
+      # DEF-37: PW_NO_BUILD=1 serves the release build above instead of building again
       - name: Smoke e2e
         run: npx playwright test --grep-invert @full
         env:
           PW_USE_BUNDLED: '1'
+          PW_NO_BUILD: '1'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -117,7 +150,7 @@ jobs:
           retention-days: 7
 
   windows:
-    name: Windows installer + GitHub Release
+    name: Windows installer (draft Release)
     needs: [meta, web]
     if: needs.meta.outputs.windows == 'true'
     runs-on: windows-latest
@@ -147,11 +180,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # beforeBuildCommand runs `npm run build`: the same release build as the web job (D-17, DEF-37)
+          VL_RELEASE: '1'
+          VITE_APP_VERSION: ${{ needs.meta.outputs.version }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'Via Libera ${{ github.ref_name }}'
-          releaseBody: 'See docs/RELEASE-NOTES.md. The Windows installer is unsigned: in SmartScreen choose "More info" then "Run anyway".'
-          releaseDraft: false
+          releaseBody: 'See docs/RELEASE-NOTES.md. The Windows installer is unsigned: in SmartScreen choose "More info" then "Run anyway". Help in the web app has the steps.'
+          # D-54: a draft until windows-smoke (and the rehearsal) pass; publish undrafts it
+          releaseDraft: true
           # -rc tags are pre-releases, so releases/latest (the updater endpoint) never offers them.
           prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
@@ -161,17 +198,256 @@ jobs:
         run: |
           exe=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe | head -n1)
           size=$(stat -c %s "$exe")
-          echo "| Windows installer | $((size / 1024)) KB | 15360 KB |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Windows installer (build) | $((size / 1024)) KB | 15360 KB |" >> "$GITHUB_STEP_SUMMARY"
           [ "$size" -le $((15 * 1024 * 1024)) ] || { echo "::error::installer is $size bytes, over 15 MB"; exit 1; }
+
+  # W2: the draft's installer, installed per user and driven over CDP. Each acceptance is its own step.
+  windows-smoke:
+    name: Windows smoke (installed app)
+    needs: [meta, windows]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # a draft Release is visible only with write access
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      VL_OUT: test-results/windows
+      PW: npx playwright test -c tests/windows/playwright.config.ts
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the draft installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'draft'
+          gh release download '${{ github.ref_name }}' --repo '${{ github.repository }}' --pattern '*_x64-setup.exe' --dir $dir
+          $exe = Get-ChildItem $dir -Filter '*_x64-setup.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'no installer on the draft Release' }
+          "VL_INSTALLER=$($exe.FullName)" | Add-Content $env:GITHUB_ENV
+      - name: W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size
+        run: ./tests/windows/ps/Assert-Installer.ps1 -Installer $env:VL_INSTALLER
+      - name: W2.1 silent install (setup.exe /S)
+        run: ./tests/windows/ps/Install-App.ps1 -Installer $env:VL_INSTALLER
+      - name: W2.1 per user, nothing in Program Files or HKLM
+        run: ./tests/windows/ps/Assert-Install.ps1 -Version '${{ needs.meta.outputs.version }}'
+      - name: W2.4 journey 1 short
+        run: Invoke-Expression "$env:PW --grep 'W2\.4'"
+      - name: W2.5 journey 3 with the native dialogs
+        run: Invoke-Expression "$env:PW --grep 'W2\.5'"
+      - name: W2.6 offline practice block
+        run: Invoke-Expression "$env:PW --grep 'W2\.6'"
+      - name: W3.3 About, Check for updates
+        run: Invoke-Expression "$env:PW --grep 'W3\.3'"
+      - name: W2.8 window title and single instance
+        run: Invoke-Expression "$env:PW --grep 'W2\.8'"
+      - name: W2.9 frozen origin
+        run: Invoke-Expression "$env:PW --grep 'W2\.9'"
+      - name: W2.7 allowed hosts over the whole run
+        run: Invoke-Expression "$env:PW --grep 'W2\.7'"
+      - name: Silent uninstall keeps the data
+        run: ./tests/windows/ps/Uninstall-App.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-smoke
+          path: test-results/windows
+          if-no-files-found: warn
+          retention-days: 14
+
+  # W4a: build A (the tag) and B (+0.0.1) with a local endpoint; a wrong signature must fail, the right one must
+  # update A to B with the same 50 answers. Nothing here is uploaded to a Release. A failure keeps the draft.
+  update-rehearsal:
+    name: Update rehearsal (local endpoint)
+    needs: [meta, windows-smoke]
+    if: needs.meta.outputs.rehearsal == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      VL_OUT: test-results/windows
+      VL_FROM: ${{ needs.meta.outputs.version }}
+      VL_TO: ${{ needs.meta.outputs.rehearsal_to }}
+      PW: npx playwright test -c tests/windows/playwright.config.ts update.spec.ts
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: npm ci
+      - name: Build A and B (only the endpoint, the transport flag and the version differ)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VL_RELEASE: '1'
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'rehearsal'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          foreach ($v in $env:VL_FROM, $env:VL_TO) {
+            $conf = @{ version = $v; plugins = @{ updater = @{ endpoints = @('http://127.0.0.1:8787/latest.json'); dangerousInsecureTransportProtocol = $true } } } | ConvertTo-Json -Depth 5 -Compress
+            Set-Content -Encoding utf8NoBOM (Join-Path $env:RUNNER_TEMP "conf-$v.json") $conf
+            $env:VITE_APP_VERSION = $v
+            npx tauri build --bundles nsis --config (Join-Path $env:RUNNER_TEMP "conf-$v.json")
+            if ($LASTEXITCODE -ne 0) { throw "tauri build $v failed" }
+            Copy-Item "src-tauri/target/release/bundle/nsis/*_${v}_x64-setup.exe*" $out
+          }
+          Get-ChildItem $out | Format-Table Name, Length | Out-Host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-rehearsal-builds
+          path: ${{ runner.temp }}/rehearsal
+          retention-days: 7
+      - name: Serve the update folder on 127.0.0.1:8787
+        run: |
+          $serve = Join-Path $env:RUNNER_TEMP 'serve'
+          New-Item -ItemType Directory -Force $serve | Out-Null
+          "VL_SERVE=$serve" | Add-Content $env:GITHUB_ENV
+          Start-Process node -ArgumentList 'tests/windows/serve-update.mjs', $serve -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'serve.log') -WindowStyle Hidden
+      - name: Install A
+        run: |
+          $a = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'rehearsal') -Filter "*_$($env:VL_FROM)_x64-setup.exe" | Select-Object -First 1
+          ./tests/windows/ps/Install-App.ps1 -Installer $a.FullName; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_FROM; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Seed 50 answers in A
+        run: |
+          $env:VL_PHASE = 'seed'
+          Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Negative control (another file's signature)
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'rehearsal'
+          $b = Get-ChildItem $dir -Filter "*_$($env:VL_TO)_x64-setup.exe" | Select-Object -First 1
+          $aSig = Get-Content -Raw (Get-ChildItem $dir -Filter "*_$($env:VL_FROM)_x64-setup.exe.sig" | Select-Object -First 1).FullName
+          Copy-Item $b.FullName $env:VL_SERVE
+          @{ version = $env:VL_TO; notes = 'rehearsal'; pub_date = (Get-Date).ToUniversalTime().ToString('o')
+             platforms = @{ 'windows-x86_64' = @{ url = "http://127.0.0.1:8787/$([uri]::EscapeDataString($b.Name))"; signature = $aSig.Trim() } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM (Join-Path $env:VL_SERVE 'latest.json')
+          $env:VL_PHASE = 'negative'
+          Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_FROM; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: The update A to B
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'rehearsal'
+          $b = Get-ChildItem $dir -Filter "*_$($env:VL_TO)_x64-setup.exe" | Select-Object -First 1
+          $bSig = Get-Content -Raw "$($b.FullName).sig"
+          @{ version = $env:VL_TO; notes = 'rehearsal'; pub_date = (Get-Date).ToUniversalTime().ToString('o')
+             platforms = @{ 'windows-x86_64' = @{ url = "http://127.0.0.1:8787/$([uri]::EscapeDataString($b.Name))"; signature = $bSig.Trim() } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM (Join-Path $env:VL_SERVE 'latest.json')
+          $env:VL_PHASE = 'positive'
+          Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: B is installed per user (HKCU DisplayVersion, exe ProductVersion, nothing in HKLM or Program Files)
+        run: ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_TO
+      - name: Rehearsal summary
+        if: always()
+        run: |
+          $s = if (Test-Path "$env:VL_OUT/state.json") { Get-Content -Raw "$env:VL_OUT/state.json" | ConvertFrom-Json } else { $null }
+          "| Rehearsal | Value |`n|---|---|`n| A to B | $env:VL_FROM to $env:VL_TO |`n| Events seeded | $($s.events) |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if (Test-Path (Join-Path $env:RUNNER_TEMP 'serve.log')) { Copy-Item (Join-Path $env:RUNNER_TEMP 'serve.log') $env:VL_OUT }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-rehearsal
+          path: test-results/windows
+          if-no-files-found: warn
+          retention-days: 14
+
+  # W1: check the draft's assets and latest.json, add the stable installer name, undraft, check the stable link.
+  publish:
+    name: Publish the Release
+    needs: [meta, windows, windows-smoke, update-rehearsal]
+    if: >-
+      always() &&
+      needs.meta.outputs.windows == 'true' &&
+      needs.windows.result == 'success' &&
+      needs.windows-smoke.result == 'success' &&
+      (needs.update-rehearsal.result == 'success' || needs.update-rehearsal.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      V: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the draft's assets
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets -q '"draft: \(.isDraft)", (.assets[] | "\(.name) \(.size)")'
+      - name: Required assets
+        run: |
+          cd assets
+          exe=$(ls *_"${V}"_x64-setup.exe 2>/dev/null | head -n1)
+          bad=0
+          [ -n "$exe" ] || { echo "::error::no <name>_${V}_x64-setup.exe on the draft"; bad=1; }
+          [ -n "$exe" ] && [ -f "$exe.sig" ] || { echo "::error::no .sig for the installer"; bad=1; }
+          [ -f latest.json ] || { echo "::error::no latest.json"; bad=1; }
+          [ "$bad" = 0 ] || exit 1
+          size=$(stat -c %s "$exe")
+          echo "| Windows installer (draft asset) | $((size / 1024)) KB | 15360 KB |" >> "$GITHUB_STEP_SUMMARY"
+          [ "$size" -le $((15 * 1024 * 1024)) ] || { echo "::error::installer is $size bytes, over 15 MB"; exit 1; }
+          { echo "EXE=$exe"; echo "SIZE=$size"; } >> "$GITHUB_ENV"
+      - name: latest.json matches the tag and its signature verifies against this tag's pubkey
+        run: node .github/scripts/check-latest-json.mjs manifest --latest assets/latest.json --sig "assets/$EXE.sig" --installer "assets/$EXE" --asset "$EXE" --tag "$TAG" --repo "$GITHUB_REPOSITORY" --conf src-tauri/tauri.conf.json
+      - name: Stable installer name ViaLibera-setup.exe, byte-equal
+        run: |
+          cp "assets/$EXE" ViaLibera-setup.exe
+          gh release upload "$TAG" ViaLibera-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
+          mkdir -p check && gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern ViaLibera-setup.exe --dir check
+          a=$(sha256sum "assets/$EXE" | cut -d' ' -f1); b=$(sha256sum check/ViaLibera-setup.exe | cut -d' ' -f1)
+          [ "$a" = "$b" ] || { echo "::error::ViaLibera-setup.exe differs from $EXE"; exit 1; }
+          { echo '| Asset | SHA-256 |'; echo '|---|---|'; echo "| $EXE | $a |"; echo "| ViaLibera-setup.exe | $b |"; } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p hashes && printf '%s  %s\n%s  %s\n' "$a" "$EXE" "$b" ViaLibera-setup.exe > hashes/SHA256SUMS
+      # update-proof on the next patch checks the published installer against this file (W4b)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-hashes
+          path: hashes
+          retention-days: 90
+      - name: Undraft
+        run: |
+          if [[ "$TAG" == *-* ]]; then gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
+          else gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest; fi
+      - name: The stable link reaches the installer (W5)
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/ViaLibera-setup.exe"
+          for i in 1 2 3 4 5 6; do
+            head=$(curl -sIL "$url" | tr -d '\r')
+            status=$(printf '%s\n' "$head" | grep -E '^HTTP/' | tail -n1 | awk '{print $2}')
+            length=$(printf '%s\n' "$head" | grep -i '^content-length:' | tail -n1 | awk '{print $2}')
+            echo "try $i: status $status, content-length $length (installer $SIZE)"
+            if [ "$status" = 200 ] && [ "$length" = "$SIZE" ]; then echo "| $url | $status | $length bytes |" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url did not return 200 with $SIZE bytes"; exit 1
 
   pages:
     name: Deploy GitHub Pages
-    needs: [meta, web, windows]
+    needs: [meta, web, publish]
     if: >-
       always() &&
       needs.meta.outputs.pages == 'true' &&
       needs.web.result == 'success' &&
-      (needs.windows.result == 'success' || needs.windows.result == 'skipped')
+      (needs.meta.outputs.windows != 'true' || needs.publish.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -204,3 +480,87 @@ jobs:
           path: dist
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # W4b: the published previous release takes this one through its real endpoint (releases/latest).
+  update-proof:
+    name: Update proof (published release)
+    needs: [meta, publish]
+    if: needs.meta.outputs.proof == 'true' && needs.publish.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      GH_TOKEN: ${{ github.token }}
+      VL_OUT: test-results/windows
+      VL_FROM: ${{ needs.meta.outputs.proof_from }}
+      VL_TO: ${{ needs.meta.outputs.version }}
+      PW: npx playwright test -c tests/windows/playwright.config.ts update.spec.ts
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the published installer of the previous release and check its SHA-256
+        run: |
+          $from = "v$env:VL_FROM"
+          $dir = Join-Path $env:RUNNER_TEMP 'from'
+          gh release download $from --repo $env:GITHUB_REPOSITORY --pattern '*_x64-setup.exe' --dir $dir
+          $exe = Get-ChildItem $dir -Filter '*_x64-setup.exe' | Select-Object -First 1
+          $run = gh run list --repo $env:GITHUB_REPOSITORY --workflow release.yml --branch $from --status success --limit 1 --json databaseId -q '.[0].databaseId'
+          if (-not $run) { throw "no successful Release run for $from" }
+          gh run download $run --repo $env:GITHUB_REPOSITORY --name release-hashes --dir (Join-Path $env:RUNNER_TEMP 'from-hashes')
+          $want = (Get-Content (Join-Path $env:RUNNER_TEMP 'from-hashes/SHA256SUMS') | Where-Object { $_ -match [regex]::Escape($exe.Name) + '$' }) -split '\s+' | Select-Object -First 1
+          $got = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLower()
+          "| Installed from | $from |`n|---|---|`n| $($exe.Name) SHA-256 | $got |`n| SHA-256 in the $from run (#$run) | $want |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($got -ne $want) { throw "SHA-256 of $($exe.Name) is $got, the $from run recorded $want" }
+          "VL_FROM_EXE=$($exe.FullName)" | Add-Content $env:GITHUB_ENV
+      - name: This release's latest.json verifies against the previous release's pubkey; a flipped byte does not
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/to"; mkdir -p "$d"
+          git show "v$VL_FROM:src-tauri/tauri.conf.json" > "$RUNNER_TEMP/from-conf.json"
+          gh release download "v$VL_TO" --repo "$GITHUB_REPOSITORY" --pattern '*_x64-setup.exe*' --pattern latest.json --dir "$d"
+          exe=$(cd "$d" && ls *_"${VL_TO}"_x64-setup.exe | head -n1)
+          node .github/scripts/check-latest-json.mjs manifest --latest "$d/latest.json" --sig "$d/$exe.sig" --installer "$d/$exe" --asset "$exe" --tag "v$VL_TO" --repo "$GITHUB_REPOSITORY" --conf "$RUNNER_TEMP/from-conf.json"
+          cp "$d/$exe" "$RUNNER_TEMP/flipped.exe"
+          node -e 'const f=require("fs"),p=process.argv[1],b=f.readFileSync(p);b[b.length>>1]^=1;f.writeFileSync(p,b)' "$RUNNER_TEMP/flipped.exe"
+          if node .github/scripts/check-latest-json.mjs verify --sig "$d/$exe.sig" --file "$RUNNER_TEMP/flipped.exe" --conf "$RUNNER_TEMP/from-conf.json"; then
+            echo "::error::a flipped byte still verifies"; exit 1
+          fi
+          echo "| Signature | verifies against the v$VL_FROM pubkey; flipped byte refused |" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install the previous release
+        run: |
+          ./tests/windows/ps/Install-App.ps1 -Installer $env:VL_FROM_EXE; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_FROM; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Seed 50 answers
+        run: |
+          $env:VL_PHASE = 'seed'
+          Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: About, Check for updates, Update (real endpoint)
+        run: |
+          $env:VL_PHASE = 'positive'
+          Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: The new version is installed per user
+        run: ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_TO
+      - name: Proof summary
+        if: always()
+        run: |
+          $s = if (Test-Path "$env:VL_OUT/state.json") { Get-Content -Raw "$env:VL_OUT/state.json" | ConvertFrom-Json } else { $null }
+          "| Update proof | Value |`n|---|---|`n| From to | $env:VL_FROM to $env:VL_TO |`n| Events before and after | $($s.events) |" | Add-Content $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-proof
+          path: test-results/windows
+          if-no-files-found: warn
+          retention-days: 90
