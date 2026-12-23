@@ -11,7 +11,10 @@ const ROOT = process.cwd();
 
 function serveContent(): void {
   vi.stubGlobal('fetch', async (url: string | URL) => {
-    const path = String(url).replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '');
+    // the app fetches under its base path (VITE_BASE, e.g. /via-libera/ in CI): serve from the repo's content/ folder
+    const raw = String(url).replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '');
+    const at = raw.indexOf('content/');
+    const path = at >= 0 ? raw.slice(at) : raw;
     try {
       const body = readFileSync(join(ROOT, path), 'utf8');
       return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
