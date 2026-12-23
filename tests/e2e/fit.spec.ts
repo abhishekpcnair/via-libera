@@ -14,6 +14,8 @@ const longest = (fig: boolean) =>
     .sort((a, b) => b.length - a.length)
     .slice(0, 5);
 const LONG = { fig: longest(true), plain: longest(false) };
+// every figure of the bank: the mock draws only a few, so a tall figure that breaks the fit would pass by luck (DEF-40)
+const FIGURES = [...new Set(bank.q.map((q) => q[3]).filter((n) => n > 0))].sort((a, b) => a - b);
 
 /** What is wrong with the layout now; empty when it fits. `text` puts another statement in the same place first. */
 async function misfit(page: Page, text?: string): Promise<string[]> {
@@ -55,6 +57,7 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
 
     await page.goto('./#/mock');
     await page.getByRole('button', { name: 'Start the mock' }).click();
+    let swept = false;
     for (let i = 0; i < 30; i++) {
       await expect(page.getByText(`Statement ${i + 1} of 30`, { exact: true })).toBeVisible();
       const img = page.locator('main figure img');
@@ -62,8 +65,20 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
       if (fig) await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
       expect(await misfit(page), `statement ${i + 1}`).toEqual([]);
       for (const text of fig ? LONG.fig : LONG.plain) expect(await misfit(page, text), text).toEqual([]);
+      if (fig && !swept) {
+        // the longest figure statement beside each figure of the bank in turn
+        swept = true;
+        for (const n of FIGURES) {
+          await img.evaluate(async (e: HTMLImageElement, k) => {
+            e.src = e.src.replace(/\/\d+\.(svg|png)$/, `/${k}.svg`);
+            await e.decode();
+          }, n);
+          expect(await misfit(page, LONG.fig[0]), `figure ${n}`).toEqual([]);
+        }
+      }
       if (i < 29) await page.getByRole('button', { name: 'Next', exact: true }).click();
     }
+    expect(swept, 'the mock drew a figure statement, so every figure was tried').toBe(true);
     await page.getByRole('button', { name: 'Leave the mock' }).click();
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page).toHaveURL(/#\/today$/);

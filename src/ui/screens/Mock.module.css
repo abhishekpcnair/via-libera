@@ -15,6 +15,12 @@
   --fig-max: calc(100vh - 360px);
 }
 
+/* the statement scrolls: the cue line and its gap are added above the answers, so a figure that sets the height of the
+   statement row gives up that room, or the page grows past the window (DEF-40) */
+.cued {
+  --fig-max: calc(100vh - 360px - var(--fs-meta) * var(--lh-ui) - var(--s-3));
+}
+
 /* the statement area keeps at least three lines, so the answers below it do not jump between short statements; it
    also keeps the height of a figure beside the text (182px), so a figure does not move them, in the tall window (D-51)
    and the short one (D-52) */

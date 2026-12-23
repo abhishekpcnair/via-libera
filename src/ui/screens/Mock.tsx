@@ -267,7 +267,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       />
       {/* the bar already names the mock and the position: the heading stays for screen readers only (UI-SPEC 4) */}
       <Page title="screen.mock" session>
-        <div className={styles.run} aria-busy={busy}>
+        <div className={more ? `${styles.run} ${styles.cued}` : styles.run} aria-busy={busy}>
           {/* at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements;
               a statement that has to scroll keeps its own box of whole lines (D-47) */}
           <div className={box === null ? styles.stage : undefined}>
