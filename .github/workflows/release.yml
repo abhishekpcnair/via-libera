@@ -2,8 +2,9 @@ name: Release
 
 # D-26: Pages deploys only here, after the smoke job, for tags >= v0.5.0 without '-rc'.
 # D-54 (stories v0.6 W1 to W4): from v0.6.0 the Windows build goes into a draft Release; windows-smoke tests that
-# draft's installer, update-rehearsal (x.y.0 and -rc tags) rehearses an update, publish checks the assets and undrafts
-# the Release, then Pages deploys. update-proof (x.y.1 tags) updates the published previous release in place.
+# draft's installer, update-rehearsal (-rc tags, and every tag while no release of its minor is published, D-59)
+# rehearses an update, publish checks the assets and undrafts the Release, then Pages deploys. update-proof (the first
+# tag after the first published release of a minor, D-59) updates that published release in place.
 # A failed Windows job leaves the draft: releases/latest stays on the version before and Pages does not deploy.
 # The Windows runner runs on tags only (no workflow_dispatch Windows job, D-26).
 on:
@@ -40,36 +41,21 @@ jobs:
           # set to 'true' by the PO only to re-run the real proof on a later patch (fix forward, D-54)
           PROOF_AGAIN: ${{ vars.VL_UPDATE_PROOF }}
         run: |
-          v="${TAG#v}"
-          core="${v%%-*}"
-          suffix="${v#"$core"}"
-          # true when $1 >= $2 (dot-numeric compare)
-          ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
-          pkg=$(node -p "require('./package.json').version")
-          if [ "$pkg" != "$v" ]; then echo "::error::tag $TAG does not match package.json version $pkg"; exit 1; fi
-          IFS=. read -r major minor patch <<< "$core"
-          rc=false; [[ "$v" == *-rc* ]] && rc=true
-          pages=false; windows=false; rehearsal=false; proof=false; rehearsal_to=''; proof_from=''
-          if ge "$core" 0.5.0 && [ "$rc" = false ]; then pages=true; fi
-          if [ -f src-tauri/tauri.conf.json ] && ge "$core" 0.6.0; then windows=true; fi
-          if [ "$windows" = true ] && { [ "$rc" = true ] || [ "$patch" = 0 ]; }; then
-            rehearsal=true; rehearsal_to="$major.$minor.$((patch + 1))$suffix"
-          fi
-          if [ "$windows" = true ] && [ "$rc" = false ] && [ "$patch" -ge 1 ] && { [ "$patch" = 1 ] || [ "$PROOF_AGAIN" = true ]; }; then
-            # the published release before this tag (releases/latest until publish runs)
-            prev=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)
-            if [ -n "$prev" ] && ge "${prev#v}" 0.6.0 && [ "$prev" != "$TAG" ]; then proof=true; proof_from="${prev#v}"
-            else echo "::warning::no published Windows release before $TAG: update-proof skipped"; fi
-          fi
-          {
-            echo "version=$v"; echo "pages=$pages"; echo "windows=$windows"
-            echo "rehearsal=$rehearsal"; echo "rehearsal_to=$rehearsal_to"
-            echo "proof=$proof"; echo "proof_from=$proof_from"
-          } >> "$GITHUB_OUTPUT"
+          # D-59 (w5-r1 qa B5): the rehearsal runs while no published release of this major.minor exists, the proof
+          # on the first tag after one does. The rules and their simulations: .github/scripts/release-plan.mjs and
+          # src/platform/release-plan.test.ts.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/releases.json"
+          echo "Releases seen by the plan:"; cat "$RUNNER_TEMP/releases.json"; echo
+          tauri=false; [ -f src-tauri/tauri.conf.json ] && tauri=true
+          node .github/scripts/release-plan.mjs --tag "$TAG" --pkg "$(node -p "require('./package.json').version")" \
+            --releases "$RUNNER_TEMP/releases.json" --tauri "$tauri" --proof-again "${PROOF_AGAIN:-false}" > "$RUNNER_TEMP/plan.txt"
+          cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC1091
+          . "$RUNNER_TEMP/plan.txt"
           {
             echo '| Tag | Pages deploy | Windows build | Draft Release | Update rehearsal | Update proof |'
             echo '|---|---|---|---|---|---|'
-            echo "| $TAG | $pages | $windows | $windows | $rehearsal ${rehearsal_to:+($v to $rehearsal_to)} | $proof ${proof_from:+($proof_from to $v)} |"
+            echo "| $TAG | $pages | $windows | $windows | $rehearsal ${rehearsal_to:+($version to $rehearsal_to)} | $proof ${proof_from:+($proof_from to $version)} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # TEST-PLAN section 5 (DEF-22): the full engine gate run on the held-out seeds, before any build. A failed gate
