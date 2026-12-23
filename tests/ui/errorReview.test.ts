@@ -39,6 +39,11 @@ describe('error review (D-57)', () => {
     eng.TUNE.errSiblings = true;
     try {
       expect(m.errorReviewOn()).toBe(true);
+      expect(m.errorReviewOn('practice')).toBe(true);
+      eng.TUNE.errPractice = false;
+      expect(m.errorReviewOn('practice')).toBe(false);
+      expect(m.errorReviewOn('mock')).toBe(true);
+      eng.TUNE.errPractice = true;
       const missed = d.wrong.map((w) => w.item.qid);
       const v = await m.startErrorReview({ mockId: d.id });
       expect(v.reason).toBe('errors');

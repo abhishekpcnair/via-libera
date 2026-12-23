@@ -1521,9 +1521,10 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
   return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed };
 }
 
-/** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57). */
-export function errorReviewOn(): boolean {
-  return TUNE.errSiblings;
+/** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57);
+ *  after a practice session only when TUNE.errPractice is on too. */
+export function errorReviewOn(after: 'mock' | 'practice' = 'mock'): boolean {
+  return TUNE.errSiblings && (after === 'mock' || TUNE.errPractice);
 }
 
 /**

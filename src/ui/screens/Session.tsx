@@ -329,7 +329,7 @@ export function Session() {
           <p className={styles.endLine}>{t('daily.session.end', { done: summary.answered, right: summary.correct })}</p>
           <div className={styles.endActions}>
             {/* the error review (D-57), only when it is on and the session had errors; never after an error review */}
-            {errorReviewOn() && load.view && load.view.reason !== 'errors' && summary.correct < summary.answered && (
+            {errorReviewOn('practice') && load.view && load.view.reason !== 'errors' && summary.correct < summary.answered && (
               <Button
                 variant="filled"
                 onClick={() =>
@@ -354,7 +354,7 @@ export function Session() {
                 {t('errors.practise')}
               </Button>
             )}
-            <Button ref={endRef} variant={errorReviewOn() && load.view?.reason !== 'errors' && summary.correct < summary.answered ? 'outlined' : 'filled'} onClick={() => go('/today')}>
+            <Button ref={endRef} variant={errorReviewOn('practice') && load.view?.reason !== 'errors' && summary.correct < summary.answered ? 'outlined' : 'filled'} onClick={() => go('/today')}>
               {t('daily.backToday')}
             </Button>
           </div>
