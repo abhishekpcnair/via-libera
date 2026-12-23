@@ -2,7 +2,7 @@
 // app is ready to work without internet, goes offline, reloads and finishes a practice block. The network log holds
 // only the app's own origin (D-27).
 import { expect, test } from '@playwright/test';
-import { finishBlock, firstRun, planOf, startFirstStep, watchErrors, watchHosts } from './flows';
+import { NET_WAIT, finishBlock, firstRun, planOf, startFirstStep, watchErrors, watchHosts } from './flows';
 
 // this journey needs the service worker the other journeys block
 test.use({ serviceWorkers: 'allow' });
@@ -17,7 +17,7 @@ test('offline: load once, go offline, reload, practise @smoke', async ({ page, c
   expect(registered, 'no service worker is registered: the web app cannot work offline').toBeGreaterThan(0);
   // ready: the worker controls the page (its precache is complete), and Today no longer says it is getting ready
   await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: 60_000, message: 'a service worker controls the page' })
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: NET_WAIT.worker, message: 'a service worker controls the page' })
     .toBe(true);
   await expect(page.getByText('Getting ready to work without internet…')).toHaveCount(0);
   const before = await planOf(page);

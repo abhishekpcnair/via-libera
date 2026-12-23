@@ -15,6 +15,12 @@ const executablePath = local
 const serve = 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort';
 const command = process.env.PW_NO_BUILD === '1' ? serve : `npx vite build && ${serve}`;
 
+// PW_BASE_URL runs the journeys against a site that is already up, e.g. the live Pages build:
+//   PW_BASE_URL=https://abhishekpcnair.github.io/via-libera/ npx playwright test --grep @smoke
+// No web server is started then, and the waits are longer (a first visit fills the figure precache over the network).
+const remote = process.env.PW_BASE_URL;
+const baseURL = remote ? (remote.endsWith('/') ? remote : `${remote}/`) : 'http://127.0.0.1:4173/';
+
 export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.spec.ts',
@@ -25,11 +31,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   // a full knowledge check is 60 answers
-  timeout: 180_000,
+  timeout: remote ? 420_000 : 180_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173/',
+    baseURL,
     locale: 'en-GB',
     timezoneId: 'Europe/Rome',
     acceptDownloads: true,
@@ -45,10 +51,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, launchOptions: { executablePath } },
     },
   ],
-  webServer: {
-    command,
-    url: 'http://127.0.0.1:4173/',
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  webServer: remote
+    ? undefined
+    : {
+        command,
+        url: 'http://127.0.0.1:4173/',
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+      },
 });

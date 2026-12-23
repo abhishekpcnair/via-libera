@@ -1,8 +1,14 @@
 // Shared steps for the e2e journeys. Every journey starts from a fresh browser context, so a fresh profile.
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
+/** True when the journeys run against a site that is already up (PW_BASE_URL, see playwright.config.ts). */
+export const REMOTE = !!process.env.PW_BASE_URL;
+
 /** The app's own origin: the only host the web build may reach (D-27, TEST-PLAN "Allowed hosts"). */
-export const ORIGIN = 'http://127.0.0.1:4173';
+export const ORIGIN = new URL(process.env.PW_BASE_URL ?? 'http://127.0.0.1:4173/').origin;
+
+/** Waits that depend on the network: "Begin" waits for the figure precache, the service worker fills its cache. */
+export const NET_WAIT = { begin: REMOTE ? 150_000 : 30_000, worker: REMOTE ? 150_000 : 60_000 };
 
 export const CHECK_SIZE = 60;
 
@@ -80,7 +86,7 @@ const count = (page: Page, n: number): Locator => page.getByText(`${n} of ${CHEC
  */
 export async function knowledgeCheck(page: Page): Promise<void> {
   const begin = page.getByRole('button', { name: 'Begin' });
-  await expect(begin).toBeEnabled({ timeout: 30_000 });
+  await expect(begin).toBeEnabled({ timeout: NET_WAIT.begin });
   await begin.click();
   const choices = ['VERO', 'FALSO', "I don't know"] as const;
   for (let i = 0; i < CHECK_SIZE; i++) {

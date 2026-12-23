@@ -2,7 +2,7 @@
 // installability error from Chromium. Headless Chromium cannot show the install prompt itself, so the browser's own
 // installability check (DevTools protocol) stands in for it; one manual install is noted in the test report.
 import { expect, test } from '@playwright/test';
-import { watchErrors, watchHosts } from './flows';
+import { NET_WAIT, watchErrors, watchHosts } from './flows';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -58,7 +58,7 @@ test('the web app is installable: manifest, icons, service worker @smoke', async
 
   // a service worker controls the page once its precache is complete
   await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: 60_000, message: 'a service worker controls the page' })
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), { timeout: NET_WAIT.worker, message: 'a service worker controls the page' })
     .toBe(true);
 
   // Chromium's own verdict: no installability error, and it parsed the manifest without errors
