@@ -84,6 +84,9 @@ export const TUNE = {
   errSham: false as boolean,
   /** With errSiblings: also after a practice block with errors, not only after a mock. */
   errPractice: true as boolean,
+  /** Simulator only: the learner takes the error-review step after each mock (the re-ask when errSiblings is off).
+   *  On in both arms of the D-57 ablation; off in the release gate runs, as in D-49 (D-58). */
+  errStep: false as boolean,
 };
 /** Review share of the slots at expected errors E (see TUNE). */
 export function reviewShare(E: number): number {

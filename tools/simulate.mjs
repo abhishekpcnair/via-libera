@@ -172,9 +172,9 @@ if (process.env.SIM_WORKER === '1') {
     const base = SELECT ? JSON.parse(SELECT) : {};
     const jobs = S.gateJobs({ n: N, base: BASE, sets: ['gate'], legacy: false });
     const arms = {
-      off: { ...base, errSiblings: false, errSham: false },
-      on: { ...base, errSiblings: true, errSham: false },
-      sham: { ...base, errSiblings: true, errSham: true },
+      off: { ...base, errStep: true, errSiblings: false, errSham: false },
+      on: { ...base, errStep: true, errSiblings: true, errSham: false },
+      sham: { ...base, errStep: true, errSiblings: true, errSham: true },
     };
     const out = {};
     for (const [k, sel] of Object.entries(arms)) {
@@ -213,7 +213,7 @@ if (process.env.SIM_WORKER === '1') {
     const L = [];
     L.push(`## Ablation: sibling error review (TUNE.errSiblings, D-57)`);
     L.push('');
-    L.push(`Seed base ${BASE}, ${N} learners per gate persona (${out.off.length} paired), ${DAYS} days. Off: the mock's missed statements re-asked (today's app). On: 3 new statements per missed subtopic after a mock and after a practice block with errors. Sham: the same review from a random other chapter.`);
+    L.push(`Seed base ${BASE}, ${N} learners per gate persona (${out.off.length} paired), ${DAYS} days. Off: the mock's missed statements re-asked (today's app). On: 3 new statements per missed subtopic after a mock${base.errPractice === false ? '' : ' and after a practice block with errors'}. Sham: the same review from a random other chapter.`);
     L.push('');
     L.push('| Persona | true E off | on | sham | on − off (95%) | sham − off (95%) |');
     L.push('|---|---|---|---|---|---|');
@@ -226,7 +226,7 @@ if (process.env.SIM_WORKER === '1') {
     for (const k of ['off', 'on', 'sham'])
       L.push(`${k}: ECE ${f(st[k].ece, 4)}, eceFirst ${f(st[k].eceFirst, 4)}, AUC ${f(st[k].aucWithin, 4)}, slope ${f(st[k].slope)}, E − true E d10/20/30 ${[10, 20, 30].map((d) => sg(st[k].bias[d], 2)).join(' / ')}, MAE d10-30 ${f(st[k].maeTruth)}, minutes ${f(S.mean(out[k].map((r) => r.en.minutes)), 0)}, review sessions ${f(S.mean(out[k].map((r) => r.en.errReview?.sessions ?? 0)), 1)} with ${f(S.mean(out[k].map((r) => r.en.errReview?.items ?? 0)), 0)} statements per learner.`);
     L.push('');
-    L.push(`The release gate rows with it on come from a full run with --select '{"errSiblings":true}'.`);
+    L.push(`The release gate rows with it on come from a full run with --select '{"errStep":true,"errSiblings":true}'.`);
     const md = L.join('\n');
     console.log(md);
     if (OUT_DIR) {

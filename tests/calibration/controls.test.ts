@@ -44,11 +44,14 @@ describe('D-57 controls', () => {
   }, 300_000);
 
   it('the sham error review shows no gain over the re-ask', () => {
+    // both arms take the error-review step after each mock, as in the ablation
+    TUNE.errStep = true;
+    const reask = run();
     TUNE.errSiblings = true;
     TUNE.errSham = true;
     const sham = run();
     Object.assign(TUNE, saved);
-    const d = engineRuns().map((r, i) => sham[i]!.trueE - r.trueE);
+    const d = reask.map((r, i) => sham[i]!.trueE - r.trueE);
     const [, , hi] = bootstrapMean(d, 2000, 9);
     expect(hi).toBeGreaterThanOrEqual(0);
     expect(mean(sham.map((r) => r.errReview?.items ?? 0))).toBeGreaterThan(0);

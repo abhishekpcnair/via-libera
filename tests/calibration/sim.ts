@@ -369,7 +369,7 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
   /** The error review after a mock or a practice block with errors (D-57). With TUNE.errSiblings off the app re-asks
    *  the missed statements of a mock (startMockReview) and nothing follows a practice block. */
   const review = (wrong: string[], afterMock: boolean, sid: string): void => {
-    if (!wrong.length || usedMs >= budget) return;
+    if (!TUNE.errStep || !wrong.length || usedMs >= budget) return;
     let items: string[] = [],
       mode = 'w';
     if (TUNE.errSiblings) {
