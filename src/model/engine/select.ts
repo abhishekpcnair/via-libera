@@ -35,6 +35,8 @@ export interface Block {
   chapter?: number;
   rank?: number;
   exam?: true;
+  /** Error review only (D-57): per item, the missed subtopic it is asked for (a chapter fallback keeps that key). */
+  forSub?: string[];
 }
 export interface Plan {
   day: string;
@@ -427,7 +429,8 @@ export function errorReview(eb: EngineBank, st: EngineState, ctx: ErrorReviewCtx
     .sort((x, y) => y.o - x.o || y.w - x.w || x.n - y.n)
     .slice(0, ERR_SUBS);
   const taken = new Set<number>(),
-    items: number[] = [];
+    items: number[] = [],
+    forSub: string[] = [];
   let secs = 0;
   for (const { k } of order) {
     const miss = firstMiss.get(k)!,
@@ -467,9 +470,10 @@ export function errorReview(eb: EngineBank, st: EngineState, ctx: ErrorReviewCtx
     for (const i of pick) {
       taken.add(i);
       items.push(i);
+      forSub.push(k);
     }
     secs += cost;
   }
   if (!items.length) return null;
-  return { id: 'errors', mode: 'w', items: items.map((i) => eb.qid[i]!), minutes: secs / 60, reason: 'errors', reasonKey: REASON_KEY.errors };
+  return { id: 'errors', mode: 'w', items: items.map((i) => eb.qid[i]!), minutes: secs / 60, reason: 'errors', reasonKey: REASON_KEY.errors, forSub };
 }

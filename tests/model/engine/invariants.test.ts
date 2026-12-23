@@ -89,6 +89,10 @@ describe('errorReview invariants (D-57, ruling #4)', () => {
       expect(b!.reason).toBe('errors');
       const items = b!.items;
       expect(new Set(items).size).toBe(items.length);
+      // each item names the missed subtopic it is asked for (the rule card goes before the first of each)
+      const missedSubs = new Set(missed.map((q) => E.key[E.idx.get(q)!]!));
+      expect(b!.forSub).toHaveLength(items.length);
+      for (const k of b!.forSub!) expect(missedSubs.has(k)).toBe(true);
       expect(items.filter((q) => missed.includes(q))).toEqual([]);
       for (const q of items) {
         const last = st.items.get(q)?.last;

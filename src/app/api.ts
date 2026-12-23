@@ -1548,30 +1548,26 @@ export async function startErrorReview(from: { mockId: string } | { sessionId: s
   const shown = shownToday();
   const b = errorReview(e.eb, engState(), { missed, pastMissedSubs: past, available: (q) => !shown.has(q), seen: shownAt }, { now: Date.now() }, Math.random);
   if (!b) throw new Error('no new statements for these rules');
-  const rules = ruleCards(b.items, missed);
+  const rules = ruleCards(b.forSub ?? [], missed);
   return view(await openLive('practice', b.items, b.items.map(() => 'w'), { rules }));
 }
 
-/** The rule card before the first statement of each missed rule: the Why of the missed statements (D-57). In Italian
- *  the title is the chapter's first Italian rule note, when there is one. */
-function ruleCards(items: string[], missed: string[]): (RuleCardView | null)[] {
+/** The rule card before the first statement asked for each missed rule (`forSub`, per item): the Why of the missed
+ *  statements of that rule (D-57). In Italian the title is the chapter's first Italian rule note, when there is one. */
+function ruleCards(forSub: string[], missed: string[]): (RuleCardView | null)[] {
   const eb = need(eng).eb;
   const help = pack();
   const notes = getLang() === 'it' ? help?.notes : null;
   const keyOf = (q: string) => eb.key[eb.idx.get(q) ?? -1];
-  const chOf = (q: string) => eb.ch[eb.idx.get(q) ?? -1];
   const done = new Set<string>();
-  return items.map((q) => {
-    const k = keyOf(q);
-    const c = chOf(q);
-    const group = missed.filter((m) => keyOf(m) === k || (k !== undefined && (eb.bySub.get(k)?.length ?? 0) < 4 && chOf(m) === c));
-    const gk = group.length ? String(keyOf(group[0]!)) : String(k);
-    if (done.has(gk)) return null;
-    done.add(gk);
-    const note = c !== undefined ? (notes?.rules ?? []).find((r) => r.ch?.includes(c)) : undefined;
+  return forSub.map((k) => {
+    if (done.has(k)) return null;
+    done.add(k);
+    const c = +k.split(':')[0]!;
+    const note = (notes?.rules ?? []).find((r) => r.ch?.includes(c));
     return {
-      title: note?.title ?? (c !== undefined ? topicName(c) : ''),
-      lines: group.map((m) => help?.why[m]).filter((x): x is string => !!x).slice(0, 2),
+      title: note?.title ?? topicName(c),
+      lines: missed.filter((m) => keyOf(m) === k).map((m) => help?.why[m]).filter((x): x is string => !!x).slice(0, 2),
     };
   });
 }
