@@ -585,6 +585,170 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - No gate row, limit or `LIMITS` value changes; DEF-07 stays an open S1 under D-49's hold. D-51 stays provisional until the Tester and the SME record their confirmations.
 - **Why**: focus that lands under the bar is focus the learner cannot see, on the one route that exists to show the way out (US-06, US-18). A ready date under a failed mock reads as a promise the exam would not keep.
 
+## v0.6 planning (23/12/2026)
+
+### D-53 v0.6 scope, two tracks and file ownership
+- **Issue**: v0.6 holds the Windows app (PLAN) and the first items of the team ruling `docs/reviews/parent-model-reuse.md`. Two tracks must work in parallel without editing the same files. Two items were owed from wave 4: the PRD US-15 move, and the Privacy update line.
+- **Views**:
+  - PO: the stories are `docs/stories/v0.6.md`.
+  - BE and FE: one seam PR first, so no track needs the other's files.
+  - Tester: the gates stay as they are; the shared docs are edited in one place.
+  - SME: no content item enters without its text being confirmed.
+- **Decision**:
+  - **Scope.** Track W covers the Windows installer, `windows-smoke`, the updater, the update proof and the installer link. Track E covers ruling items #1, #2, #3, #4, #5 and #6, plus the parts of #11 and #12 that #4's ship gate needs.
+  - **Not in v0.6.** Simulator fidelity and the stress personas (#13) move to v0.9 with the re-tune. These also wait: the other #11 and #12 metrics, using `fresh` and `missedSubs` for booking or revision (#7, #9), rule names (#8), interleaving (#29), the hygiene list and code signing.
+  - **Ownership**:
+    - Track W: `src-tauri/**`, `.github/workflows/release.yml`, `.github/scripts/**`, `src/platform/**`, Help, About and Privacy (`src/ui/screens/Help.tsx`, `Help.module.css`, `About.tsx`, `About.module.css`, `Privacy.tsx`), `tests/windows/**` and `docs/WINDOWS.md`.
+    - Track E: the rest of `src/` and `tests/`, plus `tools/simulate.mjs`.
+    - The PO only, in one docs PR per tag, with no story PR touching them: `package*.json`, `vite.config.ts`, `playwright.config.ts`, the README files, the release notes, PLAN, PRD, TEST-PLAN, TECH-DESIGN, UI-SPEC and DECISIONS, and their Italian mirrors.
+  - **Seam PR S0** (Track E, reviewed by both tracks, merged first):
+    - The Windows helpers move from `api.ts` to `src/platform/windows.ts`; `api.ts` re-exports them.
+    - Stubs for `src/platform/updater.ts` and `UpdateNotice.tsx`.
+    - Today mounts the notice at D-29's priority.
+    - All of W's strings go into `en.json` and `it.json`.
+    - After S0, W asks E for any new string.
+  - **PRD US-15** (owed since wave 4): the "Get the Windows app" installer button and the Privacy line on the Windows update check move from v0.5 to v0.6. The Privacy line is already written (`settings.about.privacyUpdate`) and shows from 0.6.0.
+  - **Release sequence**: v0.6.0, then v0.6.1. The milestone is done when the v0.6.1 run's update proof is green (D-54).
+  - The Italian mirror of D-50 to D-52 is still owed (PO). It goes into the same docs PR.
+- **Why**: two tracks with no shared file can merge in any order. A shared doc edited by one person cannot drift.
+
+### D-54 Windows release, updater behaviour and the update proof (amends D-08)
+- **Issue**:
+  - `release.yml` publishes the Release before any test of the installer.
+  - D-08's manual `update-proof.yml` would need a Windows job outside tags, which D-26 rules out. It also proves a locally built pair, not the shipped 0.6.0.
+  - The app has no update check yet (US-21).
+  - Help's installer button opens a Release page, not the installer.
+- **Views**:
+  - BE (`be.md`): install the published 0.6.0 and take the real 0.6.1.
+  - Tester (`qa.md` QA-04, D-08): a local endpoint is the only way to rehearse, because pre-releases are never offered by `releases/latest`.
+  - FE (TECH-DESIGN-FE section 10): an endpoint set at build time, a notice on Today, never during a session.
+  - PO: no Windows minutes outside tags.
+- **Decision**:
+  - **Pipeline**:
+    - `windows` builds a draft Release with `latest.json`.
+    - `windows-smoke` tests the draft's installer.
+    - `publish` checks the assets, verifies the `latest.json` signature against this tag's pubkey, uploads a byte-equal copy `ViaLibera-setup.exe`, undrafts the Release, and checks with `curl` that `releases/latest/download/ViaLibera-setup.exe` returns 200 with the installer's size.
+    - `pages` follows.
+    - A failed smoke leaves the draft and `latest` unchanged.
+  - **DEF-37**: the web smoke runs on the `VL_RELEASE` build of the tag.
+  - **Rehearsal** (`update-rehearsal`, on v0.6.0 and on `-rc` tags, before `publish`):
+    - Two builds of the tag commit: the tag version, and +0.0.1.
+    - Both builds use `tauri build --config` with only the updater endpoint set to `http://127.0.0.1:8787/latest.json`, plus `dangerousInsecureTransportProtocol`. Neither is uploaded to a Release.
+    - Install the first and seed 50 answers through the UI. Then a negative control: a wrong signature must end in "The update did not finish", with the version and data unchanged. Then the real update, which must give the new version in About, in the HKCU uninstall entry and in the exe, plus the same 50 events and the same Progress text.
+  - **Real proof** (`update-proof`, on the tag after the first Windows release of a minor; for v0.6 that is v0.6.1, after `publish`):
+    - Install the published 0.6.0 installer (SHA-256 checked) and seed 50 answers.
+    - Verify 0.6.1's `latest.json` against the 0.6.0 pubkey, with a flipped-byte negative control.
+    - Take the update through About in the installed app. Assert 0.6.1, 50 events, the same Progress text, and nothing in HKLM or Program Files.
+    - The log goes to the Tester's report.
+    - This replaces D-08's manual `update-proof.yml`. The RC proof is the rehearsal on the `-rc` tag; a real proof between two RCs is impossible, because the updater never offers pre-releases.
+  - **Failure**:
+    - Nothing is moved. A fix ships as the next patch.
+    - If 0.6.0's own updater is at fault, Help tells 0.6.0 users to download the installer again, and the proof is repeated from the first published version whose updater works.
+    - The v0.6 milestone stays open until a real proof passes.
+  - **In the app**:
+    - The app checks at launch and at most once a day. It never checks or installs during a check, practice or mock session.
+    - An offline or failed check is silent.
+    - "A new version is ready." [Update] [Not now] sits in the Today notice slot (D-29; "Not now" for 7 days).
+    - About in the Windows app has "Check for updates".
+    - Install waits for pending writes, closes the database, installs per user (NSIS passive) and relaunches.
+    - The update host stays out of the CSP (D-26).
+    - The origin `http://tauri.localhost` and the identifier `it.vialibera.app` are frozen from 0.6.0 (D-25), and a unit test fails if either changes.
+  - **Installer link**: `INSTALLER_URL` is the stable asset above. Help's numbered steps show from 0.6.0 (D-28).
+  - **Windows runner**: only on tags from v0.6.0. No `workflow_dispatch` Windows job (D-26 unchanged).
+  - **Known risks, in the report**: the WebView2 download path is not exercised on the runner. A broken 0.6.1 reaches 0.6.0 users before its proof fails, which the rehearsal is there to make unlikely. Journey 3's native dialogs fall back to D-08's reinstall check if they are flaky.
+- **Why**: the only proof that counts is the shipped old binary taking the shipped new one through its real endpoint. The rehearsal catches the same faults before anything is published, at the cost of two builds on two kinds of tag.
+
+### D-55 M5 parity and real mock answer data (ruling #1, #2)
+- **Issue**:
+  - The app's M5 is a copy of `goals.bookTheExam`, and the two differ on short and abandoned mocks, so the gates test code that does not ship.
+  - Mock answers are stored with `ms` 0 and `changed` 0. That skews pace, effective minutes and M1, and leaves mock minutes out of the day.
+- **Views**: Tester (blocker: the gates must test shipped code), BE, SME (wording of the Debrief line), PO.
+- **Decision**:
+  - **M5** calls `bookTheExam` through one helper over the counted mocks, with `n` = 30 for every handed-in or timed-out mock; abandoned mocks are left out (D-34). The sim uses the same rule. A parity test over random mock lists, and `LegacyRates` equal to `chapterRates` to 1e-9. M5 changes for some histories: that is a finding, listed by the Tester.
+  - **Mock answers**:
+    - Each mock stores `ms`, and `changed` as 1 (right to wrong), 2 (another change) or 0.
+    - Mock minutes count toward the day and toward effective minutes.
+    - The pace window skips `ms = 0`, also on replay.
+    - New mock sessions carry `timed: true`. M1's change count, and the reading update from mock events, use only timed mocks.
+    - The Debrief line is "Changed answers: {n}, {m} from right to wrong." / "Risposte cambiate: {n}, {m} da giusta a sbagliata.", shown only when n > 0. The SME confirms it.
+  - **`ENGINE_VERSION`** becomes `v0.6.0`, so the plan is rebuilt once on update day (D-21).
+  - **Gates**: no gate row or `LIMITS` value changes. The D-49 goal set is re-run on bases 1000, 5000 and 1,000,000. If a blocking row fails, the mock-minutes part is held (the stored data still ships) and the numbers go to the PO, the Tester and the SME.
+- **Why**: a gate that tests a copy proves nothing. The mock data is a correctness bug, and the ruling puts it first.
+
+### D-56 Mock draw, freshness, no same-day re-ask, true statement on the same rule (ruling #3, #5, #6)
+- **Issue**:
+  - The mock draw ignores what the learner saw yesterday.
+  - Mocks store neither their freshness nor their missed subtopics.
+  - A missed item can come back the same day.
+  - After a wrong answer the learner never sees a true statement of the same rule.
+- **Views**: BE and SME (14-day unseen window), Tester (warm mocks do not inflate skill; the harm is in booking), SME (pedagogy of the card), PO (ruling).
+- **Decision**:
+  - **Draw**:
+    - Items answered in the last 3 days go last, then the least recently seen; never-seen items come first.
+    - The quota and figure rules stay (D-32).
+    - The 14-day window is a simulator variant only.
+  - **Mock rows**:
+    - `TestRow.fresh` is true when at least 0.7 of the 30 items were not answered in the 14 days before.
+    - `TestRow.missedSubs` holds the subtopics of the wrong and blank items.
+    - Rows without the fields count as fresh.
+    - In v0.6 nothing uses `fresh` for booking. That is ruling #9 and needs its own entry amending D-05, owned by the SME.
+  - **Same day**: a missed qid is not offered again that day, in top-ups or reviews. `ItemState.lastWrongDay` makes sure a right answer on the miss day earns no closing credit. D-06 closing is otherwise unchanged (SME veto in the ruling).
+  - **True statement on the same rule**:
+    - Practice only, after a wrong answer.
+    - It is a VERO sibling on the same subtopic, from the v1 bank, unseen first.
+    - It is shown under the Why as "True, on the same rule" / "Vera, sulla stessa regola" (SME to confirm), with the statement in Italian.
+    - It is a reading, not a question. It writes no answer event, so replay is unchanged.
+    - It is left out of that day's plan, and the mock draw treats it as seen that day.
+    - It never appears in the check, a mock or the Debrief.
+- **Why**: these are the ruling's mock-hygiene and error-review points that change no gate limit. Booking stays on D-05 until the SME's own entry.
+
+### D-57 Sibling error review and its ship gate (ruling #4, with #11 and #12 as needed)
+- **Issue**: after a mock, "Practise these N" asks the same sentences again. The ruling replaces this with sibling questions on the same rule, but only if the simulator shows a gain (Tester veto). The judgement needs measures that can fail.
+- **Views**:
+  - BE: mode `'w'`.
+  - SME: `'s'` or `'w'`, as long as it is stated; closing unchanged.
+  - Tester: the ablation must beat seed noise, with controls that show it can say no.
+  - PO: ruling.
+- **Decision**:
+  - **Design**: as in `docs/stories/v0.6.md` E6.
+    - For each wrong subtopic, the rule card, then 3 siblings from the bank: not answered in the last 3 days, unseen first, at least one with the opposite answer. Fallback to the chapter under 4 items.
+    - At most 5 subtopics or about 12 minutes. Subtopics missed in 2 of the last 5 mocks come first.
+    - The same step comes after practice with errors.
+    - Mode `'w'`: the subtopic is updated, the level is not.
+    - Exempt from `dedupeTopics` and `mergeBlocks`.
+    - A new reason code `errors` joins D-32's closed list, with the sentence "Same rules as your mistakes, new questions." / "Stesse regole degli errori, domande nuove."
+  - **Flag**: `TUNE.errSiblings`. Off means today's re-ask.
+  - **Tooling**:
+    - The simulator runs the error-review step in both arms, and `--ablate errSiblings` runs paired arms (same learners, seeds and minutes).
+    - New report-only columns: within-learner AUC, calibration slope, `eceFirst`, and signed E bias on days 10, 20 and 30.
+    - Controls: running accuracy fails AUC 0.65; a random planner loses on true E; a sham-sibling arm (siblings from a random other chapter) shows no gain.
+    - `buildPlan` invariants and D-06 closing tests.
+    - None of the new columns blocks a release. Their limits become blocking only through a later entry, after they are measured on bases 1000 and 5000.
+  - **Ship gate**:
+    - Tuned on bases 1000 and 5000.
+    - Judged once on held-out base **2,000,000**, named here and never run before: 6 gate personas × 50 learners, 30 days, paired.
+    - `errSiblings` ships on only if every row holds:
+
+    | Row | Limit |
+    |---|---|
+    | Mean paired difference in true E at day 30, on minus off | below 0, with the top of its 95% bootstrap interval (2,000 resamples over learners) below 0 |
+    | Personas significantly worse (95% interval of the paired difference entirely above 0) | 0 of 6 |
+    | All existing release gate rows (TEST-PLAN section 5, D-49) with it on | pass |
+    | `eceFirst`, on minus off | at most +0.01 |
+    | Within-learner AUC, on minus off | at least −0.01 |
+    | Calibration slope with it on | in 0.8–1.2, or no farther from 1 than off |
+    | Sham-sibling arm, same base | no gain (its interval reaches 0 or above); otherwise the gate is void and the Tester investigates |
+
+  - **If the gate fails**:
+    - The code merges with the flag off.
+    - The table goes into the report.
+    - The item is revisited in v0.9 with the combined re-tune (#15 to #17), on a new held-out base named before the run.
+  - **Gates**: no existing gate row or `LIMITS` value changes.
+  - **Acceptance**:
+    - The Tester accepts the ship gate as the ruling's own condition. The SME accepts mode `'w'` and the unchanged D-06 closing.
+    - Both confirm the numbers of this entry in the next test report. Until then it is provisional, and `errSiblings` stays off.
+- **Why**: the change is plausible from A's data (most mock errors come from items never missed before). It still touches selection and the skill update, so it ships only when a paired run on a fresh base shows that it lowers true E and leaves calibration intact.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

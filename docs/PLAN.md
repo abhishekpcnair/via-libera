@@ -248,3 +248,5 @@ The team changed these points in review round 1. Where this plan and DECISIONS d
 | v0.1 ports all screens as-is; the 44 model checks; owner's `db.json` parity | Only the screens for US-01 to US-03; all ported checks; golden parity in CI, owner run local | D-36 |
 | "Skip" on setup; "Non lo so" always Italian | No Skip (same defaults); the label follows the interface language | D-38, D-06 |
 | Download page with SmartScreen steps | "Get the Windows app" inside the web app's Help | D-28 |
+| v0.6 update proof: manual `update-proof.yml` (D-08) | A rehearsal on the v0.6.0 tag, then the real update of the published 0.6.0 to 0.6.1 on the v0.6.1 tag; Windows jobs on tags only | D-54 |
+| v0.6 scope | Windows plus ruling items #1 to #6 (with #11/#12 as needed); fidelity (#13) moves to v0.9 | D-53 |

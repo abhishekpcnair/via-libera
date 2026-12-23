@@ -248,3 +248,5 @@ Il team ha cambiato questi punti nel giro di revisione 1. Dove questo piano e DE
 | La v0.1 porta tutte le schermate così come sono; i 44 controlli del modello; parità con il `db.json` del proprietario | Solo le schermate per US-01 a US-03; tutti i controlli portati; parità golden in CI, esecuzione del proprietario in locale | D-36 |
 | "Salta" nell'impostazione; "Non lo so" sempre in italiano | Niente Salta (stessi valori predefiniti); l'etichetta segue la lingua dell'interfaccia | D-38, D-06 |
 | Pagina di download con i passaggi per SmartScreen | "Scarica l'app per Windows" dentro l'Aiuto dell'app web | D-28 |
+| v0.6, prova di aggiornamento: `update-proof.yml` manuale (D-08) | Una prova generale sul tag v0.6.0, poi l'aggiornamento reale della 0.6.0 pubblicata alla 0.6.1 sul tag v0.6.1; job Windows solo sui tag | D-54 |
+| Perimetro della v0.6 | Windows più le voci #1-#6 della decisione (con #11/#12 per quanto serve); la fedeltà (#13) passa alla v0.9 | D-53 |

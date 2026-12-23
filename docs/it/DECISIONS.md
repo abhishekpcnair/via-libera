@@ -535,6 +535,170 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
     - Righe che vanno oltre il parere di un ruolo, da confermare da quel ruolo su questa voce: per il Tester, il minimo di 0,75 sui casi chiari (il Tester aveva indicato 0,70), la riga delle ore finite e il tetto dei tempi stretti; per l'SME, il minimo di 0,75 su tutti i casi chiari.
 - **Motivo**: l'onestà è la prima priorità (D-09). B3 è l'unica opzione che protegge lo studente dai due lati: il test "in linea" non è toccato, quindi nessuna data irraggiungibile è mostrata come a posto, e circa 580 date raggiungibili smettono di ricevere "non sarai pronto", un messaggio che era sbagliato più spesso che giusto. Non è un passaggio pulito. Circa 4 date su 10 in tempi stretti non si possono raggiungere e "non raggiungibile" è ancora sbagliato 1 volta su 4, quindi il testo mette prima il rischio, le nuove righe impediscono di usare "tempi stretti" come ripostiglio, e i punti deboli restano aperti come difetti.
 
+## Pianificazione della v0.6 (23/12/2026)
+
+### D-53 Perimetro della v0.6, due tracce e proprietà dei file
+- **Problema**: la v0.6 contiene l'app Windows (PLAN) e le prime voci della decisione del team `docs/reviews/parent-model-reuse.md`. Le due tracce devono lavorare in parallelo senza modificare gli stessi file. Dalla wave 4 restavano due cose da fare: lo spostamento di US-15 nel PRD e la riga della Privacy sull'aggiornamento.
+- **Pareri**:
+  - PO: le storie sono in `docs/stories/v0.6.md`.
+  - BE e FE: prima una PR di raccordo, così nessuna traccia ha bisogno dei file dell'altra.
+  - Tester: le soglie restano come sono; i documenti condivisi si modificano in un solo punto.
+  - SME: nessun contenuto entra senza che il suo testo sia confermato.
+- **Decisione**:
+  - **Perimetro.** La traccia W comprende l'installer Windows, `windows-smoke`, l'updater, la prova di aggiornamento e il link all'installer. La traccia E comprende le voci #1, #2, #3, #4, #5 e #6 della decisione, più le parti di #11 e #12 che servono alla soglia di rilascio di #4.
+  - **Fuori dalla v0.6.** La fedeltà del simulatore e le personas di stress (#13) passano alla v0.9 con la ri-taratura. Aspettano anche: le altre metriche di #11 e #12, l'uso di `fresh` e `missedSubs` per la prenotazione o il ripasso (#7, #9), i nomi delle regole (#8), l'alternanza (#29), l'elenco di pulizia e la firma del codice.
+  - **Proprietà**:
+    - Traccia W: `src-tauri/**`, `.github/workflows/release.yml`, `.github/scripts/**`, `src/platform/**`, Aiuto, Informazioni e Privacy (`src/ui/screens/Help.tsx`, `Help.module.css`, `About.tsx`, `About.module.css`, `Privacy.tsx`), `tests/windows/**` e `docs/WINDOWS.md`.
+    - Traccia E: il resto di `src/` e `tests/`, più `tools/simulate.mjs`.
+    - Solo il PO, in una PR di documenti per tag, e nessuna PR di storia li tocca: `package*.json`, `vite.config.ts`, `playwright.config.ts`, i README, le note di rilascio, PLAN, PRD, TEST-PLAN, TECH-DESIGN, UI-SPEC e DECISIONS, con le loro copie italiane.
+  - **PR di raccordo S0** (traccia E, rivista da entrambe le tracce, unita per prima):
+    - Le funzioni Windows passano da `api.ts` a `src/platform/windows.ts`; `api.ts` le riesporta.
+    - Versioni provvisorie di `src/platform/updater.ts` e `UpdateNotice.tsx`.
+    - Oggi monta l'avviso con la priorità di D-29.
+    - Tutte le stringhe di W entrano in `en.json` e `it.json`.
+    - Dopo S0, W chiede a E ogni nuova stringa.
+  - **PRD US-15** (in sospeso dalla wave 4): il pulsante dell'installer in "Get the Windows app" e la riga della Privacy sul controllo degli aggiornamenti passano dalla v0.5 alla v0.6. La riga è già scritta (`settings.about.privacyUpdate`) e compare dalla 0.6.0.
+  - **Sequenza di rilascio**: v0.6.0, poi v0.6.1. La milestone è chiusa quando la prova di aggiornamento nel run della v0.6.1 è verde (D-54).
+  - La copia italiana di D-50, D-51 e D-52 è ancora da fare (PO). Entra nella stessa PR di documenti.
+- **Motivo**: due tracce senza file in comune si uniscono in qualsiasi ordine. Un documento condiviso modificato da una sola persona non diverge.
+
+### D-54 Rilascio Windows, comportamento dell'updater e prova di aggiornamento (modifica D-08)
+- **Problema**:
+  - `release.yml` pubblica la Release prima di qualsiasi test dell'installer.
+  - Il `update-proof.yml` manuale di D-08 richiederebbe un job Windows fuori dai tag, che D-26 esclude. Inoltre prova una coppia compilata in locale, non la 0.6.0 distribuita.
+  - L'app non controlla ancora gli aggiornamenti (US-21).
+  - Il pulsante dell'installer nell'Aiuto apre la pagina di una Release, non l'installer.
+- **Pareri**:
+  - BE (`be.md`): installare la 0.6.0 pubblicata e prendere la vera 0.6.1.
+  - Tester (`qa.md` QA-04, D-08): un endpoint locale è l'unico modo di provare in anticipo, perché `releases/latest` non offre mai le pre-release.
+  - FE (TECH-DESIGN-FE sezione 10): endpoint impostato in fase di build, un avviso su Oggi, mai durante una sessione.
+  - PO: nessun minuto Windows fuori dai tag.
+- **Decisione**:
+  - **Pipeline**:
+    - `windows` crea una Release in bozza con `latest.json`.
+    - `windows-smoke` prova l'installer della bozza.
+    - `publish` controlla gli allegati, verifica la firma di `latest.json` con la chiave pubblica di questo tag, carica una copia identica byte per byte `ViaLibera-setup.exe`, toglie la bozza e controlla con `curl` che `releases/latest/download/ViaLibera-setup.exe` risponda 200 con la dimensione dell'installer.
+    - Segue `pages`.
+    - Uno smoke fallito lascia la bozza e non cambia `latest`.
+  - **DEF-37**: lo smoke web gira sulla build `VL_RELEASE` del tag.
+  - **Prova generale** (`update-rehearsal`, sulla v0.6.0 e sui tag `-rc`, prima di `publish`):
+    - Due build del commit del tag: la versione del tag e +0.0.1.
+    - Entrambe usano `tauri build --config`, che imposta solo l'endpoint dell'updater su `http://127.0.0.1:8787/latest.json`, più `dangerousInsecureTransportProtocol`. Nessuna delle due va su una Release.
+    - Si installa la prima e si inseriscono 50 risposte dall'interfaccia. Poi un controllo negativo: una firma sbagliata deve finire con "L'aggiornamento non è riuscito", con versione e dati invariati. Poi l'aggiornamento vero, che deve dare la nuova versione in Informazioni, nella voce di disinstallazione HKCU e nell'exe, con gli stessi 50 eventi e lo stesso testo di Progressi.
+  - **Prova reale** (`update-proof`, sul tag che segue la prima release Windows di una minor; per la v0.6 è la v0.6.1, dopo `publish`):
+    - Si installa l'installer 0.6.0 pubblicato (SHA-256 verificato) e si inseriscono 50 risposte.
+    - Si verifica `latest.json` della 0.6.1 con la chiave pubblica della 0.6.0, con un controllo negativo su un byte modificato.
+    - Si prende l'aggiornamento da Informazioni nell'app installata. Si verificano la 0.6.1, i 50 eventi, lo stesso testo di Progressi, e nulla in HKLM o in Programmi.
+    - Il log va nel report del Tester.
+    - Questo sostituisce il `update-proof.yml` manuale di D-08. La prova alla RC è la prova generale sul tag `-rc`; una prova reale tra due RC è impossibile, perché l'updater non offre mai le pre-release.
+  - **In caso di errore**:
+    - Nessun tag si sposta. La correzione esce come patch successiva.
+    - Se il difetto è nell'updater della 0.6.0, l'Aiuto dice a chi ha la 0.6.0 di scaricare di nuovo l'installer, e la prova si ripete dalla prima versione pubblicata il cui updater funziona.
+    - La milestone v0.6 resta aperta finché una prova reale non passa.
+  - **Nell'app**:
+    - L'app controlla all'avvio e al più una volta al giorno. Non controlla né installa mai durante il test, un'esercitazione o una simulazione.
+    - Un controllo offline o fallito resta silenzioso.
+    - "È pronta una nuova versione." [Aggiorna] [Non ora] sta nello spazio avvisi di Oggi (D-29; "Non ora" vale 7 giorni).
+    - Informazioni, nell'app Windows, ha "Cerca aggiornamenti".
+    - L'installazione attende le scritture in corso, chiude il database, installa per utente (NSIS passive) e riavvia.
+    - L'host degli aggiornamenti resta fuori dalla CSP (D-26).
+    - L'origine `http://tauri.localhost` e l'identificatore `it.vialibera.app` sono congelati dalla 0.6.0 (D-25); un test unitario fallisce se uno dei due cambia.
+  - **Link all'installer**: `INSTALLER_URL` è l'allegato con nome fisso qui sopra. I passi numerati dell'Aiuto compaiono dalla 0.6.0 (D-28).
+  - **Runner Windows**: solo sui tag dalla v0.6.0. Nessun job Windows `workflow_dispatch` (D-26 invariata).
+  - **Rischi noti, nel report**: il download di WebView2 non viene provato sul runner. Una 0.6.1 difettosa arriva a chi ha la 0.6.0 prima che la sua prova fallisca; la prova generale serve a renderlo improbabile. Se le finestre di dialogo native del percorso 3 sono instabili, si ripiega sul controllo di reinstallazione di D-08.
+- **Motivo**: l'unica prova che conta è il vecchio binario distribuito che prende il nuovo binario distribuito dal suo endpoint reale. La prova generale trova gli stessi difetti prima di pubblicare, al costo di due build su due tipi di tag.
+
+### D-55 Parità di M5 e dati reali delle risposte in simulazione (voci #1, #2)
+- **Problema**:
+  - L'M5 dell'app è una copia di `goals.bookTheExam`, e le due differiscono sulle simulazioni brevi o abbandonate, quindi le soglie provano codice che non viene distribuito.
+  - Le risposte in simulazione sono salvate con `ms` 0 e `changed` 0. Questo falsa il ritmo, i minuti effettivi e M1, e lascia i minuti delle simulazioni fuori dalla giornata.
+- **Pareri**: Tester (blocco: le soglie devono provare il codice distribuito), BE, SME (testo della riga nel Riepilogo), PO.
+- **Decisione**:
+  - **M5** chiama `bookTheExam` tramite un'unica funzione sulle simulazioni contate, con `n` = 30 per ogni simulazione consegnata o scaduta; le abbandonate restano fuori (D-34). Il simulatore usa la stessa regola. Un test di parità su liste casuali di simulazioni, e `LegacyRates` uguale a `chapterRates` entro 1e-9. Per alcuni storici M5 cambia: è una scoperta, che il Tester elenca.
+  - **Risposte in simulazione**:
+    - Ogni simulazione salva `ms` e `changed`: 1 (da giusta a sbagliata), 2 (altro cambio) o 0.
+    - I minuti delle simulazioni contano nella giornata e nei minuti effettivi.
+    - La finestra del ritmo salta `ms = 0`, anche nella riproduzione.
+    - Le nuove sessioni di simulazione portano `timed: true`. Il conteggio dei cambi di M1, e l'aggiornamento della lettura dagli eventi di simulazione, usano solo simulazioni con `timed`.
+    - La riga nel Riepilogo è "Changed answers: {n}, {m} from right to wrong." / "Risposte cambiate: {n}, {m} da giusta a sbagliata.", mostrata solo con n > 0. Lo SME la conferma.
+  - **`ENGINE_VERSION`** diventa `v0.6.0`, così il piano si ricostruisce una volta il giorno dell'aggiornamento (D-21).
+  - **Soglie**: nessuna riga delle soglie e nessun valore di `LIMITS` cambia. Il set obiettivo di D-49 si ripete sulle basi 1000, 5000 e 1.000.000. Se una riga bloccante fallisce, la parte dei minuti di simulazione resta ferma (i dati salvati escono comunque) e i numeri tornano al PO, al Tester e allo SME.
+- **Motivo**: una soglia che prova una copia non prova nulla. I dati delle simulazioni sono un difetto di correttezza, e la decisione li mette al primo posto.
+
+### D-56 Estrazione della simulazione, freschezza, niente ripetizione nello stesso giorno, affermazione vera sulla stessa regola (voci #3, #5, #6)
+- **Problema**:
+  - L'estrazione della simulazione ignora ciò che lo studente ha visto ieri.
+  - Le simulazioni non salvano né la loro freschezza né i sottoargomenti sbagliati.
+  - Un errore può tornare lo stesso giorno.
+  - Dopo una risposta sbagliata lo studente non vede mai un'affermazione vera della stessa regola.
+- **Pareri**: BE e SME (finestra di 14 giorni sulle domande non viste), Tester (le simulazioni "tiepide" non gonfiano l'abilità; il danno è nella prenotazione), SME (didattica della scheda), PO (decisione).
+- **Decisione**:
+  - **Estrazione**:
+    - Le domande con risposta negli ultimi 3 giorni vanno per ultime, poi le meno recenti; quelle mai viste vengono prima.
+    - Restano le regole su quote e figure (D-32).
+    - La finestra di 14 giorni è solo una variante del simulatore.
+  - **Righe delle simulazioni**:
+    - `TestRow.fresh` è vero quando almeno 0,7 delle 30 domande non hanno avuto risposta nei 14 giorni prima.
+    - `TestRow.missedSubs` contiene i sottoargomenti delle domande sbagliate e senza risposta.
+    - Le righe senza questi campi contano come fresche.
+    - Nella v0.6 nulla usa `fresh` per la prenotazione. Quella è la voce #9 e richiede una voce propria che modifichi D-05, di competenza dello SME.
+  - **Stesso giorno**: una domanda sbagliata non torna più quel giorno, né nei completamenti né nei ripassi. `ItemState.lastWrongDay` garantisce che una risposta giusta nel giorno dell'errore non dia credito per la chiusura. Per il resto la chiusura di D-06 non cambia (veto dello SME nella decisione).
+  - **Affermazione vera sulla stessa regola**:
+    - Solo in esercitazione, dopo una risposta sbagliata.
+    - È un'affermazione VERO dello stesso sottoargomento, dal banco v1, prima quelle non viste.
+    - Compare sotto il Perché come "True, on the same rule" / "Vera, sulla stessa regola" (da confermare dallo SME), con l'affermazione in italiano.
+    - È una lettura, non una domanda. Non scrive alcun evento di risposta, quindi la riproduzione non cambia.
+    - Resta fuori dal piano di quel giorno, e l'estrazione della simulazione la tratta come vista quel giorno.
+    - Non compare mai nel test, in una simulazione o nel Riepilogo.
+- **Motivo**: sono i punti della decisione su igiene delle simulazioni e ripasso degli errori che non cambiano alcuna soglia. La prenotazione resta su D-05 fino alla voce propria dello SME.
+
+### D-57 Ripasso degli errori con domande sorelle e la sua soglia di rilascio (voce #4, con #11 e #12 per quanto serve)
+- **Problema**: dopo una simulazione, "Practise these N" ripropone le stesse frasi. La decisione la sostituisce con domande sorelle sulla stessa regola, ma solo se il simulatore mostra un guadagno (veto del Tester). Il giudizio richiede misure che possano fallire.
+- **Pareri**:
+  - BE: modalità `'w'`.
+  - SME: `'s'` o `'w'`, purché dichiarato; chiusura invariata.
+  - Tester: l'ablazione deve superare il rumore dei semi, con controlli che mostrino che può dire di no.
+  - PO: decisione.
+- **Decisione**:
+  - **Disegno**: come in `docs/stories/v0.6.md` E6.
+    - Per ogni sottoargomento sbagliato, la scheda della regola, poi 3 domande sorelle dal banco: senza risposta negli ultimi 3 giorni, prima quelle non viste, almeno una con la risposta opposta. Si ripiega sul capitolo sotto le 4 domande.
+    - Al massimo 5 sottoargomenti o circa 12 minuti. Vengono prima i sottoargomenti sbagliati in 2 delle ultime 5 simulazioni.
+    - Lo stesso passo segue un'esercitazione con errori.
+    - Modalità `'w'`: si aggiorna il sottoargomento, non il livello.
+    - Esente da `dedupeTopics` e `mergeBlocks`.
+    - Un nuovo codice di motivo `errors` entra nella lista chiusa di D-32, con la frase "Same rules as your mistakes, new questions." / "Stesse regole degli errori, domande nuove."
+  - **Interruttore**: `TUNE.errSiblings`. Spento significa la ripetizione di oggi.
+  - **Strumenti**:
+    - Il simulatore esegue il passo di ripasso in entrambi i rami, e `--ablate errSiblings` esegue rami appaiati (stessi studenti, semi e minuti).
+    - Nuove colonne, solo riportate: AUC entro lo studente, pendenza della calibrazione, `eceFirst`, e scarto di E con segno ai giorni 10, 20 e 30.
+    - Controlli: la precisione corrente non supera l'AUC 0,65; un pianificatore casuale perde sull'E vero; un ramo con sorelle finte (da un altro capitolo a caso) non mostra guadagno.
+    - Invarianti di `buildPlan` e test della chiusura di D-06.
+    - Nessuna delle nuove colonne blocca un rilascio. I loro limiti diventano bloccanti solo con una voce successiva, dopo essere stati misurati sulle basi 1000 e 5000.
+  - **Soglia di rilascio**:
+    - Taratura sulle basi 1000 e 5000.
+    - Giudizio una sola volta sulla base di verifica **2.000.000**, nominata qui e mai eseguita prima: 6 personas di soglia × 50 studenti, 30 giorni, appaiati.
+    - `errSiblings` esce acceso solo se ogni riga è rispettata:
+
+    | Riga | Limite |
+    |---|---|
+    | Differenza media appaiata dell'E vero al giorno 30, acceso meno spento | sotto 0, con l'estremo alto dell'intervallo bootstrap al 95% (2.000 ricampionamenti sugli studenti) sotto 0 |
+    | Personas significativamente peggiori (intervallo al 95% della differenza appaiata tutto sopra 0) | 0 su 6 |
+    | Tutte le righe delle soglie di rilascio esistenti (TEST-PLAN sezione 5, D-49) con l'interruttore acceso | superate |
+    | `eceFirst`, acceso meno spento | al più +0,01 |
+    | AUC entro lo studente, acceso meno spento | almeno −0,01 |
+    | Pendenza della calibrazione, acceso | in 0,8–1,2, o non più lontana da 1 che da spento |
+    | Ramo con sorelle finte, stessa base | nessun guadagno (il suo intervallo arriva a 0 o sopra); altrimenti la soglia è nulla e il Tester indaga |
+
+  - **Se la soglia fallisce**:
+    - Il codice entra con l'interruttore spento.
+    - La tabella va nel report.
+    - La voce si riprende nella v0.9 con la ri-taratura combinata (#15-#17), su una nuova base di verifica nominata prima del run.
+  - **Soglie**: nessuna riga delle soglie esistenti e nessun valore di `LIMITS` cambia.
+  - **Accettazione**:
+    - Il Tester accetta la soglia di rilascio come condizione della decisione stessa. Lo SME accetta la modalità `'w'` e la chiusura di D-06 invariata.
+    - Entrambi confermano i numeri di questa voce nel prossimo report dei test. Fino ad allora è provvisoria e `errSiblings` resta spento.
+- **Motivo**: dai dati di A il cambiamento è plausibile (la maggior parte degli errori in simulazione viene da domande mai sbagliate prima). Tocca però la selezione e l'aggiornamento dell'abilità, quindi esce solo quando un run appaiato su una base nuova mostra che abbassa l'E vero e lascia intatta la calibrazione.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
