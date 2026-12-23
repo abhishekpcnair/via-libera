@@ -709,6 +709,34 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - **La base 4.000.000** è nominata qui, prima del run, come base di verifica per la configurazione finale, perché la 3.000.000 è stata letta prima di togliere il passo.
   - **Secondo risultato, e cosa si trattiene**: senza il passo, la base 5000 non passa la riga bloccante "casi obiettivo della coorte: irraggiungibili mostrati raggiungibili", 1 su 287 (le basi 1000, 1.000.000 e 4.000.000 passano tutte le righe bloccanti). Con un run per commit sull'insieme delle soglie della base 5000: prima dell'estrazione di D-56 0 su 286, con essa 1 su 287, e la regola dello stesso giorno non cambia nulla. L'estrazione con le domande mai viste prima si trattiene quindi: `TUNE.unseenDraw` è spento, e la simulazione del piano e quella libera usano l'estrazione casuale semplice (D-32). `TestRow.fresh` e `missedSubs` si salvano lo stesso, e la regola dello stesso giorno e la scheda "Vera, sulla stessa regola" escono. L'estrazione torna con la voce dello SME sulla prenotazione (voce #9) o con la ri-taratura della v0.9, su una nuova base di verifica.
   - **La base 6.000.000** è nominata qui, prima del run, come base di verifica per questa configurazione finale, perché la 4.000.000 è stata letta con l'estrazione accesa.
+- **Risultati, configurazione finale** (estrazione trattenuta, passo tolto; 50 allievi per persona, tutti gli insiemi, 30 giorni; insieme degli obiettivi 30 per persona):
+
+  | Base | E vero motore vs port | ECE | MAE di E g10-30 | Precisione / richiamo di "non raggiungibile" | Casi chiari mostrati "non raggiungibile" / con ore finite | Quota "al limite" | Prenota: probabilità vera di passare | Righe bloccanti |
+  |---|---|---|---|---|---|---|---|---|
+  | 1000 | 4,902 vs 5,290 | 0,0144 | 0,503 | 0,764 / 0,727 | 0,774 / 0,964 | 0,407 | 0,970 | tutte passano (tempi 603 ms con altri lavori sulla macchina; 282 ms da solo con `STRESS_STRICT=1`) |
+  | 5000 | 4,794 vs 5,178 | 0,0140 | 0,523 | 0,744 / 0,729 | 0,768 / 0,984 | 0,403 | 0,966 | tutte passano |
+  | 1.000.000 | 4,881 vs 5,260 | 0,0156 | 0,526 | 0,747 / 0,733 | 0,764 / 0,981 | 0,398 | 0,966 | tutte passano |
+  | 6.000.000 (verifica) | 4,871 vs 5,245 | 0,0145 | 0,510 | 0,758 / 0,737 | 0,789 / 0,970 | 0,404 | 0,966 | tutte passano |
+
+  La base 1000 dà gli stessi numeri delle soglie di prima della Track E. Solo nel report (D-57): AUC dentro l'allievo da 0,670 a 0,674 contro 0,532-0,535 dell'accuratezza corrente, pendenza di calibrazione da 1,222 a 1,257, `eceFirst` da 0,0081 a 0,0105.
+- **Verdetto su `errSiblings`: resta spento.**
+  - Taratura (appaiata, 300 allievi per base). Come progettato, dopo le simulazioni e dopo la pratica con errori: acceso − spento +0,040 (da +0,034 a +0,046) sulla 1000 e +0,048 (da +0,041 a +0,055) sulla 5000, tutte e 6 le persone peggiori su entrambe. Solo dopo le simulazioni (`errPractice` spento): −0,014 (da −0,020 a −0,008) sulla 1000, −0,003 (da −0,009 a +0,003) sulla 5000. Il run giudicato ha usato la variante solo dopo le simulazioni.
+  - Giudicato sulla base 2.000.000 (solo dopo le simulazioni, appaiato, 300 allievi, una volta sola, con l'estrazione di D-56 ancora accesa):
+
+    | Riga | Valore | Esito |
+    |---|---|---|
+    | Differenza media appaiata dell'E vero al giorno 30, acceso − spento | −0,012 (da −0,019 a −0,005) | passa |
+    | Persone significativamente peggiori | 0 su 6 | passa |
+    | `eceFirst`, acceso − spento | +0,0009 (0,0083 vs 0,0075) | passa |
+    | AUC dentro l'allievo, acceso − spento | +0,0117 (0,6700 vs 0,6583) | passa |
+    | Pendenza di calibrazione da acceso | 1,241 (spento 0,993) | **non passa** |
+    | Ramo con sorelle finte, finto − spento | −0,005 (da −0,012 a +0,002) | passa |
+    | Righe delle soglie di rilascio da acceso | non eseguite, la riga della pendenza non passa già | — |
+
+  - La soglia non passa per la riga della pendenza, e il guadagno è piccolo (0,012 su circa 5 errori) e non regge sulla base 5000. Il codice entra con `errSiblings` spento; l'app tiene la ripetizione. Si riprende nella v0.9 (#15-#17) su una nuova base di verifica.
+  - Per il Tester: senza la ripetizione la pendenza del motore è circa 1,25 su ogni base (tabella sopra). La pendenza vicina a 1 del ramo spento viene dalle risposte ripetute, quindi la riga della pendenza, così com'è scritta, si confronta con quella. Una voce successiva può voler misurare la pendenza senza le modalità di ripasso.
+- **Accettazione**: il Tester e lo SME confermano questi numeri, le due trattenute e il verdetto nel prossimo report dei test. Fino ad allora la voce è provvisoria; i due interruttori restano spenti in ogni caso.
+- **Motivo**: D-55 e D-56 dicono che una parte che muove una riga bloccante si trattiene e i suoi numeri si riportano. Ogni trattenuta è stata trovata con un run per commit, e ogni numero finale viene da una base di verifica nominata prima del suo run.
 
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |

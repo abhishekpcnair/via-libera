@@ -759,6 +759,34 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **Base 4,000,000** is named here, before the run, as the held-out base for the final configuration, because 3,000,000 was read before the step was held out.
   - **Second finding, and what is held**: with the step out, base 5000 fails the blocking row "cohort goal cases: unreachable shown reachable", 1 of 287 (bases 1000, 1,000,000 and 4,000,000 pass every blocking row). Run per commit on the base 5000 gate set: before the D-56 draw 0 of 286, with it 1 of 287, and the same-day rule changes nothing. So the unseen-first mock draw is held: `TUNE.unseenDraw` is off, and the plan's mock and the free mock use the plain random draw (D-32). `TestRow.fresh` and `missedSubs` are still stored, and the same-day rule and the "true on the same rule" card ship. The draw comes back with the SME's booking entry (ruling #9) or the v0.9 re-tune, on a new held-out base.
   - **Base 6,000,000** is named here, before the run, as the held-out base for this final configuration, because 4,000,000 was read with the draw on.
+- **Results, final configuration** (draw held, step out; 50 learners per persona, all sets, 30 days; goal set 30 per persona):
+
+  | Base | True E engine vs port | ECE | E MAE d10-30 | "Not reachable" precision / recall | Clear shown "not reachable" / with finite hours | Tight share | Book: true pass | Blocking rows |
+  |---|---|---|---|---|---|---|---|---|
+  | 1000 | 4.902 vs 5.290 | 0.0144 | 0.503 | 0.764 / 0.727 | 0.774 / 0.964 | 0.407 | 0.970 | all pass (timing 603 ms with other jobs on the machine; 282 ms alone with `STRESS_STRICT=1`) |
+  | 5000 | 4.794 vs 5.178 | 0.0140 | 0.523 | 0.744 / 0.729 | 0.768 / 0.984 | 0.403 | 0.966 | all pass |
+  | 1,000,000 | 4.881 vs 5.260 | 0.0156 | 0.526 | 0.747 / 0.733 | 0.764 / 0.981 | 0.398 | 0.966 | all pass |
+  | 6,000,000 (held out) | 4.871 vs 5.245 | 0.0145 | 0.510 | 0.758 / 0.737 | 0.789 / 0.970 | 0.404 | 0.966 | all pass |
+
+  Base 1000 gives the same gate numbers as before Track E. Report-only (D-57): within-learner AUC 0.670 to 0.674 against 0.532 to 0.535 for running accuracy, calibration slope 1.222 to 1.257, `eceFirst` 0.0081 to 0.0105.
+- **`errSiblings` verdict: stays off.**
+  - Tuning (paired, 300 learners per base). As designed, after mocks and after practice with errors: on − off +0.040 (+0.034 to +0.046) on 1000 and +0.048 (+0.041 to +0.055) on 5000, all 6 personas worse on both. After mocks only (`errPractice` off): −0.014 (−0.020 to −0.008) on 1000, −0.003 (−0.009 to +0.003) on 5000. The judged run used the mock-only variant.
+  - Judged on base 2,000,000 (mock-only, paired, 300 learners, run once, with the D-56 draw still on):
+
+    | Row | Value | Result |
+    |---|---|---|
+    | Mean paired difference in day-30 true E, on − off | −0.012 (−0.019 to −0.005) | pass |
+    | Personas significantly worse | 0 of 6 | pass |
+    | `eceFirst`, on − off | +0.0009 (0.0083 vs 0.0075) | pass |
+    | Within-learner AUC, on − off | +0.0117 (0.6700 vs 0.6583) | pass |
+    | Calibration slope with it on | 1.241 (off 0.993) | **fail** |
+    | Sham arm, sham − off | −0.005 (−0.012 to +0.002) | pass |
+    | Release gate rows with it on | not run, the slope row already fails | — |
+
+  - The gate fails on the slope row, and the gain is small (0.012 of about 5 errors) and does not hold on base 5000. The code merges with `errSiblings` off; the app keeps the re-ask. Revisited in v0.9 (#15 to #17) on a new held-out base.
+  - For the Tester: without the re-ask the engine's slope is about 1.25 on every base (table above). The off arm's slope near 1 comes from the re-asked answers, so the slope row as written compares against that. A later entry may want the slope row measured without review modes.
+- **Acceptance**: the Tester and the SME confirm these numbers, the two holds and the verdict in the next test report. Until then the entry is provisional; both flags stay off either way.
+- **Why**: D-55 and D-56 say that a part which moves a blocking row is held and its numbers are reported. Each hold was found by a run per commit, and each final number comes from a held-out base named before its run.
 
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
