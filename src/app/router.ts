@@ -98,6 +98,22 @@ export function go(path: string, opts: { replace?: boolean } = {}): void {
   }
 }
 
+/** The route the address bar shows now, or null for an unknown hash. */
+export function currentRoute(): RouteName | null {
+  return parse(location.hash)?.name ?? null;
+}
+
+/**
+ * Navigate at the end of an async step, but only while the learner is still on the route the step started from.
+ * A guard or the learner may have moved on while the step waited (a late language pack, a slow disk): a stale step
+ * must never take them back (DEF-43). Returns true when it navigated or was already there.
+ */
+export function goFrom(from: RouteName, path: string, opts: { replace?: boolean } = {}): boolean {
+  if (currentRoute() !== from) return false;
+  go(path, opts);
+  return true;
+}
+
 /** True once the app itself has opened a new page since it loaded, so history.back() stays inside the app. */
 let moved = false;
 export const cameFromApp = (): boolean => moved;

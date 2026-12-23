@@ -167,6 +167,23 @@ describe('Welcome', () => {
     expect(h.api.prefs.set).toHaveBeenCalledWith({ lang: 'it' });
   });
 
+  it('a language pack that loads late does not take the learner back to setup (DEF-43)', async () => {
+    let release = () => {};
+    h.api.prefs.set.mockImplementationOnce(async (patch: Record<string, unknown>) => {
+      Object.assign(h.prefs, patch);
+      // the guard has opened Setup and the learner has started the check before the pack arrives
+      location.hash = '#/check';
+      await new Promise<void>((r) => (release = r));
+      return { ...h.prefs };
+    });
+    render(<Welcome />);
+    fireEvent.click(screen.getByRole('button', { name: /English/ }));
+    await waitFor(() => expect(location.hash).toBe('#/check'));
+    await act(async () => release());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(location.hash).toBe('#/check');
+  });
+
   it('says so when the language cannot be saved', async () => {
     h.api.prefs.set.mockRejectedValueOnce(new Error('quota'));
     render(<Welcome />);

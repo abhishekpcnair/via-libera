@@ -3,7 +3,7 @@
 // Loading (wordmark only) and the content error are handled by the app root before this screen mounts.
 import { useRef, useState, type ChangeEvent } from 'react';
 import { BackupError, type BackupSummary, api } from '../../app/api';
-import { go } from '../../app/router';
+import { goFrom } from '../../app/router';
 import { type Lang, getLang, tIn, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Page } from '../shared/Page';
@@ -32,8 +32,10 @@ export function Welcome() {
     setBusy(lang);
     setFailed(false);
     try {
+      // saving the language already lets the first-run guard open Setup; the help pack may load long after that, by
+      // when the learner can be in the check. Only a learner still on Welcome is moved (DEF-43)
       await api.prefs.set({ lang });
-      go('/setup');
+      goFrom('welcome', '/setup');
     } catch {
       setFailed(true);
       setBusy(null);
@@ -83,7 +85,7 @@ export function Welcome() {
         ...(p.checkState === 'none' ? { checkState: 'partial' as const } : {}),
       });
       closeDialog(dialog.current);
-      go('/today');
+      goFrom('welcome', '/today');
     } catch (err) {
       setRestore({ state: 'error', message: restoreError(err) });
     }
