@@ -6,11 +6,11 @@ import { CHECK_SIZE, tab, watchErrors } from './flows';
 test.use({ viewport: { width: 1024, height: 640 } });
 
 const dialogs = (page: Page) => page.locator('dialog[open]');
-const enlarge = (page: Page) => page.getByRole('button', { name: 'Ingrandisci la figura' }).first();
+const enlarge = (page: Page) => page.locator('main figure:not([data-same-rule] figure)').getByRole('button', { name: 'Ingrandisci la figura' }).first();
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** The statement's own figure: after a wrong answer the "true on the same rule" card (D-56) may show one more below. */
-const statementFig = (page: Page) => page.locator('main figure img').first();
+const statementFig = (page: Page) => page.locator('main figure:not([data-same-rule] figure) img').first();
 
 /** The figure (if any) is whole: above the answers and inside the window. Returns true when there is one. */
 async function figureWhole(page: Page): Promise<boolean> {
