@@ -749,6 +749,13 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
     - Both confirm the numbers of this entry in the next test report. Until then it is provisional, and `errSiblings` stays off.
 - **Why**: the change is plausible from A's data (most mock errors come from items never missed before). It still touches selection and the skill update, so it ships only when a paired run on a fresh base shows that it lowers true E and leaves calibration intact.
 
+### D-58 v0.6 Track E: gate re-run bases and the sibling error review verdict (D-49, D-55, D-56, D-57)
+- **Issue**: Track E changes what the simulator plans and asks: the unseen-first mock draw (D-56), no same-day re-ask (D-56), the re-ask of a mock's missed statements as the simulated learner's step after every mock (D-57: the error-review step runs in both arms), and the paired error-review ablation. D-49 asks for a gate re-run on the tuning seeds and a held-out base whenever the gate numbers can move.
+- **Decision**:
+  - **Held-out base for the v0.6 gate re-run: 3,000,000**, named here before the run and never run before. The re-run also covers bases 1000 and 5000 (tuning) and 1,000,000 (wave 4), full sets, 50 learners per persona.
+  - The D-57 ablation is judged once on base 2,000,000, as D-57 names it.
+  - No gate row or `LIMITS` value changes.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

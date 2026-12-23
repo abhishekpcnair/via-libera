@@ -699,6 +699,13 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
     - Entrambi confermano i numeri di questa voce nel prossimo report dei test. Fino ad allora è provvisoria e `errSiblings` resta spento.
 - **Motivo**: dai dati di A il cambiamento è plausibile (la maggior parte degli errori in simulazione viene da domande mai sbagliate prima). Tocca però la selezione e l'aggiornamento dell'abilità, quindi esce solo quando un run appaiato su una base nuova mostra che abbassa l'E vero e lascia intatta la calibrazione.
 
+### D-58 v0.6 Track E: basi del nuovo run delle soglie e verdetto sul ripasso con domande sorelle (D-49, D-55, D-56, D-57)
+- **Problema**: la Track E cambia quello che il simulatore pianifica e chiede: l'estrazione della simulazione con le domande mai viste prima (D-56), niente ripetizione nello stesso giorno (D-56), la ripetizione delle domande sbagliate di una simulazione come passo dell'allievo simulato dopo ogni simulazione (D-57: il passo di ripasso c'è in entrambi i rami) e l'ablazione appaiata del ripasso degli errori. D-49 chiede un nuovo run delle soglie sui semi di taratura e su una base di verifica ogni volta che i numeri delle soglie possono muoversi.
+- **Decisione**:
+  - **Base di verifica per il nuovo run delle soglie della v0.6: 3.000.000**, nominata qui prima del run e mai usata prima. Il run copre anche le basi 1000 e 5000 (taratura) e 1.000.000 (wave 4), tutti gli insiemi, 50 allievi per persona.
+  - L'ablazione di D-57 si giudica una volta sola sulla base 2.000.000, come la nomina D-57.
+  - Nessuna riga delle soglie e nessun valore di `LIMITS` cambia.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
