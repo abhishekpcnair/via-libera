@@ -310,25 +310,28 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
           <span className={styles.key} aria-hidden="true" />
           {t('review.chart.line')}
         </figcaption>
-        <table className="sr-only">
-          <caption>{t('review.chart.summary', { count: shown.length })}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('review.chart.colDate')}</th>
-              <th scope="col">{t('review.chart.colErrors')}</th>
-              <th scope="col">{t('review.chart.colResult')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((m) => (
-              <tr key={m.id}>
-                <td>{fmtDate(m.day)}</td>
-                <td>{m.errors}</td>
-                <td>{m.errors <= PASS_LINE ? t('review.chart.passed') : t('review.chart.failed')}</td>
+        {/* WCAG 1.4.10: a table ignores width and overflow, so the clip sits on a block around it (320px reflow) */}
+        <div className="sr-only">
+          <table>
+            <caption>{t('review.chart.summary', { count: shown.length })}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('review.chart.colDate')}</th>
+                <th scope="col">{t('review.chart.colErrors')}</th>
+                <th scope="col">{t('review.chart.colResult')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <tr key={m.id}>
+                  <td>{fmtDate(m.day)}</td>
+                  <td>{m.errors}</td>
+                  <td>{m.errors <= PASS_LINE ? t('review.chart.passed') : t('review.chart.failed')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </figure>
     </section>
   );

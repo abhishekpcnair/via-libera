@@ -653,6 +653,8 @@ describe('Progress', () => {
     expect(screen.getByText('Dashed line: 3 errors, the most you can make and still pass.')).toBeTruthy();
     // the drawing is decorative; the table carries the data
     expect(document.querySelector('figure svg')?.getAttribute('aria-hidden')).toBe('true');
+    // WCAG 1.4.10: a table keeps its content width, so it is clipped inside a block, not by its own class
+    expect(table.parentElement?.className).toBe('sr-only');
   });
 
   it('topic bars: weakest first, unpractised last, "6 of 10 right", weight, rules link only where rules exist', async () => {
