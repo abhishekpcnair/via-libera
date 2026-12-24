@@ -8,6 +8,7 @@ import {
   dismissTodayNotice,
   figuresReady,
   getTodayExtras,
+  useOfflineStatus,
   markBackupSaved,
   promptInstall,
   saveBackupFile,
@@ -66,9 +67,12 @@ function stepAction(t: Translator['t'], s: TodayStep): string {
   return s.answered > 0 ? t('common.continue') : t('common.start');
 }
 
-/** "Getting ready to work without internet…" while the offline cache fills, then "Ready…" once. Nothing if it is quick. */
-function useOfflineLine(): 'pending' | 'ready' | null {
-  const [line, setLine] = useState<'pending' | 'ready' | null>(null);
+/**
+ * "Getting ready to work without internet…" while the offline cache fills, then "Ready…" once. Nothing if it is quick.
+ * A failed install says offline use comes later (D-65); never "Ready" when it is not.
+ */
+function useOfflineLine(): 'pending' | 'ready' | 'later' | null {
+  const [line, setLine] = useState<'pending' | 'ready' | 'later' | null>(null);
   useEffect(() => {
     let alive = true;
     let waiting = false;
@@ -77,9 +81,13 @@ function useOfflineLine(): 'pending' | 'ready' | null {
       if (alive) setLine('pending');
     }, 300);
     figuresReady().then(
-      () => {
+      (outcome) => {
         clearTimeout(timer);
         if (!alive || !waiting) return;
+        if (outcome === 'failed') {
+          setLine('later');
+          return;
+        }
         let shown = false;
         try {
           shown = localStorage.getItem(OFFLINE_SHOWN_KEY) === '1';
@@ -224,6 +232,7 @@ export function Today() {
   const [startError, setStartError] = useState<string | null>(null);
   const hint = useCurrentHint();
   const offline = useOfflineLine();
+  const offlineNow = useOfflineStatus();
   const errorRef = useRef<HTMLDivElement>(null);
   const restored = useRestored();
   const path = useRoute().path;
@@ -307,9 +316,12 @@ export function Today() {
   const left = view.steps.filter((s) => s.state !== 'done');
   const showNotice = hint === null && extras !== null;
   const goalFirst = showNotice && extras.notice === 'goal';
+  // while it saves, the count follows the status line, outside it: a count that changes every second is not announced
+  const offlineCount = offline === 'pending' && offlineNow.kind === 'saving' && offlineNow.total > 0 ? offlineNow : null;
   const offlineLine = offline && (
-    <p className={styles.quiet} role="status">
-      {offline === 'pending' ? t('daily.offline.pending') : t('daily.offline.ready')}
+    <p className={styles.quiet}>
+      <span role="status">{t(offline === 'pending' ? 'daily.offline.pending' : offline === 'later' ? 'daily.offline.later' : 'daily.offline.ready')}</span>
+      {offlineCount && <> {t('daily.offline.count', { done: offlineCount.done, total: offlineCount.total })}</>}
     </p>
   );
   const welcome = (

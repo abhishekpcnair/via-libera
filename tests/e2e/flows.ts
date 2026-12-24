@@ -7,7 +7,7 @@ export const REMOTE = !!process.env.PW_BASE_URL;
 /** The app's own origin: the only host the web build may reach (D-27, TEST-PLAN "Allowed hosts"). */
 export const ORIGIN = new URL(process.env.PW_BASE_URL ?? 'http://127.0.0.1:4173/').origin;
 
-/** Waits that depend on the network: "Begin" waits for the figure precache, the service worker fills its cache. */
+/** Waits that depend on the network: the first load of the check, the service worker filling its cache (D-65). */
 export const NET_WAIT = { begin: REMOTE ? 150_000 : 30_000, worker: REMOTE ? 150_000 : 60_000 };
 
 export const CHECK_SIZE = 60;

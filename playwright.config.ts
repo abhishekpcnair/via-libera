@@ -39,8 +39,8 @@ export default defineConfig({
     locale: 'en-GB',
     timezoneId: 'Europe/Rome',
     acceptDownloads: true,
-    // no service worker: each journey reads the build from the server, and "Begin" in the check is not held
-    // back by the figure precache (figuresReady() resolves at once without a worker)
+    // no service worker: each journey reads the build from the server. "Begin" never waits for the precache
+    // (D-65); offline.spec, network.spec, install.spec and figures-load.spec turn the worker on
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

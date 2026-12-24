@@ -42,7 +42,7 @@ const h = vi.hoisted(() => {
       backup: { preview: vi.fn(), restore: vi.fn() },
     },
     getOpenSession: vi.fn(),
-    figuresReady: vi.fn(),
+    offline: { status: { kind: 'none' } as Record<string, unknown> },
     replaceCheckItem: vi.fn(),
     getCheckResult: vi.fn(),
     requestPersistOnce: vi.fn(),
@@ -62,7 +62,7 @@ vi.mock('../../src/app/api', () => {
     api: h.api,
     BackupError,
     getOpenSession: h.getOpenSession,
-    figuresReady: h.figuresReady,
+    useOfflineStatus: () => h.offline.status,
     replaceCheckItem: h.replaceCheckItem,
     getCheckResult: h.getCheckResult,
     requestPersistOnce: h.requestPersistOnce,
@@ -134,7 +134,7 @@ beforeEach(() => {
   Object.assign(h.prefs, DEFAULT_PREFS);
   vi.clearAllMocks();
   h.getOpenSession.mockReturnValue(null);
-  h.figuresReady.mockResolvedValue(undefined);
+  h.offline.status = { kind: 'none' };
   h.api.answer.mockImplementation(okAnswer);
   h.api.finishSession.mockResolvedValue({ id: 'check-1', kind: 'check', answered: 60, correct: 40, errors: 20, passed: null, wrong: [] });
   h.getCheckResult.mockResolvedValue(result());
@@ -295,18 +295,82 @@ describe('Setup', () => {
 // ---------- Check ----------
 
 describe('Check', () => {
-  it('shows the intro first; Begin waits for the figures', async () => {
-    let ready: () => void = () => {};
-    h.figuresReady.mockReturnValue(new Promise<void>((r) => (ready = r)));
+  it('shows the intro first; Begin does not wait for the offline cache (D-65)', () => {
+    h.offline.status = { kind: 'saving', done: 120, total: 458, stalled: false };
     render(<Check />);
     expect(screen.getByText(/60 statements, about 15 to 25 minutes/)).toBeTruthy();
     expect(screen.getByText(/at the exam a blank answer counts as an error/)).toBeTruthy();
     const begin = screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement;
-    expect(begin.disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
-    await act(async () => ready());
     expect(begin.disabled).toBe(false);
-    expect(screen.queryByRole('status')).toBeNull();
+    const bar = screen.getByRole('progressbar', { name: 'Files saved for use without internet' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('120');
+    expect(bar.getAttribute('aria-valuemax')).toBe('458');
+    expect(bar.getAttribute('aria-valuetext')).toBe('120 of 458 files');
+    expect(screen.getByText('Saving the app for use without internet: 120 of 458 files.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('You can begin now: the figures load from the internet.');
+  });
+
+  it('offline progress: slow or stopped, failed, unknown total, ready, and Italian', () => {
+    h.offline.status = { kind: 'saving', done: 30, total: 458, stalled: true };
+    const { rerender } = render(<Check />);
+    expect(screen.getByRole('status').textContent).toBe('Saving is slow or has stopped. You can begin anyway: the figures load from the internet.');
+    expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false);
+
+    h.offline.status = { kind: 'failed' };
+    rerender(<Check />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(
+      'We could not save the app for use without internet. You can begin anyway. We will try again the next time you open the app.',
+    );
+
+    h.offline.status = { kind: 'saving', done: 7, total: 0, stalled: false };
+    rerender(<Check />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+    // no total yet: an empty track, so the fill never jumps back once the total is known
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('0%');
+    expect(screen.getByText('Saving the app for use without internet: 7 files so far.')).toBeTruthy();
+
+    // ready after saving: the bar goes, the same status line says so (READY_SHOW_MS, then nothing)
+    const statusNode = screen.getByRole('status');
+    h.offline.status = { kind: 'ready' };
+    rerender(<Check />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('status')).toBe(statusNode);
+    expect(statusNode.textContent).toBe('Ready to use without internet.');
+
+    act(() => setLang('it'));
+    h.offline.status = { kind: 'saving', done: 120, total: 458, stalled: false };
+    rerender(<Check />);
+    expect(screen.getByRole('progressbar', { name: "File salvati per usare l'app anche senza internet" }).getAttribute('aria-valuetext')).toBe('120 file su 458');
+    expect(screen.getByText("Salviamo l'app per usarla anche senza internet: 120 file su 458.")).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Puoi già cominciare: le figure si caricano da internet.');
+    h.offline.status = { kind: 'failed' };
+    rerender(<Check />);
+    expect(screen.getByRole('status').textContent).toBe(
+      "Non siamo riusciti a salvare l'app per usarla anche senza internet. Puoi cominciare lo stesso. Riproviamo la prossima volta che apri l'app.",
+    );
+  });
+
+  it('offline progress: "ready" stays a few seconds, then the box goes; nothing when it was ready from the start', () => {
+    vi.useFakeTimers();
+    try {
+      h.offline.status = { kind: 'saving', done: 450, total: 458, stalled: false };
+      const { rerender, unmount } = render(<Check />);
+      h.offline.status = { kind: 'ready' };
+      rerender(<Check />);
+      expect(screen.getByRole('status').textContent).toBe('Ready to use without internet.');
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(screen.queryByRole('status')).toBeNull();
+      unmount();
+      render(<Check />);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('records an answer with no verdict, then moves on and focuses the new statement', async () => {
@@ -382,6 +446,34 @@ describe('Check', () => {
     fireEvent.click(screen.getByRole('button', { name: "I don't know" }));
     expect(h.api.answer).toHaveBeenCalledWith(expect.objectContaining({ index: 59, choice: 'N' }));
     await waitFor(() => expect(location.hash).toBe('#/result'));
+  });
+
+  it('holds the answers until the statement figure has loaded, at most FIG_WAIT_MS', () => {
+    vi.useFakeTimers();
+    try {
+      const s = checkSession();
+      s.items[0] = { ...stmt(1), figure: 7 };
+      s.items[1] = { ...stmt(2), figure: 8 };
+      h.getOpenSession.mockReturnValue(s);
+      render(<Check />);
+      const t = screen.getByRole('button', { name: 'VERO' }) as HTMLButtonElement;
+      expect(t.disabled).toBe(true);
+      fireEvent.load(screen.getByRole('img', { name: 'Figure' }));
+      expect((screen.getByRole('button', { name: 'VERO' }) as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.getByText('Frase numero 2')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'VERO' }) as HTMLButtonElement).disabled).toBe(true);
+      // a figure that neither loads nor fails does not lock the check
+      act(() => {
+        vi.advanceTimersByTime(8_000);
+      });
+      expect((screen.getByRole('button', { name: 'VERO' }) as HTMLButtonElement).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('swaps a statement whose figure fails to load, recording nothing', async () => {

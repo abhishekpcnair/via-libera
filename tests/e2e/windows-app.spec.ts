@@ -57,7 +57,8 @@ async function asWindowsApp(page: Page): Promise<void> {
             const n = Number(localStorage.getItem('vl.e2e.rid') ?? '7') + 1;
             localStorage.setItem('vl.e2e.rid', String(n));
             log(`check:${n}`);
-            return { rid: n, currentVersion: '0.6.0', version: c.version ?? '0.6.1', rawJson: {} };
+            // the stub offers a version above any real build, so the M13 rule (only a newer version is offered) never hides it
+            return { rid: n, currentVersion: '0.6.0', version: c.version ?? '9.0.0', rawJson: {} };
           }
           return null;
         }
@@ -126,7 +127,7 @@ test.describe('Windows app screens @full', () => {
     await timedCheck(page);
     await toToday(page);
     await tour(page);
-    // day one: the launch check found 0.6.1, but no notice shows on day one (D-29)
+    // day one: the launch check found 9.0.0, but no notice shows on day one (D-29)
     await expect(page.getByText('A new version is ready.')).toHaveCount(0);
     await shot(page, 'today-day1', 'en');
 
@@ -211,7 +212,7 @@ test.describe('Windows app screens @full', () => {
               checking: 'Checking…',
               latest: 'You have the latest version.',
               offline: 'Could not check. Are you online?',
-              ready: 'Version 0.6.1 is ready.',
+              ready: 'Version 9.0.0 is ready.',
               installing: 'Updating. The app restarts by itself.',
               failed: 'The update did not finish. Your progress is safe. Try again later.',
               version: /^Version \S+$/,
@@ -222,7 +223,7 @@ test.describe('Windows app screens @full', () => {
               checking: 'Controllo in corso…',
               latest: "Hai già l'ultima versione.",
               offline: 'Controllo non riuscito. Sei connesso a internet?',
-              ready: 'La versione 0.6.1 è pronta.',
+              ready: 'La versione 9.0.0 è pronta.',
               installing: "Aggiornamento in corso. L'app si riavvia da sola.",
               failed: "L'aggiornamento non è riuscito. I tuoi progressi sono al sicuro. Riprova più tardi.",
               version: /^Versione \S+$/,
@@ -293,7 +294,7 @@ test.describe('Windows app screens @full', () => {
     await setCtl(page, { check: 'ready', download: 'fail' });
     await page.goto('./#/about');
     await page.reload();
-    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1')); // pressed "Check for updates"
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('9.0.0')); // pressed "Check for updates"
     await install.click();
     await expect(line).toHaveText(UPDATE.failed);
     // About now shows only "Update": the helper takes its line and presses nothing
@@ -306,12 +307,12 @@ test.describe('Windows app screens @full', () => {
     await expect(line).toHaveText(UPDATE.installing);
     await expect.poll(() => bridgeLog(page)).toEqual(['check:8', 'download:8:bad', 'check:9', 'download:9:ok', 'install:9']);
 
-    // a restart the same day (the positive step starts the app again): "Version 0.6.1 is ready." from updateFound,
+    // a restart the same day (the positive step starts the app again): "Version 9.0.0 is ready." from updateFound,
     // no "Check for updates", no new check until "Update"
     await page.reload();
     await expect(card).toBeVisible();
-    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1'));
-    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.readyVersion('0.6.1') });
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('9.0.0'));
+    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.readyVersion('9.0.0') });
     expect(await bridgeLog(page)).toHaveLength(5);
     await install.click();
     await expect(line).toHaveText(UPDATE.installing);

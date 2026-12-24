@@ -36,11 +36,6 @@
   margin-top: var(--s-2);
 }
 
-.preparing {
-  font-size: var(--fs-meta);
-  color: var(--ink-2);
-}
-
 .skeleton {
   height: 320px;
   border-radius: var(--r-3);
