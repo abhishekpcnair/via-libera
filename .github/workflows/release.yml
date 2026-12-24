@@ -341,7 +341,7 @@ jobs:
           $serve = Join-Path $env:RUNNER_TEMP 'serve'
           New-Item -ItemType Directory -Force $serve | Out-Null
           "VL_SERVE=$serve" | Add-Content $env:GITHUB_ENV
-          Start-Process node -ArgumentList 'tests/windows/serve-update.mjs', $serve -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'serve.log') -WindowStyle Hidden
+          ./tests/windows/ps/Ensure-Serve.ps1 -Folder $serve -Log (Join-Path $env:RUNNER_TEMP 'serve.log')
       - name: Install A
         run: |
           $a = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'rehearsal') -Filter "*_$($env:VL_FROM)_x64-setup.exe" | Select-Object -First 1
@@ -349,10 +349,12 @@ jobs:
           ./tests/windows/ps/Assert-Install.ps1 -Version $env:VL_FROM; if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Seed 50 answers in A
         run: |
+          ./tests/windows/ps/Ensure-Serve.ps1 -Folder $env:VL_SERVE -Log (Join-Path $env:RUNNER_TEMP 'serve.log')
           $env:VL_PHASE = 'seed'
           Invoke-Expression $env:PW; if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Negative control (another file's signature)
         run: |
+          ./tests/windows/ps/Ensure-Serve.ps1 -Folder $env:VL_SERVE -Log (Join-Path $env:RUNNER_TEMP 'serve.log')
           $dir = Join-Path $env:RUNNER_TEMP 'rehearsal'
           $b = Get-ChildItem $dir -Filter "*_$($env:VL_TO)_x64-setup.exe" | Select-Object -First 1
           $aSig = Get-Content -Raw (Get-ChildItem $dir -Filter "*_$($env:VL_FROM)_x64-setup.exe.sig" | Select-Object -First 1).FullName
@@ -367,6 +369,7 @@ jobs:
       # updates"), and "Update" asks the endpoint for the new manifest (w5-r2-qa B1)
       - name: The update A to B
         run: |
+          ./tests/windows/ps/Ensure-Serve.ps1 -Folder $env:VL_SERVE -Log (Join-Path $env:RUNNER_TEMP 'serve.log')
           $dir = Join-Path $env:RUNNER_TEMP 'rehearsal'
           $b = Get-ChildItem $dir -Filter "*_$($env:VL_TO)_x64-setup.exe" | Select-Object -First 1
           $bSig = Get-Content -Raw "$($b.FullName).sig"

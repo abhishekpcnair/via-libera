@@ -9,7 +9,7 @@
 // where VL_TO is already releases/latest) or after the negative step, About shows "Update" and no "Check for updates".
 import { appendFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { UPDATE, aboutUpdateLine, aboutVersion, attach, checkForUpdates, eventCount, loadState, progressText, saveState, seedFifty, startApp, stopApp, waitCdp } from './app';
+import { UPDATE, aboutUpdateLine, aboutVersion, attach, checkForUpdates, eventCount, loadState, progressText, saveState, seedFifty, startApp, stopApp, updaterProbe, waitCdp } from './app';
 
 const phase = process.env.VL_PHASE;
 const from = process.env.VL_FROM ?? '';
@@ -35,13 +35,16 @@ test('seed 50 answers and record the count, Progress and the launch check', asyn
   const launch = `${s.button}: ${s.line || '(no line)'}`;
   saveState({ version: from, events, progress, launch });
   summary(`| Launch check after the seed | ${launch} |`);
+  summary(`| Updater answer after the seed | ${await updaterProbe(page)} |`);
 });
 
 test('negative control: a wrong signature ends in "The update did not finish"', async () => {
   test.skip(phase !== 'negative');
   const before = loadState();
   const { page } = await attach();
-  expect(await checkForUpdates(page)).toBe(UPDATE.readyVersion(to));
+  const offered = await checkForUpdates(page);
+  if (offered !== UPDATE.readyVersion(to)) summary(`| Updater answer (negative) | ${await updaterProbe(page)} |`);
+  expect(offered).toBe(UPDATE.readyVersion(to));
   await page.getByRole('button', { name: UPDATE.install, exact: true }).click();
   await expect(page.getByText(UPDATE.failed)).toBeVisible({ timeout: 120_000 });
   expect(await aboutVersion(page)).toBe(from);
@@ -60,6 +63,7 @@ test('the update: About shows the new version, the same 50 answers and Progress'
     const { page } = await attach();
     const line = await checkForUpdates(page);
     summary(`| About before "Update" | ${line} (seed: ${before.launch ?? 'not recorded'}) |`);
+    if (line !== UPDATE.readyVersion(to)) summary(`| Updater answer (positive) | ${await updaterProbe(page)} |`);
     expect(line).toBe(UPDATE.readyVersion(to));
     await page.getByRole('button', { name: UPDATE.install, exact: true }).click();
   }

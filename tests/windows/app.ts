@@ -343,3 +343,22 @@ export interface Seeded {
 }
 export const saveState = (s: Seeded) => writeFileSync(STATE, JSON.stringify(s, null, 2));
 export const loadState = (): Seeded => JSON.parse(readFileSync(STATE, 'utf8')) as Seeded;
+
+/**
+ * The updater's own answer, asked through the plugin directly: About says only "Could not check" for any failure
+ * (the reason is not shown to a learner), so a rehearsal or proof that ends there records why (rc.8: the local endpoint
+ * saw no request at all).
+ */
+export async function updaterProbe(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const t = (window as unknown as { __TAURI_INTERNALS__?: { invoke: (c: string, a?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    if (!t) return 'no Tauri bridge';
+    try {
+      const r = (await t.invoke('plugin:updater|check', {})) as { version?: string } | null;
+      return r ? `update ${r.version ?? '?'} offered` : 'no update';
+    } catch (e) {
+      return `error: ${String(e)}`;
+    }
+  });
+}
+
