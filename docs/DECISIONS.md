@@ -1107,6 +1107,15 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Not changed**: `LIMITS`, the gates and the engine. DEF-07 stays an open S1, and no release tag is given GO while it is open (D-68). The "20000 answers: ms per call" row still needs one run on a quiet machine before main is pushed.
 - **Acceptance**: SME (copy), UX (the moved card, the scroll padding), Tester (held stops, the deterministic `fit.spec`). Provisional until all three accept.
 
+### D-79 Landing w8 on main after v0.6.3: one more renumbering, and the merge with D-65
+- **Issue**: main shipped `v0.6.3` with its own D-65 (the offline cache never holds "Begin"), while `w8/integrate` had used D-65 to D-77. Both sides changed the Check intro, the Windows-app e2e stub and its Italian copy.
+- **Decision**:
+  - **Renumbering**: main's D-65 keeps its number (it is released). The branch decisions D-65 to D-77 move up by 1, to D-66 to D-78 (D-65→D-66, D-66→D-67, D-67→D-68, D-68→D-69, D-69→D-70, D-70→D-71, D-71→D-72, D-72→D-73, D-73→D-74, D-74→D-75, D-75→D-76, D-76→D-77, D-77→D-78), in EN and IT, UI-SPEC, stories, reviews, test reports, tests and code comments. The renumbering line of D-77 keeps its own old map, as a record. Lines from main were not touched.
+  - **Check intro**: main's D-65 replaces the held "Begin" (no `aria-disabled`, no "Preparo le figure…" line; the offline bar instead). The single "Back" link to Setup before "Begin" (D-73) stays; UI-SPEC 5.3 carries both.
+  - **Windows-app e2e stub**: the branch's offer of the build's own version plus one patch (D-77) is kept over main's fixed 9.0.0; both solve the same "only a newer version is offered" rule. The Italian offline line is the branch's SME wording ("C'è la connessione a internet?").
+  - No change to `LIMITS`, the gates or the engine.
+- **Acceptance**: Tester (renumber map, the merged Check tests), UX (the intro with the bar and the Back link). Provisional until both accept.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

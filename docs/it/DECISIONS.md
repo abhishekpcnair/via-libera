@@ -1057,6 +1057,15 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Non cambia**: `LIMITS`, le soglie e il motore. DEF-07 resta un S1 aperto, e nessun tag di rilascio ha il via finché è aperto (D-68). La riga "20000 answers: ms per call" va ancora misurata una volta su una macchina scarica prima di fare push su main.
 - **Accettazione**: SME (testi), UX (la scheda spostata, i margini di scorrimento), Tester (tappe tenute, `fit.spec` deterministico). Provvisoria finché non accettano tutti e tre.
 
+### D-79 Arrivo di w8 su main dopo la v0.6.3: un'altra rinumerazione e l'unione con D-65
+- **Problema**: main ha pubblicato la `v0.6.3` con una sua D-65 (la copia offline non blocca mai "Begin"), mentre `w8/integrate` usava da D-65 a D-77. Entrambi i lati avevano cambiato l'introduzione del test iniziale, lo stub e2e dell'app Windows e il suo testo italiano.
+- **Decisione**:
+  - **Rinumerazione**: la D-65 di main tiene il suo numero (è pubblicata). Le decisioni del branch, da D-65 a D-77, salgono di 1 e diventano da D-66 a D-78 (D-65→D-66, D-66→D-67, D-67→D-68, D-68→D-69, D-69→D-70, D-70→D-71, D-71→D-72, D-72→D-73, D-73→D-74, D-74→D-75, D-75→D-76, D-76→D-77, D-77→D-78), in EN e IT, UI-SPEC, storie, revisioni, rapporti di test, test e commenti nel codice. La riga di rinumerazione della D-77 tiene la sua mappa di allora, come traccia. Le righe di main non sono state toccate.
+  - **Introduzione del test**: la D-65 di main sostituisce "Begin" bloccato (niente `aria-disabled`, niente riga "Preparo le figure…"; al suo posto la barra offline). Resta l'unico link "Indietro" verso la configurazione prima di "Begin" (D-73); UI-SPEC 5.3 riporta entrambi.
+  - **Stub e2e dell'app Windows**: resta l'offerta del branch, la versione della build più una patch (D-77), al posto del 9.0.0 fisso di main; risolvono la stessa regola "si offre solo una versione più nuova". La riga italiana offline è quella dell'SME del branch ("C'è la connessione a internet?").
+  - Nessun cambio a `LIMITS`, ai gate o al motore.
+- **Accettazione**: Tester (mappa di rinumerazione, test del test iniziale uniti), UX (l'introduzione con la barra e il link Indietro). Provvisoria finché entrambi non accettano.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
