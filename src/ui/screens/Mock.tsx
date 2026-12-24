@@ -90,6 +90,20 @@ export function Mock() {
     return open ? { name: 'run', s: open } : { name: 'confirm' };
   });
   const [ranOut] = useState(() => phase.name === 'confirm' && takeRanOut());
+  // early in the route (the "All topics" stop not reached yet), a fail is likely: say so before the start (G1)
+  const [early, setEarly] = useState(false);
+  const confirming = phase.name === 'confirm';
+  useEffect(() => {
+    if (!confirming) return;
+    let alive = true;
+    api.getProgress().then(
+      (p) => alive && setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done')),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [confirming]);
 
   const start = async () => {
     setPhase({ name: 'starting' });
@@ -118,6 +132,9 @@ export function Mock() {
             </p>
           )}
           <p>{t('mock.confirmBody')}</p>
+          {/* "no help" in plain words: in English it also means no English meanings (G1) */}
+          <p className={styles.small}>{t('mock.noHelp')}</p>
+          {early && <p data-testid="mock-early">{t('mock.early')}</p>}
           <div className={styles.actions}>
             <Button variant="filled" onClick={() => void start()}>
               {t('mock.start')}

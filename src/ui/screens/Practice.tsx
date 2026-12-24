@@ -1,7 +1,7 @@
 // UI-SPEC 5.6 Practice tab: practise outside the plan. Three cards: "What the coach suggests" (the one filled
 // button: the next step of today's plan, or a mixed block when the day is done), "Choose a topic" and "Full mock exam".
 import { useEffect, useState } from 'react';
-import { api, chapterList, type TodayStep } from '../../app/api';
+import { api, chapterList, getOpenSession, type TodayStep } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
@@ -71,6 +71,13 @@ export function Practice() {
 
   const suggested = () => run(coachNext);
 
+  // a mock left open (G1 U-07): its card says so and goes back to it, with the minutes left, as Today does
+  const [openMock] = useState(() => {
+    const m = getOpenSession('mock');
+    const left = m?.deadline != null ? m.deadline - Date.now() : null;
+    return left !== null && left > 0 ? Math.max(1, Math.ceil(left / 60_000)) : null;
+  });
+
   return (
     <Page title="nav.practice">
       <div className={styles.stack}>
@@ -124,10 +131,10 @@ export function Practice() {
         <Card aria-labelledby="practice-mock" className={styles.split}>
           <div className={styles.text}>
             <h2 id="practice-mock">{t('practice.mock')}</h2>
-            <p className={styles.lead}>{t('mock.confirmBody')}</p>
+            <p className={styles.lead}>{openMock !== null ? t('practice.mockOpen') : t('mock.confirmBody')}</p>
           </div>
           <Button variant="outlined" disabled={busy} onClick={() => go('/mock')}>
-            {t('practice.mockStart')}
+            {openMock !== null ? t('daily.continueMock', { count: openMock }) : t('practice.mockStart')}
           </Button>
         </Card>
       </div>

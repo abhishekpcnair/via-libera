@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     startSession: vi.fn(),
     answer: vi.fn(),
     finishSession: vi.fn(),
+    getProgress: vi.fn(() => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 })),
     prefs: { get: () => ({ keys: true }) },
   },
   getOpenSession: vi.fn(),
@@ -96,6 +97,21 @@ describe('Mock: confirm', () => {
     expect(screen.getByText('30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start the mock' })).toBeTruthy();
     expect(h.api.startSession).not.toHaveBeenCalled();
+  });
+
+  it('says what "no help" means, and that it is early before the All topics stop (G1)', async () => {
+    h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'now', progress: 0.2, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 1 });
+    render(<Mock />);
+    expect(screen.getByText(/^No help means no English meanings/)).toBeTruthy();
+    expect(await screen.findByTestId('mock-early')).toBeTruthy();
+  });
+
+  it('has no early line once All topics is reached', async () => {
+    h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'done', progress: 1, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 9 });
+    render(<Mock />);
+    await waitFor(() => expect(h.api.getProgress).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByTestId('mock-early')).toBeNull();
   });
 
   it('starts a free mock and shows statement 1, the timer and 30 named dots', async () => {
