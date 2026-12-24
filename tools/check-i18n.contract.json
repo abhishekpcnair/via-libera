@@ -1,6 +1,12 @@
 {
   "about": "Keys added by the copy group ahead of the screens that show them. Key: where it goes. Remove a key once src/ uses it.",
   "keys": {
-    "review.mistakes.newTagLegend": "Mistakes: legend under the list when a row has the New to you tag"
+    "review.mistakes.newTagLegend": "Mistakes: legend under the list when a row has the New to you tag",
+    "first-run.result.checkScore": "Result: next to the headline number; count = wrong answers in the check, total = statements answered",
+    "first-run.result.start": "Result: the line next to the number",
+    "first-run.result.estimate": "Result: moved up, right under the headline (first-run.result.estimates can then go)",
+    "first-run.result.mockMeans": "Result: one line before or after the aim line, the first time 'simulazioni' is used",
+    "first-run.result.goalNoDateEarliest": "Result: optional secondary line under goalNoDate (or leave it out)",
+    "review.goal.noDateGuessEarliest": "Progress goal card: optional secondary line under noDateGuess, same as on Result"
   }
 }

@@ -57,7 +57,7 @@ const src = walk(join(ROOT, 'src'))
 // Key contract (v0.9 RC copy group): keys added ahead of the screens that will show them. Each one is listed with the
 // group that wires it; it is not reported as unused while listed. Once a key is used in src/, remove it from the list.
 const CONTRACT = JSON.parse(readFileSync(join(ROOT, 'tools', 'check-i18n.contract.json'), 'utf8')).keys;
-for (const k of Object.keys(CONTRACT)) if (!(k in files.en)) errors.push(`${k}: in check-i18n.contract.json, missing in en.json`);
+for (const k of Object.keys(CONTRACT)) if (!(k in files.en) && !(`${k}_other` in files.en)) errors.push(`${k}: in check-i18n.contract.json, missing in en.json`);
 const used = (base) => src.includes(`'${base}'`) || src.includes(`"${base}"`) || src.includes(`\`${base}\``);
 const notes = [];
 for (const k of Object.keys(files.en)) {
