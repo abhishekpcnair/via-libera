@@ -14,6 +14,14 @@
     "first-run.setup.checkNote": "Setup: line above the Start the check button",
     "first-run.check.notExam": "Check intro: first line",
     "first-run.check.italian": "Check intro (English UI only) and the Welcome English card",
-    "first-run.check.again": "Check intro: optional line for people trying the exam again"
+    "first-run.check.again": "Check intro: optional line for people trying the exam again",
+    "first-run.restore.intro": "G3: Welcome restore dialog, first line",
+    "first-run.restore.file": "G3: Welcome restore dialog, file field label",
+    "first-run.restore.reading": "G3: Welcome restore dialog, while the file is read",
+    "first-run.restore.answers": "G3: Welcome restore dialog summary, replaces first-run.restore.summary (plural, date with article)",
+    "first-run.restore.answersNoDate": "G3: Welcome restore dialog summary without a date, replaces first-run.restore.summaryNoDate",
+    "first-run.restore.restoring": "G3: Welcome restore dialog, while restoring",
+    "first-run.restore.done": "G3: Welcome restore dialog, after a restore",
+    "first-run.restore.empty": "G3: Welcome restore dialog, a copy with no answers"
   }
 }
