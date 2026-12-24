@@ -60,10 +60,16 @@ export function errorsRange(mid: number, dist: number[]): { mid: number; lo: num
   return { mid: m, lo: Math.min(countQuantile(dist, 0.1), m), hi: Math.max(countQuantile(dist, 0.9), m) };
 }
 
-/** The pass chance as "about n of 10 mocks", with its range; integers, lo <= n <= hi. */
+/** The shown pass count stays within 1 to 9 of 10: "10 of 10" reads as a certainty and "0 of 10" as hopeless (D-71).
+ *  The screen says "9 or more" at the top and "1 or fewer" at the bottom. */
+export const PASS_MIN = 1;
+export const PASS_MAX = 9;
+const clampPass = (x: number) => Math.min(PASS_MAX, Math.max(PASS_MIN, x));
+
+/** The pass chance as "about n of 10 mocks", with its range; integers, 1 <= lo <= n <= hi <= 9 (D-71). */
 export function passOf10(pass: number, lo = pass, hi = pass): { n: number; lo: number; hi: number } {
-  const n = Math.round(10 * pass);
-  return { n, lo: Math.min(n, Math.round(10 * lo)), hi: Math.max(n, Math.round(10 * hi)) };
+  const n = clampPass(Math.round(10 * pass));
+  return { n, lo: Math.min(n, clampPass(Math.round(10 * lo))), hi: Math.max(n, clampPass(Math.round(10 * hi))) };
 }
 
 /** A chance right (0 to 1) and its range as whole numbers out of 10, lo <= mid <= hi. */

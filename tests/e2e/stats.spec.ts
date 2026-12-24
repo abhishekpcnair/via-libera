@@ -107,8 +107,8 @@ for (const lang of ['en', 'it'] as const) {
     const errors = watchErrors(page);
     await restoreSeed(page, lang, info.outputDir);
     const W = lang === 'en'
-      ? { progress: 'Progress', stats: 'Stats', link: 'How the app works this out', topics: 'Topics and rules', table: 'Show as a table', pass: /^Out of 10 mocks today, you would pass about \d+/, mid: /^About \d+ errors? in a mock$/ }
-      : { progress: 'Progressi', stats: 'Statistiche', link: "Come lo calcola l'app", topics: 'Argomenti e regole', table: 'Mostra come tabella', pass: /^Su 10 simulazioni oggi, ne supereresti circa \d+/, mid: /^Circa \d+ errori? in una simulazione$/ };
+      ? { progress: 'Progress', stats: 'Stats', link: 'How the app works this out', topics: 'Topics and rules', table: 'Show as a table', pass: /^Out of 10 mocks today, you would pass (about \d+|9 or more|1 or fewer)/, mid: /^About \d+ errors? in a mock$/ }
+      : { progress: 'Progressi', stats: 'Statistiche', link: "Come lo calcola l'app", topics: 'Argomenti e regole', table: 'Mostra come tabella', pass: /^Su 10 simulazioni oggi, ne supereresti (circa \d+|9 o più|1 o meno)/, mid: /^Circa \d+ errori? in una simulazione$/ };
 
     // Progress: the sub-tabs, and the link under the topic bars focuses "Topics and rules" on Stats
     await page.getByRole('navigation').first().getByRole('link', { name: W.progress, exact: true }).click();

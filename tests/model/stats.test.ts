@@ -55,8 +55,22 @@ describe('the exam card numbers', () => {
   });
   it('pass chance as about n of 10, integers, lo <= n <= hi', () => {
     expect(passOf10(0.64, 0.41, 0.83)).toEqual({ n: 6, lo: 4, hi: 8 });
-    expect(passOf10(0.97)).toEqual({ n: 10, lo: 10, hi: 10 });
     expect(passOf10(0.5, 0.6, 0.4)).toEqual({ n: 5, lo: 5, hi: 5 });
+  });
+  it('the shown pass count stays within 1 to 9 (D-71): never "10 of 10" nor "0 of 10"', () => {
+    expect(passOf10(0.97)).toEqual({ n: 9, lo: 9, hi: 9 });
+    expect(passOf10(1, 0.9, 1)).toEqual({ n: 9, lo: 9, hi: 9 });
+    expect(passOf10(0.92, 0.7, 0.99)).toEqual({ n: 9, lo: 7, hi: 9 });
+    expect(passOf10(0.02)).toEqual({ n: 1, lo: 1, hi: 1 });
+    expect(passOf10(0, 0, 0.3)).toEqual({ n: 1, lo: 1, hi: 3 });
+    expect(passOf10(0.5, 0, 1)).toEqual({ n: 5, lo: 1, hi: 9 });
+    for (let p = 0; p <= 1; p += 0.01) {
+      const r = passOf10(p, Math.max(0, p - 0.2), Math.min(1, p + 0.2));
+      expect(r.lo).toBeGreaterThanOrEqual(1);
+      expect(r.hi).toBeLessThanOrEqual(9);
+      expect(r.lo).toBeLessThanOrEqual(r.n);
+      expect(r.n).toBeLessThanOrEqual(r.hi);
+    }
   });
   it('out of 10 with its range, no decimals', () => {
     const r = of10(0.734, 0.61, 0.86);

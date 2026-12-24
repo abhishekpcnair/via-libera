@@ -3,6 +3,7 @@
 // the pass chance is "about n of 10 mocks" only (UI-SPEC 9 as amended by D-68). No filled button but the empty state's.
 import { useEffect, useRef } from 'react';
 import { getStats } from '../../app/stats';
+import { PASS_MAX, PASS_MIN } from '../../model/stats';
 import type { HowSure, StatsChapter, StatsPlanRow, StatsView } from '../../app/statsView';
 import { STATS_TOPICS_PATH, go, useRoute } from '../../app/router';
 import { type Key, type Translator, useT } from '../../i18n/t';
@@ -56,6 +57,14 @@ const range = (t: Translator['t'], lo: number, hi: number) => (lo === hi ? Strin
 
 // ---------- S2 ----------
 
+/** "About n of 10 mocks"; at the clamped ends (D-71) "9 or more" and "1 or fewer", never "10" or "0". */
+function passLine(t: Translator['t'], p: StatsView['today']): string {
+  const { pass: n, passLo: lo, passHi: hi } = p;
+  if (n >= PASS_MAX && hi >= PASS_MAX) return lo >= PASS_MAX ? t('stats.exam.passTopOne') : t('stats.exam.passTop', { lo });
+  if (n <= PASS_MIN && lo <= PASS_MIN) return hi <= PASS_MIN ? t('stats.exam.passBottomOne') : t('stats.exam.passBottom', { hi });
+  return lo === hi ? t('stats.exam.passOne', { n }) : t('stats.exam.pass', { n, lo, hi });
+}
+
 function ExamCard({ v }: { v: StatsView }) {
   const { t, fmtDate } = useT();
   const s = v.series;
@@ -68,13 +77,8 @@ function ExamCard({ v }: { v: StatsView }) {
       {v.firstEstimate && <p className={styles.tag}>{t('stats.exam.first')}</p>}
       <p className={styles.big}>{t('stats.exam.mid', { count: v.today.mid })}</p>
       <p>{t('stats.exam.range', { lo: v.today.lo, hi: v.today.hi })}</p>
-      <p>
-        {v.today.passLo === v.today.passHi
-          ? t('stats.exam.passOne', { n: v.today.pass })
-          : t('stats.exam.pass', { n: v.today.pass, lo: v.today.passLo, hi: v.today.passHi })}
-      </p>
+      <p data-testid="stats-pass">{passLine(t, v.today)}</p>
       <p className={styles.meta}>{t('stats.exam.luck')}</p>
-      <p className={styles.meta}>{t('stats.exam.held')}</p>
       {v.firstEstimate && <p className={styles.meta}>{t('stats.exam.firstBody', { n: v.firstAnswers })}</p>}
       <ChartFrame
         title={t('stats.exam.chart')}
