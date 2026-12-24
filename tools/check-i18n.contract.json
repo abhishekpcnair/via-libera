@@ -22,6 +22,11 @@
     "first-run.restore.answersNoDate": "G3: Welcome restore dialog summary without a date, replaces first-run.restore.summaryNoDate",
     "first-run.restore.restoring": "G3: Welcome restore dialog, while restoring",
     "first-run.restore.done": "G3: Welcome restore dialog, after a restore",
-    "first-run.restore.empty": "G3: Welcome restore dialog, a copy with no answers"
+    "first-run.restore.empty": "G3: Welcome restore dialog, a copy with no answers",
+    "sameRule.answer": "Practice: same-rule card, under the statement",
+    "daily.session.endErrors": "Practice: end card, under the done/correct line, when the session had errors (count = wrong answers)",
+    "word.trapExplain": "Practice word sheet and Words: shown once, the first time a trap word is opened",
+    "daily.session.words": "Practice: session label (bar and document title) when the session was started from Review words",
+    "reason.words": "Practice: reason line of a Review words session (reason.* keys are built at run time)"
   }
 }
