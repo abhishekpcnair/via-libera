@@ -4,12 +4,14 @@
 // Layout (D-51): the helper sits directly under the move button, never under both buttons, and "Keep my plan" shares
 // the helper's row, so the card is one row shorter. `compact` (Today) uses 16px padding and 8px gaps, so the step's
 // "Start" stays in view under the card at 1024x640 in both languages, and the state word leads the sentence.
+// The state is the facade's one verdict (D-67, U-02); on the first day the state carries "First estimate" (U-03), and
+// the one-line reason follows the sentence (U-04).
 import { type ReactNode, useState } from 'react';
 import { api, keepGoalPlan, type GoalStatus } from '../../app/api';
 import { type Translator } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
-import { GoalState } from '../shared/GoalState';
+import { GoalReasonLine, GoalState } from '../shared/GoalState';
 import styles from './GoalCard.module.css';
 
 /** The goal sentence of a set date: on track, tight (D-49) or not reachable. Null for the other kinds. */
@@ -60,14 +62,15 @@ export function GoalCard({
       {compact ? (
         // Today: the state word leads the sentence on its own line of text, one row less (D-51)
         <p>
-          <GoalState kind={goal.kind} inline /> <span>{dateSentence(t, fmtDate, goal)}</span>
+          <GoalState kind={goal.kind} inline firstEstimate={goal.firstEstimate} /> <span>{dateSentence(t, fmtDate, goal)}</span>
         </p>
       ) : (
         <>
-          <GoalState kind={goal.kind} />
+          <GoalState kind={goal.kind} firstEstimate={goal.firstEstimate} />
           <p>{dateSentence(t, fmtDate, goal)}</p>
         </>
       )}
+      <GoalReasonLine reason={goal.reasonKey} />
       {extra}
       <div className={styles.actions}>
         {goal.needMinutes !== null && (

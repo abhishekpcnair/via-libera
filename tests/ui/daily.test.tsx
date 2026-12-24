@@ -383,6 +383,18 @@ describe('Today', () => {
     expect(screen.getByRole('button', { name: 'Start' }).className).not.toMatch(/filled/);
   });
 
+  it('the goal card on Today gives the one-line reason under its sentence (U-04)', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(
+      extras({ notice: 'goal', goal: goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 60, moveTo: '2027-04-02', reasonKey: 'gaps' }) }),
+    );
+    render(<Today />);
+    await flush();
+    const card = screen.getByTestId('notice-goal');
+    expect(within(card).getByText('Days without study lower your pace, so the date moves later.')).toBeTruthy();
+    expect(card.querySelectorAll('[data-goal-state]')).toHaveLength(1);
+  });
+
   it('after a mock done today: one quiet line about its mistakes', async () => {
     m.getToday.mockResolvedValue(todayView([step({ id: 'mk', kind: 'mock', reason: 'mock', topic: null, size: 30, state: 'done' }), step({ id: 's2' })]));
     render(<Today />);

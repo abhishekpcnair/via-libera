@@ -499,6 +499,24 @@ describe('Result', () => {
     expect(screen.queryByText(/In the check:/)).toBeNull();
   });
 
+  it('labels the first day\'s goal "First estimate", gives the reason in one line, and no earliest day before a passed mock (U-03, U-04)', async () => {
+    h.getCheckResult.mockResolvedValue(
+      result({ firstEstimate: true, earliest: false, reasonKey: 'studyDays', goal: { kind: 'noDate', from: '2027-04-14', to: '2027-04-14' } }),
+    );
+    render(<Result />);
+    expect(await screen.findByText('First estimate')).toBeTruthy();
+    expect(screen.getByText(`At 30 minutes a day, a date from ${fmtDate('2027-04-14', 'en')} on looks reachable today. This narrows as you study.`)).toBeTruthy();
+    expect(screen.getByText('Fewer than 5 days of study so far, so this is still a wide guess.')).toBeTruthy();
+    cleanup();
+    // with a date: the one state line carries the tag; no reason, no line
+    h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, reasonKey: null, goal: { kind: 'tight', date: '2027-03-01' } }));
+    render(<Result />);
+    const state = (await screen.findByText('Tight')).closest('[data-goal-state]')!;
+    expect(state.getAttribute('data-goal-state')).toBe('tight');
+    expect(within(state as HTMLElement).getByText('First estimate')).toBeTruthy();
+    expect(document.querySelector('[data-goal-reason]')).toBeNull();
+  });
+
   it('shows one number when the range is narrow, and "more than 10" above 10', async () => {
     h.getCheckResult.mockResolvedValue(result({ errors: { mid: 7, lo: 6, hi: 8 } }));
     render(<Result />);

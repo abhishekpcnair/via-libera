@@ -18,3 +18,22 @@
   margin-right: var(--s-1);
   white-space: nowrap;
 }
+
+/* "First estimate" (U-03): a "check this" tag in words, after the state word */
+.first {
+  display: inline-block;
+  padding: 0 var(--s-2);
+  background: var(--giallo-w);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+/* the one-line reason under the goal sentence (U-04) */
+.reason {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}

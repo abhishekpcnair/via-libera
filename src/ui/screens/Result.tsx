@@ -10,7 +10,7 @@ import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
-import { GoalState, type GoalStateKind } from '../shared/GoalState';
+import { FirstEstimateTag, GoalReasonLine, GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
 import { useDelayed } from './useDelayed';
 import styles from './Result.module.css';
@@ -126,7 +126,10 @@ export function Result() {
 
   const goal =
     r.goal.kind === 'noDate'
-      ? t('first-run.result.goalNoDate', { minutes: r.minutes, from: unbroken(fmtDate(r.goal.from)), to: unbroken(fmtDate(r.goal.to)) })
+      ? // D-67: no earliest day before a passed mock, so the window gives its end only
+        r.earliest === false || r.goal.from === r.goal.to
+        ? t('first-run.result.goalNoDateBy', { minutes: r.minutes, to: unbroken(fmtDate(r.goal.to)) })
+        : t('first-run.result.goalNoDate', { minutes: r.minutes, from: unbroken(fmtDate(r.goal.from)), to: unbroken(fmtDate(r.goal.to)) })
       : r.goal.kind === 'reachable'
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'
@@ -183,8 +186,18 @@ export function Result() {
         <Card aria-labelledby="result-hours">
           <h2 id="result-hours">{t('first-run.result.hoursTitle')}</h2>
           <p>{t(guess ? 'first-run.result.hoursGuess' : 'first-run.result.hours', { lo: r.hours.lo, hi: r.hours.hi })}</p>
-          {goalState && <GoalState kind={goalState} />}
+          {/* the one verdict (D-67); "First estimate" on the first day (U-03), with or without a state line */}
+          {goalState ? (
+            <GoalState kind={goalState} firstEstimate={r.firstEstimate} />
+          ) : (
+            r.firstEstimate && (
+              <p>
+                <FirstEstimateTag />
+              </p>
+            )
+          )}
           <p>{goal}</p>
+          <GoalReasonLine reason={r.reasonKey} />
           {/* tight or not reachable: no card here (UI-SPEC 5.4), but one text link to the options on Progress (D-51) */}
           {(r.goal.kind === 'tight' || r.goal.kind === 'hard') && (
             <p>

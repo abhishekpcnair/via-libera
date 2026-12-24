@@ -186,6 +186,9 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - Nessun titolo con la percentuale di probabilità di superare l'esame, da nessuna parte.
 
 ### 5.11 Avviso sull'obiettivo (scheda in Oggi e in Progressi; mai nelle Impostazioni, mai nel primo Risultato)
+- **Un solo verdetto** (D-67, U-02): Risultato, scheda di Oggi e Progressi mostrano l'unico stato che il facade dà per la giornata; nessuna schermata lo calcola da sé.
+- **Prima stima** (U-03): il primo giorno la riga di stato (o, senza data, la frase sull'obiettivo) porta l'etichetta "First estimate" / "Prima stima", parole su `--giallo-w`. Prima di una simulazione superata la frase senza data non ha un giorno più vicino: "Con 30 minuti al giorno, oggi una data dal 2 aprile in poi sembra raggiungibile. La stima si restringe man mano che studi."
+- **Riga del motivo** (U-04, D-64): una riga discreta sotto la frase quando il facade dà un motivo. `studyDays`: "Finora meno di 5 giorni di studio: per questo la stima è ancora ampia." `gaps`: "I giorni senza studio abbassano il tuo ritmo, così la data si sposta più avanti." `margin`: "La data tiene un margine di sicurezza, per non arrivare all'esame al limite." Testi da confermare dall'SME. Nel Risultato e nella scheda dell'obiettivo (Oggi, Progressi).
 - `--giallo-w`. "At 30 minutes a day you will not be ready by 12 March."
 - Uno o due pulsanti, di pari peso:
   - "Study 50 minutes a day" / "Studia 50 minuti al giorno": solo quando il nuovo totale è 120 o meno. Cambia i minuti.
