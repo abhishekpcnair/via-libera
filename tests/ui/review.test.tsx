@@ -38,7 +38,7 @@ vi.mock('../../src/app/api', () => ({
 vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
 
 import { fmtDate, setLang } from '../../src/i18n/t';
-import { Mistakes, MISTAKES_PAGE } from '../../src/ui/screens/Mistakes';
+import { Mistakes, MISTAKES_PAGE, TOPIC_ROWS } from '../../src/ui/screens/Mistakes';
 import { Progress } from '../../src/ui/screens/Progress';
 import { Words } from '../../src/ui/screens/Words';
 
@@ -244,11 +244,55 @@ describe('Mistakes', () => {
     expect(sk.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
   });
 
+  it('a topic shows 3 rows, then "Show all N in this topic" opens and folds it again', async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => row(`t${i}`, 4));
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows }] });
+    render(<Mistakes />);
+    await screen.findByText('Frase t0');
+    const listed = () => screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase')).length;
+    expect(listed()).toBe(TOPIC_ROWS);
+    const all = screen.getByRole('button', { name: 'Show all 7 in this topic' });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(all);
+    expect(listed()).toBe(7);
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fewer);
+    expect(listed()).toBe(TOPIC_ROWS);
+  });
+
+  it('every row opens to the whole statement, the official answer, the Why and the meaning', async () => {
+    const r = { ...row('q1', 4), answerTrue: false, why: 'Perché il segnale vieta la svolta.', meaning: 'The sign allows the turn.' };
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [r, row('q2', 4)] }] });
+    render(<Mistakes />);
+    const open = (await screen.findAllByRole('button', { name: 'Show the answer and why' }))[0]!;
+    // every row has the control, not only the rows whose text is cut
+    expect(screen.getAllByRole('button', { name: 'Show the answer and why' })).toHaveLength(2);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('The answer is FALSO.')).toBeNull();
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('The answer is FALSO.')).toBeTruthy();
+    expect(screen.getByText('Perché il segnale vieta la svolta.')).toBeTruthy();
+    expect(screen.getByText('The sign allows the turn.')).toBeTruthy();
+  });
+
+  it('explains "New to you" once, and the figure button is told apart by its statement', async () => {
+    const f = row('q9', 4, { isNew: true });
+    h.getMistakes.mockResolvedValue(mistakes({ groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [{ ...f, item: { ...f.item, figure: 12 } }] }] }));
+    render(<Mistakes />);
+    expect(await screen.findByText('"New to you" marks a statement you answered "I don\'t know" in the check.')).toBeTruthy();
+    const thumb = screen.getByRole('button', { name: 'Enlarge the figure' });
+    expect(document.getElementById(thumb.getAttribute('aria-describedby')!)?.textContent).toBe('Frase q9');
+    expect(thumb.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+
   it('pages lists over 200 rows', async () => {
     const rows = Array.from({ length: MISTAKES_PAGE + 5 }, (_, i) => row(`r${i}`, 4));
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
     render(<Mistakes />);
     await screen.findByText('Frase r0');
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${MISTAKES_PAGE + 5} in this topic` }));
     expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase'))).toHaveLength(MISTAKES_PAGE);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText(`Frase r${MISTAKES_PAGE + 4}`)).toBeTruthy();
