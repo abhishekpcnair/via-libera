@@ -74,7 +74,7 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 ### S4 "Topics and rules" / "Argomenti e regole"
 
-- Lead: "Topics that cost you the most errors in the exam come first: how often you miss them, times how many questions they have." / "Prima gli argomenti che ti costano più errori all'esame: quante volte li sbagli, per quante domande hanno."
+- Lead: "Topics that cost you the most errors in the exam come first: how often you miss them, and how many exam questions each has." / "Prima gli argomenti che ti costano più errori all'esame: conta quanto spesso li sbagli e quante domande escono su ognuno." (D-77)
 - One row per chapter (`ChapterName`, fix-5, marks the Italian part with `lang="it"`): a range bar 0 to 10 with a dot for the likely right answers out of 10 and the band for the range; text "In the exam you would likely get {lo} to {hi} of 10 right here." / "All'esame qui ne faresti giuste probabilmente da {lo} a {hi} su 10."; the exam weight as on Progress ("About 2 questions in the exam"); a "how sure" word (below).
 - "How sure", from the width of the range out of 10: 2 or less "Fairly sure" / "Stima abbastanza sicura"; 3 to 5 "Not sure yet" / "Stima ancora incerta"; over 5, or under 3 answers, "Too few answers yet" / "Ancora poche risposte", with no dot, only the dashed empty bar (as Progress, D-45).
 - Each chapter row opens (a disclosure, closed by default) "Rules in this topic" / "Regole di questo argomento": the rules of that chapter (subtopic names, D-66), same bar and words. Rules with under 3 answers are folded into one line: "{n} rules with too few answers yet." / "{n} regole con ancora poche risposte."
@@ -83,7 +83,7 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 ### S5 "Mistakes and reviews" / "Errori e ripassi"
 
-- "{open} still open, {closed} learned." / "{open} ancora aperti, {closed} imparati."
+- "{open} still open, {closed} learned." / "Errori aperti: {open}. Imparati: {closed}." (D-77)
 - "{today} due today, {week} more in the next 7 days." / "{today} da ripassare oggi, altri {week} nei prossimi 7 giorni."
 - Bars for the next 7 days (today first), counts on the bars.
 - A small line chart of open mistakes over time, from the snapshot (S10), once it has 3 days.
@@ -93,7 +93,7 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 ### S6 "Mocks" / "Simulazioni"
 
-- "Passed {pass} of your last {n}." / "Superate {pass} delle ultime {n}." (n up to 5).
+- "Passed {pass} of your last {n}." / "Simulazioni superate: {pass} delle ultime {n}." (D-77) (n up to 5).
 - A list, newest first, of handed-in mocks (left mocks are not shown, as Progress): date, "{errors} errors" / "{errors} errori", "Passed" / "Superata" or "Not passed" / "Non superata" in words with a tick or cross icon, and, when a snapshot exists for that day, "The app expected about {mid} that day." / "Quel giorno l'app ne prevedeva circa {mid}."
 - The mock squares are on the S2 chart; this card has no chart of its own.
 - Empty: "Your first mock appears here." (the Progress string).
@@ -109,12 +109,12 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
   - `repeat`: "Missed in {k} of your last 5 mocks." / "Sbagliate in {k} delle ultime 5 simulazioni."
   - other codes: the reason line only.
 - Link "Change your minutes in Settings" / "Cambia i minuti nelle Impostazioni".
-- Done day: "Today's plan is done. Tomorrow's is worked out tomorrow morning." / "Il piano di oggi è fatto. Quello di domani si calcola domani mattina."
+- Done day: "Today's plan is done. Tomorrow's is worked out when you first open the app tomorrow." / "Il piano di oggi è fatto. Quello di domani si calcola alla prima apertura di domani." (D-77)
 
 ### S8 "Does the app guess right?" / "L'app ci prende?"
 
 - Lead: "Before each answer, the app guesses how likely you are to get it right. Here its guesses meet what happened." / "Prima di ogni risposta l'app stima quanto è probabile che tu risponda giusto. Qui le sue stime si confrontano con quello che è successo."
-- Groups by the guess: under 5, 5, 6, 7, 8, 9 in 10. A group is shown with at least 30 answers. Row: "Expected about {p} in 10 right" / "Prevista circa {p} su 10 giuste" · "You got {a} in 10" / "Ne hai fatte giuste {a} su 10" · "{n} answers" / "{n} risposte".
+- Groups by the guess: under 5, 5, 6, 7, 8, 9 in 10. A group is shown with at least 30 answers. Row: "Expected about {p} in 10 right" / "Previste: circa {p} giuste su 10" · "You got {a} in 10" / "Ne hai fatte giuste {a} su 10" · "{n} answers" / "{n} risposte".
 - Chart: expected (x) against actual (y), 0 to 10, a dashed diagonal "Where a right guess sits" / "Dove cade una stima giusta", one dot per group, dot size by answers, and the numbers as labels. Table always available.
 - Verdict line, from the answer-weighted mean gap (actual − expected) over the shown groups:
   - |gap| ≤ 0.5 in 10: "Its guesses match your answers well." / "Le sue stime corrispondono bene alle tue risposte."
@@ -170,7 +170,7 @@ Budgets: `getStats()` under 100 ms after Progress has loaded, on the reference m
 
 | State | What Stats shows |
 |---|---|
-| Check under 25 answers | One card: "Your stats start after 25 answers in the check. You have {n}." / "Le statistiche iniziano dopo 25 risposte nel test iniziale. Finora ne hai {n}." Filled button "Finish the check" / "Finisci il test". |
+| Check under 25 answers | One card: "Your stats start after 25 answers in the check. You have {n}." / "Le statistiche compaiono dopo 25 risposte nel test iniziale. Finora ne hai {n}." Filled button "Finish the check" / "Finisci il test". |
 | Check 25+ (partial or done), first day | S2 with "First estimate", S4 with mostly "Too few answers yet", S3 with one day, S5/S6 empty states, S7, S8 gated. |
 | No mocks | S6 empty line; no squares on S2. |
 | No mistakes | S5: "No open mistakes." / "Nessun errore aperto." |
@@ -198,7 +198,7 @@ Budgets: `getStats()` under 100 ms after Progress has loaded, on the reference m
 
 **B3 Welcome on a return visit.**
 - `guard` (App.tsx) allows `welcome` and `setup` while `checkState === 'none'`, also with a language set.
-- Welcome looks as on the first visit. The button of the current language carries a small line in its own language: "Current" / "Attuale", and `aria-describedby` to it. Focus goes to the `h1`.
+- Welcome looks as on the first visit. The button of the current language carries a small line in its own language: "Current" / "In uso" (D-77), and `aria-describedby` to it. Focus goes to the `h1`.
 - Picking the same language goes to Setup with the draft. Picking the other one saves `lang`, re-loads that language's help pack (`loadPack`) and the interface strings, sets `<html lang>`, and goes to Setup in the new language with the draft. A pack that fails to load shows the Welcome error as now, in the picked language.
 - The restore links stay as they are.
 
@@ -259,7 +259,7 @@ All via `t()`, EN and IT in `src/i18n/en.json` and `it.json`, `check-i18n --stri
 - [ ] Changing IT → EN on Welcome shows Setup in English, `<html lang="en">`, and the first practice "Why" in English; EN → IT the same in Italian (e2e, `PW_LOCAL=1`).
 - [ ] The Check intro shows "Back" before "Begin" only; it opens Setup with the stored values; after "Begin" it is gone and `#/welcome` redirects as before.
 - [ ] Once `checkState` is not `none`, `#/welcome` and `#/setup` still go to Today (guard unit test).
-- [ ] The current language on Welcome is marked "Current" / "Attuale" in words and announced.
+- [ ] The current language on Welcome is marked "Current" / "In uso" in words and announced.
 
 ## 11. Ownership and merge
 
