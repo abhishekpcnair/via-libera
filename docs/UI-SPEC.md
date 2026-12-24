@@ -118,6 +118,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Purpose**: say where the learner stands and what happens next. All numbers are estimates.
 - **Layout**, top to bottom:
   1. Headline, as a range while the range is wider than 2 errors: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." With a narrow range: "about 7 errors" / "circa 7 errori". Above 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  1a. Under it, the check's own count: "In the check: 21 errors out of 60." / "Nel test: 21 errori su 60." ("I don't know" counts, as a blank does at the exam), then one calm line: "That is where you start. The plan works on your weak topics first." / "Si parte da qui. Il piano lavora prima sui tuoi punti deboli." (SME to confirm the text). Focus goes to the h1 when the result is in.
   2. If the check was ended early: the label "A first guess" / "Una prima stima" and "Finish the check for a better one."
   3. "Likely weak so far" / "Probabili punti deboli": up to three chapters as rows with a bar each ("2 of 5 right"). A chapter is listed only with at least 3 answers and 2 wrong, in the engine's one ranking (D-44). With none: "No clear weak topic yet."
   4. Hours: "A first guess: 14 to 24 hours of study to be ready." No single number and no date before 5 study days.

@@ -117,6 +117,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Scopo**: dire a che punto è chi studia e cosa succede dopo. Tutti i numeri sono stime.
 - **Layout**, dall'alto in basso:
   1. Titolo, come intervallo finché l'intervallo è più ampio di 2 errori: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." Con un intervallo stretto: "about 7 errors" / "circa 7 errori". Sopra 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  1a. Sotto, il conteggio del test stesso: "In the check: 21 errors out of 60." / "Nel test: 21 errori su 60." ("Non lo so" conta, come una risposta in bianco all'esame), poi una riga tranquilla: "That is where you start. The plan works on your weak topics first." / "Si parte da qui. Il piano lavora prima sui tuoi punti deboli." (testo da confermare dall'SME). Quando il risultato è pronto il focus va sull'h1.
   2. Se il test iniziale è stato interrotto prima: l'etichetta "A first guess" / "Una prima stima" e "Finish the check for a better one."
   3. "Likely weak so far" / "Probabili punti deboli": fino a tre capitoli come righe, ciascuna con una barra ("2 of 5 right"). Un capitolo compare solo con almeno 3 risposte e 2 sbagliate. Se non ce ne sono: "No clear weak topic yet."
   4. Ore: "A first guess: 14 to 24 hours of study to be ready." Nessun numero singolo e nessuna data prima di 5 giorni di studio.

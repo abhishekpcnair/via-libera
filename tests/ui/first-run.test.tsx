@@ -81,7 +81,7 @@ import * as apiModule from '../../src/app/api';
 import { fmtDate, setLang } from '../../src/i18n/t';
 import { Check } from '../../src/ui/screens/Check';
 import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
-import { Result } from '../../src/ui/screens/Result';
+import { Result, noteCheckScore } from '../../src/ui/screens/Result';
 import { Setup, monthsAhead } from '../../src/ui/screens/Setup';
 import { Welcome } from '../../src/ui/screens/Welcome';
 import { clearRestored, restoredAnswers } from '../../src/ui/screens/restoredNote';
@@ -484,6 +484,19 @@ describe('Result', () => {
     expect(h.requestPersistOnce).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: "See today's plan" }));
     expect(location.hash).toBe('#/today');
+  });
+
+  it('gives the h1 focus, the check\'s own count, and one calm line on where the plan starts', async () => {
+    noteCheckScore({ wrong: 21, total: 60 });
+    render(<Result />);
+    expect(await screen.findByText('In the check: 21 errors out of 60.')).toBeTruthy();
+    expect(screen.getByText('That is where you start. The plan works on your weak topics first.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    sessionStorage.clear();
+    cleanup();
+    render(<Result />);
+    await screen.findByText('That is where you start. The plan works on your weak topics first.');
+    expect(screen.queryByText(/In the check:/)).toBeNull();
   });
 
   it('shows one number when the range is narrow, and "more than 10" above 10', async () => {

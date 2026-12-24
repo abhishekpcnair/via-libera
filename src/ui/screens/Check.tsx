@@ -18,6 +18,7 @@ import { ErrorCard } from '../shared/ErrorCard';
 import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
+import { noteCheckScore } from './Result';
 import { useDelayed } from './useDelayed';
 import styles from './Check.module.css';
 
@@ -93,7 +94,9 @@ export function Check() {
   const finish = async (s: SessionView) => {
     setPhase({ name: 'finishing' });
     try {
-      await api.finishSession(s.id, 'done');
+      const sum = await api.finishSession(s.id, 'done');
+      // the Result says the check's own count ("12 errors out of 60"); "I don't know" counts, as a blank at the exam
+      noteCheckScore({ wrong: Math.max(0, sum.answered - sum.correct), total: sum.answered });
       go('/result');
     } catch (e) {
       fail(e, true);
