@@ -85,10 +85,17 @@ export function GoalCard({
               {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
             </Button>
           )}
-          {/* only the move is offered: say why there is no minutes option (D-51) */}
-          {goal.needMinutes === null && <p className={styles.helper}>{t('review.goal.noMinutes')}</p>}
+          {/* only the move is offered: say why there is no minutes option (D-51). On Today (compact) the two helper
+              lines run as one paragraph, so the step under the card keeps its "Start" in view at 1024x640 (D-76) */}
+          {goal.needMinutes === null && !compact && <p className={styles.helper}>{t('review.goal.noMinutes')}</p>}
           <div className={styles.under}>
-            {goal.moveTo && <p className={styles.helper}>{t('review.goal.moveHelp')}</p>}
+            {(goal.moveTo || (compact && goal.needMinutes === null)) && (
+              <p className={styles.helper}>
+                {[compact && goal.needMinutes === null ? t('review.goal.noMinutes') : null, goal.moveTo ? t('review.goal.moveHelp') : null]
+                  .filter(Boolean)
+                  .join(' ')}
+              </p>
+            )}
             <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)} className={styles.keep}>
               {t('review.goal.keep')}
             </Button>
