@@ -151,7 +151,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 ### 5.6 Practice (session and free practice)
 - **Tab purpose**: practise outside the plan. Three choices as cards: "What the coach suggests" (filled), "Choose a topic", "Full mock exam". With a mock still running, the mock card says "A mock is in progress. The clock keeps running." and its button reads "Continue: 12 minutes left", as on Today (G1 U-07).
-- **Session layout**: as the Check, without "I don't know". Session bar: "8 of 10" and the block reason.
+- **Session layout**: as the Check, without "I don't know". Session bar: "8 of 10" and the block reason on the block's first statement, then only the topic name (w6 G4).
 - **Chosen answer**: 3px `--ink` border and a tick icon (`aria-pressed`); it does not change colour. Once the verdict shows, the tick is replaced by the label "Your answer" / "La tua risposta" (D-45).
 - **Verdict panel**: slides in 8px under the buttons (does not move them). The page may scroll so the verdict and the open Why end above the pinned "Next" (D-44, D-45). Top line in ink: icon + "Correct. The answer is VERO." / "Giusto. La risposta è VERO." on `--verde-w`, or "Not right. The answer is FALSO." / "Non è giusto. La risposta è FALSO." on `--rosso-w`. The answer word stays Italian.
 - **Why** (Perché), inside the panel: open when wrong, folded when right. Blue left rule. After a wrong answer the Why comes first and the English meaning after it (D-45). The fixed small line "Explanation written for this app. The official answer is above." / "Spiegazione scritta per questa app. La risposta ufficiale è qui sopra." shows once, at the end of the panel, after the report link, in both languages (D-51).

@@ -709,6 +709,20 @@ describe('Session (practice)', () => {
     expect(location.hash).toBe('#/today');
   });
 
+  it('the session bar gives the reason on the first statement, then only the topic (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ reason: 'share', topic: 'Right of way (Precedenza)', weight: 3 }));
+    m.answer.mockReturnValue(answerResult(true, true));
+    render(<Session />);
+    await flush();
+    const bar = () => document.querySelector('[data-session-bar] p')?.textContent ?? '';
+    expect(bar()).toMatch(/^1 of 3Right of way: /);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await flush();
+    expect(bar()).toBe('2 of 3Right of way');
+  });
+
   it('Next goes to the next statement and moves focus to it', async () => {
     m.getLatestOpenSession.mockReturnValue(sessionView());
     m.answer.mockReturnValue(answerResult(true, true));

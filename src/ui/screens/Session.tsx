@@ -191,6 +191,8 @@ export function Session() {
   const [start] = useState(initial);
   const [load, setLoad] = useState<Load>(start.load);
   const [index, setIndex] = useState(start.index);
+  /** The statement the block was opened on: the bar gives the reason there, then only the topic (w6 G4). */
+  const [blockStart, setBlockStart] = useState(start.index);
   const [chosen, setChosen] = useState<Choice | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -368,6 +370,7 @@ export function Session() {
                       setChosen(null);
                       setShown(null);
                       setIndex(0);
+                      setBlockStart(0);
                       setLoad({ state: 'ready', view: v });
                     },
                     () => go('/today'),
@@ -394,6 +397,8 @@ export function Session() {
   const answered = view.answers.filter((a) => a !== null).length + (shown && view.answers[index] === null ? 1 : 0);
   const keys = api.prefs.get().keys;
   const hidden = isWhyHidden(item.qid);
+  // the reason is read once, on the block's first statement; after that the bar names only the topic
+  const barLabel = index === blockStart ? firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) : (shortTopic(view.topic) ?? '');
 
   const onAnswer = (choice: Choice) => {
     if (shown) return;
@@ -434,7 +439,7 @@ export function Session() {
 
   return (
     <>
-      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) || undefined} exit="pause" onStop={() => go('/today')} />
+      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={barLabel || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
         <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
           {view.rules?.[index] && <RuleCard r={view.rules[index]!} />}
