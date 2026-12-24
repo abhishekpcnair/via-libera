@@ -118,6 +118,33 @@ export function joinRecall(ps: number, it: ItemState | undefined, now: number, o
   return clampP(opts.recall === 'mix' ? R + (1 - R) * ps : Math.max(ps, 0.5 + 0.5 * R));
 }
 
+/** Stats (D-68): the chance right on a rule (subtopic) in the exam, at the mean of its items (P(correct) floored at
+ *  0.5, as E is), with a 10th to 90th range from the spread of the skill behind it (overall, chapter and rule). Skill
+ *  only: item memory is left out, so it says how well the rule is known, not how well its seen items are remembered. */
+export function subSkill(a: Ability, eb: EngineBank, key: string, opts: EngineOpts = DEFAULT_OPTS): { p: number; lo: number; hi: number } {
+  const list = eb.bySub.get(key) || [];
+  if (!list.length) return { p: 0.5, lo: 0.5, hi: 0.5 };
+  const c = eb.ch[list[0]!]!,
+    ch = a.ch[c]!,
+    sb = subG(a, key),
+    m0 = a.g.mu + ch.mu + sb.mu,
+    v0 = a.g.v + ch.v + sb.v,
+    z = 1.2816 * Math.sqrt(v0),
+    gm = guessOn(opts),
+    at = (m: number) => Math.max(0.5, gm ? pFromKnow(sigmoid(m)) : clampP(sigmoid(m)));
+  let p = 0,
+    lo = 0,
+    hi = 0;
+  for (const i of list) {
+    const off = -eb.b0[i]! + (opts.readSkill ? eb.trap[i]! * a.read.mu : 0);
+    p += Math.max(0.5, linkP(m0 + off, v0, opts));
+    lo += at(m0 + off - z);
+    hi += at(m0 + off + z);
+  }
+  const n = list.length;
+  return { p: p / n, lo: Math.min(p / n, lo / n), hi: Math.max(p / n, hi / n) };
+}
+
 /** A fresh ability whose mean P(wrong) over the bank is NEW_LEARNER_PWRONG. */
 export function initAbility(eb: EngineBank, opts: EngineOpts = DEFAULT_OPTS, target = NEW_LEARNER_PWRONG): Ability {
   const a: Ability = {
@@ -357,6 +384,10 @@ function setItem(st: EngineState, eb: EngineBank, i: number, it: ItemState): voi
   }
 }
 
+/** Stats (D-68): called by replay before an answer is applied, with the P(correct) the engine gave it from the answers
+ *  before it only. Only for answers outside the check that are not "Non lo so". */
+export type PredictHook = (ev: Ev, p: number) => void;
+
 /** Hook used by replay to record E at day boundaries (expected.ts provides it; kept injectable to avoid a cycle). */
 export type EHook = (st: EngineState, now: number) => number;
 /** Study-day points kept for the learning curve: the most recent ones. E at a day boundary costs a pass over the
@@ -365,7 +396,7 @@ export const SERIES_MAX = 60;
 
 /** Apply one answer. Mutates and returns st. Unknown qid or mode, or a timestamp that is not a finite number
  *  (a damaged backup or import): ignored, so one bad row cannot stop replay. */
-export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<Clock, 'tzOffsetMin'>, eHook?: EHook): EngineState {
+export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<Clock, 'tzOffsetMin'>, eHook?: EHook, onPredict?: PredictHook): EngineState {
   const i = eb.idx.get(ev.qid);
   if (i === undefined || !KNOWN_MODES.has(ev.mode as string)) return st;
   if (typeof ev.ts !== 'number' || !Number.isFinite(ev.ts)) return st;
@@ -381,6 +412,7 @@ export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<
     if (st.opts.decay) st.a = decay(st.a, daysFrom(st.a.day, day), true);
   }
   const it = st.items.get(ev.qid) || newItem();
+  if (onPredict && ev.mode !== 'c' && !ev.dk) onPredict(ev, pCorrect(st.a, eb, i, st.items.get(ev.qid), { now: ts }, st.opts));
   const up = update(st.a, it.delta, eb, i, ev, st.opts, it.n === 0, dkRate(st.checkDk, st.checkWrong), true);
   st.a = up.a;
   st.a.day = day;
@@ -449,11 +481,11 @@ export function applyEvent(st: EngineState, eb: EngineBank, ev: Ev, clock: Pick<
 }
 
 /** The engine state from the log alone. Events are sorted by (ts, sid, seq). */
-export function replay(eb: EngineBank, evs: Ev[], clock: Pick<Clock, 'tzOffsetMin'>, opts: EngineOpts = DEFAULT_OPTS, eHook?: EHook): EngineState {
+export function replay(eb: EngineBank, evs: Ev[], clock: Pick<Clock, 'tzOffsetMin'>, opts: EngineOpts = DEFAULT_OPTS, eHook?: EHook, onPredict?: PredictHook): EngineState {
   const st = initState(eb, opts),
     sorted = evs.slice().sort(evOrder);
   if (!eHook) {
-    for (const ev of sorted) applyEvent(st, eb, ev, clock);
+    for (const ev of sorted) applyEvent(st, eb, ev, clock, undefined, onPredict);
     return st;
   }
   // count the day boundaries applyEvent will see, and record E only at the last SERIES_MAX of them
@@ -471,7 +503,7 @@ export function replay(eb: EngineBank, evs: Ev[], clock: Pick<Clock, 'tzOffsetMi
   const skip = n - SERIES_MAX;
   for (const ev of sorted) {
     const before = st.a.day;
-    applyEvent(st, eb, ev, clock, k >= skip ? eHook : undefined);
+    applyEvent(st, eb, ev, clock, k >= skip ? eHook : undefined, onPredict);
     if (before && st.a.day !== before) k++;
   }
   return st;

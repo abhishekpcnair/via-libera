@@ -87,9 +87,9 @@ function fixedParts(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>):
   }
   return f;
 }
-/** E at one joint draw of the skill (point values; item memory joined as at the mean). Same as linkP and joinRecall
- *  per item, written out over the fixed parts. */
-function sampledE(eb: EngineBank, s: Ability, st: EngineState, f: Fixed): number {
+/** Mean P(wrong) per chapter at one joint draw of the skill (point values; item memory joined as at the mean). Same as
+ *  linkP and joinRecall per item, written out over the fixed parts. */
+function sampledPw(eb: EngineBank, s: Ability, st: EngineState, f: Fixed): number[] {
   const sum = new Array(eb.chapters).fill(0),
     gm = guessOn(st.opts),
     mix = st.opts.recall === 'mix';
@@ -101,10 +101,7 @@ function sampledE(eb: EngineBank, s: Ability, st: EngineState, f: Fixed): number
     if (R >= 0) p = clampP(mix ? R + (1 - R) * p : Math.max(p, 0.5 + 0.5 * R));
     sum[c] += 1 - Math.max(GUESS_FLOOR, p);
   }
-  return expectedErrors(
-    sum.map((x, c) => x / Math.max(1, eb.byCh[c]!.length)),
-    eb.quota,
-  );
+  return sum.map((x, c) => x / Math.max(1, eb.byCh[c]!.length));
 }
 
 export interface ERange {
@@ -113,16 +110,39 @@ export interface ERange {
   hi: number;
   pass: number;
   pw: number[];
+  /** Stats (D-68): per chapter, the 10th and 90th percentile of P(wrong) over the same samples as lo and hi. */
+  pwLo?: number[];
+  pwHi?: number[];
+  /** Stats (D-68): the 10th and 90th percentile of the pass chance over the same samples. */
+  passLo?: number;
+  passHi?: number;
 }
-/** E with its 10th–90th percentile over n sampled skills. Computed for Result, Today and Progress only. */
+/** E with its 10th–90th percentile over n sampled skills. Computed for Result, Today and Progress only. The per-chapter
+ *  and pass-chance ranges (Stats, D-68) read the same draws: no extra sampling, and E, lo and hi are unchanged. */
 export function expected(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>, rng: Rng, n = 200): ERange {
   const pw = chapterPWrong(eb, st.a, st.items, clock, st),
-    mid = expectedErrors(pw, eb.quota);
+    mid = expectedErrors(pw, eb.quota),
+    pass = passChance(pw, eb.quota);
   const es: number[] = [],
+    ps: number[] = [],
+    byCh: number[][] = Array.from({ length: eb.chapters }, () => []),
     f = fixedParts(eb, st, clock);
-  for (let k = 0; k < n; k++) es.push(sampledE(eb, sampleTheta(st.a, eb, rng), st, f));
+  for (let k = 0; k < n; k++) {
+    const sp = sampledPw(eb, sampleTheta(st.a, eb, rng), st, f);
+    es.push(expectedErrors(sp, eb.quota));
+    ps.push(passChance(sp, eb.quota));
+    sp.forEach((x, c) => byCh[c]!.push(x));
+  }
   es.sort((a, b) => a - b);
-  return { mid, lo: Math.min(mid, quantile(es, 0.1)), hi: Math.max(mid, quantile(es, 0.9)), pass: passChance(pw, eb.quota), pw };
+  ps.sort((a, b) => a - b);
+  const q = (xs: number[], at: number, fallback: number) => (xs.length ? quantile(xs.sort((a, b) => a - b), at) : fallback);
+  return {
+    mid, lo: Math.min(mid, quantile(es, 0.1)), hi: Math.max(mid, quantile(es, 0.9)), pass, pw,
+    pwLo: pw.map((p, c) => Math.min(p, q(byCh[c]!, 0.1, p))),
+    pwHi: pw.map((p, c) => Math.max(p, q(byCh[c]!, 0.9, p))),
+    passLo: Math.min(pass, ps.length ? quantile(ps, 0.1) : pass),
+    passHi: Math.max(pass, ps.length ? quantile(ps, 0.9) : pass),
+  };
 }
 
 /** E at the posterior mean only (cheap; used for the learning-curve series and the planner). */
