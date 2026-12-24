@@ -418,7 +418,7 @@
   "review.road.reached": "Raggiunto",
   "review.road.ahead": "Ancora da raggiungere",
   "review.road.allDone": "Hai raggiunto tutte le tappe.",
-  "review.road.bookRule": "Prenota l'esame quando 3 simulazioni di fila, in 3 giorni diversi, hanno 2 errori o meno. Spesso le autoscuole prenotano qualche settimana prima.",
+  "review.road.bookRule": "Prenota l'esame dopo 3 simulazioni di fila, in 3 giorni diversi, con 2 errori o meno, e nessuna delle ultime 5 sopra i 5 errori. Spesso le autoscuole prenotano qualche settimana prima.",
   "review.check.bar": "A che punto sei: {stop}",
   "review.check.ok": "fatto",
   "review.check.todo": "non ancora",

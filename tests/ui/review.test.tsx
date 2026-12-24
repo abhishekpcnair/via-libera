@@ -403,7 +403,7 @@ describe('Progress', () => {
       'All topicsStill ahead',
       'Mistakes under controlStill ahead',
       'Mock-readyStill ahead',
-      'Book the examStill aheadBook the exam when 3 mocks in a row, on 3 different days, have 2 errors or fewer. Driving schools often book a few weeks ahead.',
+      'Book the examStill aheadBook the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
     expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
@@ -743,7 +743,7 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     render(<Progress />);
     expect((await screen.findByTestId('book-rule')).textContent).toBe(
-      'Book the exam when 3 mocks in a row, on 3 different days, have 2 errors or fewer. Driving schools often book a few weeks ahead.',
+      'Book the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
     );
     cleanup();
     const stops = progress().stops.map((x) => ({ ...x, state: x.id === 'M5' ? ('now' as const) : ('done' as const) }));
