@@ -34,6 +34,7 @@ import {
   TUNE,
   hash32,
   meanSeconds,
+  secondsFor,
   farMargin,
   planGoal,
   seededRng,
@@ -892,6 +893,20 @@ function revisedDays(): Record<string, string> {
   return v && typeof v === 'object' ? (v as Record<string, string>) : {};
 }
 
+/** U-06: a step's minutes from its statements at the learner's current practice pace (the engine's per-statement
+ *  seconds, the same for practice, review and repeated-rule blocks), so every step is estimated the same way and the
+ *  day's total (TodayView.minutesLeft) is the sum of the steps shown. A whole number, at least 1. */
+function stepMinutes(qids: string[]): number {
+  const e = need(eng);
+  const st = engState();
+  let secs = 0;
+  for (const q of qids) {
+    const i = e.eb.idx.get(q);
+    secs += i === undefined ? meanSeconds(e.eb, st) : secondsFor(e.eb, st, i);
+  }
+  return Math.max(1, Math.round(secs / 60));
+}
+
 /** Ruling #7 for today's plan: the subtopics missed in 2 of the last 5 counted mocks, whether they get their block,
  *  and the chapter (with rule notes) whose rules step goes before it. */
 function repeatPlan(day: string, withRules: Set<number>): { subs: string[]; block: boolean; rulesCh: number | null; rulesMin: number } {
@@ -1328,7 +1343,7 @@ export const api: Api = {
     if (prefs.checkState === 'partial' || check) {
       steps.push({
         id: 'check', kind: 'check', reason: 'check', topic: null, chapter: null, weight: null,
-        size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * 20) / 60)),
+        size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * meanSeconds(need(eng).eb, engState())) / 60)),
         state: 'later', answered: checkAnswered, msLeft: null,
       });
     }
@@ -1342,7 +1357,7 @@ export const api: Api = {
         chapter: b.ch,
         weight: b.ch !== null ? (B.quota[b.ch] ?? null) : null,
         size: b.exam ? MOCK_N : b.qids.length,
-        minutes: b.exam ? 20 : Math.max(1, Math.round(b.minutes)),
+        minutes: b.exam ? 20 : b.mode === RULES_ID ? Math.max(1, Math.round(b.minutes)) : stepMinutes(b.qids),
         state: (b.mode === RULES_ID ? revisedDays()[String(b.ch)] === today : doneToday.some((s) => ownsStep(s, b))) ? 'done' : 'later',
         answered: open ? open.answers.filter((x) => x !== null).length : 0,
         msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,

@@ -256,7 +256,7 @@ export interface RunResult {
   result?: { E: number; lo: number; hi: number; trueE: number; dk: number };
   goal?: { status: GoalStatus; examDay: number; trueEAtExam: number; hoursHi: number; availH: number };
   /** goal probes for the balanced goal set: hours and effective minutes at each probe day, and the daily trace */
-  probes?: { day: number; today: string; hours: HoursRange; effective: number; minutes: number; E: { mid: number; lo: number; hi: number }; series: [number, number][]; secs: number; answers: number; retention: { gap: number; n: number } }[];
+  probes?: { day: number; today: string; hours: HoursRange; effective: number; paceLow: number; minutes: number; E: { mid: number; lo: number; hi: number }; series: [number, number][]; secs: number; answers: number; retention: { gap: number; n: number } }[];
   /** true E at the end of each day (index = day, 1-based; [0] is NaN) and cumulative study minutes */
   trace?: { trueE: number[]; cumMin: number[] };
   /** daily targets: study days, and days on which the offered target was met */
@@ -515,7 +515,7 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       const clock = { now: end, tzOffsetMin: 0 },
         g = eng.goal(st, { minutes: p.minutes, examDate: null }, clock, seededRng(seed + 99));
       (res.probes = res.probes || []).push({
-        day: d + 1, today: dayOf(end, clock), hours: g.hours, effective: g.effective, minutes: p.minutes, E: { mid: g.E.mid, lo: g.E.lo, hi: g.E.hi },
+        day: d + 1, today: dayOf(end, clock), hours: g.hours, effective: g.effective, paceLow: g.paceLow, minutes: p.minutes, E: { mid: g.E.mid, lo: g.E.lo, hi: g.E.hi },
         series: st.series.slice(), secs: meanSeconds(eb, st), answers: st.n, retention: retentionGap(st.reviews),
       });
     }
@@ -849,8 +849,8 @@ export function goalCases(r: RunResult, pr: Probe, nextPr?: Probe): GoalCase[] {
   const out: GoalCase[] = [];
   for (const X of Array.from(new Set(days)).filter((x) => x > D + 1 && x <= last)) {
     const examIso = dayOf(T0 + (X - 1) * DAY_MS, CLOCK_TZ),
-      st = planGoal({ today: pr.today, examDate: examIso, minutes: pr.minutes, effective: pr.effective, hours: pr.hours }),
-      nx = nextPr && X > nextPr.day + 1 ? planGoal({ today: nextPr.today, examDate: examIso, minutes: nextPr.minutes, effective: nextPr.effective, hours: nextPr.hours }) : null;
+      st = planGoal({ today: pr.today, examDate: examIso, minutes: pr.minutes, effective: pr.effective, paceLow: pr.paceLow, hours: pr.hours }),
+      nx = nextPr && X > nextPr.day + 1 ? planGoal({ today: nextPr.today, examDate: examIso, minutes: nextPr.minutes, effective: nextPr.effective, paceLow: nextPr.paceLow, hours: nextPr.hours }) : null;
     const studied = tr.cumMin[X]! - tr.cumMin[D]!,
       need = ready !== null ? tr.cumMin[ready]! - tr.cumMin[D]! : Infinity;
     out.push({
@@ -1287,12 +1287,12 @@ export function formatReport(r: GateReport): string {
     const g = r.goalSet;
     row('Goal set: unreachable dates shown on track', `${g.missed} of ${g.unreachable}`, '0', g.missed === 0);
     row('Goal set: clear cases (need > 1.5 × hours, or never ready) not shown on track', `${g.clearFlagged} of ${g.clear}`, 'all', g.clearFlagged === g.clear);
-    row('Goal set: recall of "not on track" (tight or not reachable)', f(g.recall), '≥ 0.95', g.recall >= LIMITS.goalRecall);
-    row('Goal set: precision of "not reachable"', `${f(g.precision)} (${g.hitNotReachable} of ${g.shownNotReachable})`, '≥ 0.7', g.precision >= LIMITS.goalPrecision);
-    row('Goal set: recall of "not reachable"', `${f(g.recallNotReachable)} (${g.hitNotReachable} of ${g.unreachable})`, '≥ 0.7', g.recallNotReachable >= LIMITS.goalRecallNotReachable);
-    row('Goal set: clear cases shown "not reachable"', `${g.clearNotReachable} of ${g.clear} = ${f(ratio(g.clearNotReachable, g.clear))}`, '≥ 0.75', ratio(g.clearNotReachable, g.clear) >= LIMITS.goalClearNotReachable);
-    row('Goal set: clear cases with finite hours shown "not reachable"', `${g.clearFiniteNotReachable} of ${g.clearFinite} = ${f(ratio(g.clearFiniteNotReachable, g.clearFinite))}`, '≥ 0.95', ratio(g.clearFiniteNotReachable, g.clearFinite) >= LIMITS.goalClearFiniteNotReachable);
-    row('Goal set: "tight" share of all goal reads', f(g.tightShare), '≤ 0.45', g.tightShare <= LIMITS.goalTightShare);
+    row('Goal set: recall of "not on track" (tight or not reachable)', f(g.recall, 4), '≥ 0.95', g.recall >= LIMITS.goalRecall);
+    row('Goal set: precision of "not reachable"', `${f(g.precision, 4)} (${g.hitNotReachable} of ${g.shownNotReachable})`, '≥ 0.7', g.precision >= LIMITS.goalPrecision);
+    row('Goal set: recall of "not reachable"', `${f(g.recallNotReachable, 4)} (${g.hitNotReachable} of ${g.unreachable})`, '≥ 0.7', g.recallNotReachable >= LIMITS.goalRecallNotReachable);
+    row('Goal set: clear cases shown "not reachable"', `${g.clearNotReachable} of ${g.clear} = ${f(ratio(g.clearNotReachable, g.clear), 4)}`, '≥ 0.75', ratio(g.clearNotReachable, g.clear) >= LIMITS.goalClearNotReachable);
+    row('Goal set: clear cases with finite hours shown "not reachable"', `${g.clearFiniteNotReachable} of ${g.clearFinite} = ${f(ratio(g.clearFiniteNotReachable, g.clearFinite), 4)}`, '≥ 0.95', ratio(g.clearFiniteNotReachable, g.clearFinite) >= LIMITS.goalClearFiniteNotReachable);
+    row('Goal set: "tight" share of all goal reads', f(g.tightShare, 4), '≤ 0.45', g.tightShare <= LIMITS.goalTightShare);
     row('Goal set: reachable dates shown "not reachable"', `${g.falseAlarms} of ${g.reachable}`, 'reported', true);
   }
   if (r.book) row('"Book the exam": true pass chance when shown', `${f(r.book.truePass)} (one mock passed: ${f(r.book.mockPass * 100, 0)}%; shown to ${r.book.shown} of ${r.book.learners}, day ${f(r.book.days, 1)})`, '≥ 0.85', r.book.shown > 0 && r.book.truePass >= LIMITS.bookPass);

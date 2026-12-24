@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOOK_RULE, BOOK_RULE_D05, bookFacts, bookingMocks, bookMocksOk, bookTheExam, type BookingMock, repeatedRules,
-  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
+  ADD_CAP, addDay, dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, paceLow, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
@@ -75,7 +75,7 @@ describe('goals: plan status', () => {
     expect(planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 8, 10) })).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-02-01' });
     // far: 20 hours at 30 minutes is 40 plain days, but with the far margin the first date that fits is day 120
     const g = planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 10, 20) });
-    expect(g).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-05-10' });
+    expect(g).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-05-10', reason: 'margin' });
     if (g.kind !== 'noDate') return;
     expect(planGoal({ today: '2027-01-10', examDate: g.hi, minutes: 30, effective: 30, hours: H(5, 10, 20) }).kind).toBe('onTrack');
     expect(planGoal({ today: '2027-01-10', examDate: '2027-05-09', minutes: 30, effective: 30, hours: H(5, 10, 20) }).kind).toBe('unreachable');
@@ -142,7 +142,7 @@ describe('goals: plan status', () => {
 describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
   const at = (left: number) => new Date(Date.UTC(2027, 0, 10 + left)).toISOString().slice(0, 10);
   const plan = (left: number, eff: number, h: HoursRange) => planGoal({ today: '2027-01-10', examDate: at(left), minutes: eff, effective: eff, hours: h });
-  it('k is frozen at 1.3', () => expect(NOT_REACHABLE_K).toBe(1.3));
+  it('k is frozen at 1.2 (D-64)', () => expect(NOT_REACHABLE_K).toBe(1.2));
   it('a date needing more than 1.5 × the available hours is not reachable', () => {
     // 20 days at 30 minutes = 10 hours available; the middle estimate needs 16 (1.6 ×), the top 20
     const g = plan(20, 30, H(12, 16, 20));
@@ -160,11 +160,11 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
       }
     }
   });
-  it('the middle estimate above 1.3 × the time left is not reachable; at it or just below it is tight', () => {
-    // 10 days at 30 minutes = 300 minutes; 1.3 × = 390 minutes = 6.5 hours; the top of the range never fits
-    const over = plan(10, 30, H(5, 6.5 + 1 / 60, 12)),
+  it('the middle estimate above 1.2 × the time left is not reachable; at it or just below it is tight', () => {
+    // 10 days at 30 minutes = 300 minutes; 1.2 × = 360 minutes = 6 hours; the top of the range never fits
+    const over = plan(10, 30, H(5, 6 + 1 / 60, 12)),
       exact = plan(10, 30, H(5, (NOT_REACHABLE_K * 10 * 30) / 60, 12)),
-      under = plan(10, 30, H(5, 6.5 - 1 / 60, 12)),
+      under = plan(10, 30, H(5, 6 - 1 / 60, 12)),
       low = plan(10, 30, H(1, 2, 12));
     for (const [g, want] of [[over, 'notReachable'], [exact, 'tight'], [under, 'tight'], [low, 'tight']] as const) {
       expect(g.kind).toBe('unreachable');
@@ -221,7 +221,7 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
     // the middle estimate fits easily, so this far date is tight, never on track
     if (g.kind === 'unreachable') expect(g.state).toBe('tight');
   });
-  it('property: on track exactly as before; otherwise not reachable iff mid × 60 > 1.3 × days left × minutes', () => {
+  it('property: on track exactly as before; otherwise not reachable iff mid × 60 > k × days left × minutes', () => {
     const r = seededRng(49);
     for (let k = 0; k < 3000; k++) {
       const left = Math.floor(r() * 120),
@@ -337,3 +337,59 @@ describe('booking additions (ruling #9, amends D-05)', () => {
     expect(curve[curve.length - 1]!.now).toBeLessThan(0.02);
   });
 });
+
+describe('goals: the on-track test reads a lower bound of the pace (D-64, DEF-07)', () => {
+  const today = '2027-02-01';
+  const daysOf = (mins: number[]) => {
+    const d: Record<string, { ms: number; n: number }> = {};
+    mins.forEach((m, k) => {
+      d[addDay(today, -(mins.length - k))] = { ms: m * 60000, n: m ? 10 : 0 };
+    });
+    return d;
+  };
+  it('steady days lose little, uneven days with the same mean lose more; never above the mean, at least 1', () => {
+    const steady = daysOf(Array.from({ length: 14 }, (_, k) => (k % 2 ? 28 : 32))),
+      uneven = daysOf(Array.from({ length: 14 }, (_, k) => (k % 2 ? 0 : 60)));
+    const eS = effectiveMinutes(steady, today, 60),
+      eU = effectiveMinutes(uneven, today, 60);
+    expect(eS).toBeCloseTo(30, 5);
+    expect(eU).toBeCloseTo(30, 5);
+    expect(paceLow(steady, today, 60)).toBeGreaterThan(0.95 * eS);
+    expect(paceLow(uneven, today, 60)).toBeLessThan(0.8 * eU);
+    expect(paceLow(uneven, today, 60)).toBeGreaterThanOrEqual(1);
+    // before 5 study days: the setting, as effectiveMinutes
+    expect(paceLow(daysOf([30, 30, 30]), today, 45)).toBe(45);
+  });
+  it('a date on track at the mean pace but not at the lower bound is not on track, with reason "gaps"', () => {
+    // 30 days, top of the range 15 h: fits at 30 minutes, not at 25
+    const at = (left: number) => addDay(today, left);
+    const g = planGoal({ today, examDate: at(30), minutes: 30, effective: 30, paceLow: 25, hours: H(5, 10, 15) });
+    expect(g.kind).toBe('unreachable');
+    if (g.kind === 'unreachable') expect(g.reason).toBe('gaps');
+    expect(planGoal({ today, examDate: at(30), minutes: 30, effective: 30, paceLow: 30, hours: H(5, 10, 15) }).kind).toBe('onTrack');
+    // paceLow above the mean is read as the mean
+    expect(planGoal({ today, examDate: at(30), minutes: 30, effective: 30, paceLow: 60, hours: H(5, 10, 16) }).kind).toBe('unreachable');
+  });
+  it('"Study N minutes a day" only up to the learner\'s own minutes + 30 (D-64), and N passes the test', () => {
+    const at = (left: number) => addDay(today, left);
+    // 20 days, top 15 h: needs 45 minutes a day; at 30 minutes the option is 45 (within +30)
+    const g = planGoal({ today, examDate: at(20), minutes: 30, effective: 30, hours: H(5, 10, 15) });
+    expect(g.kind === 'unreachable' && g.effective + g.addMinutes! === 45).toBe(true);
+    expect(planGoal({ today, examDate: at(20), minutes: 45, effective: 45, hours: H(5, 10, 15) }).kind).toBe('onTrack');
+    // 20 days, top 25 h: needs 75 minutes a day, more than 30 + 30: only the date option
+    const big = planGoal({ today, examDate: at(20), minutes: 30, effective: 30, hours: H(5, 10, 25) });
+    expect(big.kind === 'unreachable' && big.addMinutes === undefined && !!big.moveTo).toBe(true);
+    expect(ADD_CAP).toBe(30);
+  });
+  it('reason: "margin" for a far date the plain hours would fit; "studyDays" before 5 study days (U-04)', () => {
+    const at = (left: number) => addDay(today, left);
+    // 92 days at 30 minutes = 46 h; the top of the range is 40 h: fits without the far margin (2.4), not with it
+    const g = planGoal({ today, examDate: at(92), minutes: 30, effective: 30, hours: H(20, 30, 40) });
+    expect(g.kind === 'unreachable' && g.reason === 'margin').toBe(true);
+    const w = planGoal({ today, minutes: 30, effective: 30, hours: H(20, 30, 46) });
+    expect(w.kind === 'noDate' && w.reason === 'margin').toBe(true);
+    const fg = planGoal({ today, examDate: at(10), minutes: 30, effective: 30, hours: { lo: 5, mid: 10, hi: 20, firstGuess: true } });
+    expect(fg.kind === 'unreachable' && fg.reason === 'studyDays').toBe(true);
+  });
+});
+

@@ -917,6 +917,22 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Why**: these are the ruling's v0.9 engine rows. Each is small, and each is behind a flag or a test, so one that moves a gate can be held without the others.
 - **Acceptance**: provisional until the Tester accepts the gate numbers and the SME accepts the rules step, the rule labels and the weekday rule.
 
+## v0.9 RC fixes (24/12/2026)
+
+### D-64 DEF-07 re-tune for the RC: the on-track test reads a lower bound of the pace, k = 1.2, held-out base 11,000,000 (amends D-49)
+- **Issue**: DEF-07 reopened as S1 in `docs/test-reports/v0.9-calibration.md`. On held-out base 7,000,000 three blocking D-49 rows fail: 3 of 1518 unreachable dates shown on track (all `irregular` learners read on day 14), "not reachable" recall 0.6996 (limit 0.7; the tool printed 0.700) and clear cases shown "not reachable" 0.743 (limit 0.75). On the v0.9 engine (D-63) the tuning base 1000 is at 0.704 and 0.757, so the rows sit at their limits.
+- **Views**: Tester (G1): no limit moves; any change tuned on 1000 and 5000 only and judged on a new held-out base named here before its run, and 7,000,000 must pass too (9,000,000, read in D-63, does not replace it). BE (G1): the on-track misses come from a noisy 14-day pace two weeks in (a learner who skips more than half the days at random can study most days of the first two weeks), the recall and clear-case misses from k.
+- **Decision**:
+  - **On-track test, lower bound of the pace** (`goals.paceLow`, `PACE_Z` = 1): the on-track test (D-49 "unchanged" rule) reads the effective minutes minus one standard error of the daily minutes over the same window (skipped days 0), never above the effective minutes, at least 1; before 5 study days it is the setting, as before. The no-date window and `moveTo` use the same test, so a date on or after the window's end is still on track (D-50). The "not reachable" split keeps the plain effective minutes. On the tuning bases a steady learner loses about 10% of the pace in this test, an `irregular` one about 30%; the closest unreachable date to the on-track line moves from 0.54 to 0.38 of it for `irregular` on base 1000; reachable dates shown on track go from 21 to 20 (1000) and 24 to 22 (5000).
+  - **k = 1.2** (was 1.3, `NOT_REACHABLE_K`). Chosen on 1000 and 5000 only (offline replay of the goal reads, then the in-repo run below), at the point where the slack of precision, recall and the clear-case row is about equal: precision 0.738 / 0.734, recall 0.742 / 0.777, clear 0.782 / 0.803, finite hours 0.974 / 0.972, tight share 0.378 / 0.348 (replay figures).
+  - **Far margin (FAR) unchanged.** U-04 (46 h at 30 minutes a day gives a window of about 9 months, not 3) is answered with a reason, not a looser margin: `GoalStatus.reason` (`studyDays` | `gaps` | `margin`) so the screen can say why in one line. Loosening FAR is an open model task (D-49 follow-up).
+  - **The tool**: the D-49 ratio rows print 4 decimals and compare the unrounded value (they already compared unrounded; 0.6996 now shows as 0.6996).
+  - **Held-out base 11,000,000**, named here before its run and never run before. The judged run is the full release-gate set with `--strict` on 1000, 5000, 1,000,000, 7,000,000 and 11,000,000 (`node tools/simulate.mjs --n 50 --seed-base <b> --sets gate,guess,stress,bar,goal,book --goal-n 30 --book-n 30 --strict`). Every blocking row must pass on all five. If one fails, nothing changes, DEF-07 stays open and the numbers go to the PO, the Tester and the SME; a further re-tune names another new base.
+  - No gate row and no `LIMITS` value changes.
+- **Results**: in `docs/test-reports/v0.9-calibration-retune.md` and added here after the run.
+- **Acceptance**: Tester (G1): accepts the method and the base, provisional on the five-base run. SME: to accept (the states and their wording are unchanged; more dates move from tight to not reachable). PO informed.
+- **Why**: the safety row failed on learners whose pace the app had over-read; the fix makes the on-track test more careful exactly where the pace is uncertain and costs steady learners little. k is moved, not the limits, and the judgement is on bases the tuning never saw.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
