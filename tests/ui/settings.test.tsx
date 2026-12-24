@@ -269,9 +269,22 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
     expect(
       await screen.findByText(
-        'Saved in your Downloads folder as via-libera-progress-2027-03-03.json. To bring it back: Settings, then Restore from a copy.',
+        'Saved as via-libera-progress-2027-03-03.json in your downloads (on a phone: the Files or Downloads app). To bring it back: Settings, then Restore from a copy.',
       ),
     ).toBeTruthy();
+  });
+
+  it('keeps focus on "Save a copy" while and after it saves', async () => {
+    render(<Settings />);
+    const btn = screen.getByRole('button', { name: 'Save a copy' });
+    btn.focus();
+    fireEvent.click(btn);
+    // never disabled: a disabled button would drop the focus to the page
+    expect(btn.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(btn);
+    await screen.findByText(/^Saved as via-libera-progress/);
+    expect(document.activeElement).toBe(btn);
+    expect(btn.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('says when saving the copy failed', async () => {
@@ -364,7 +377,7 @@ describe('Settings', () => {
 
     fireEvent.click(d.getByRole('button', { name: 'Save a copy first' }));
     expect(mocked.saveBackupFile).toHaveBeenCalledTimes(1);
-    expect(await d.findByText(/Saved in your Downloads folder/)).toBeTruthy();
+    expect(await d.findByText(/^Saved as .* in your downloads/)).toBeTruthy();
 
     const field = d.getByLabelText('To delete everything, type RESET.');
     fireEvent.change(field, { target: { value: 'reset please' } });

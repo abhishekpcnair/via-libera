@@ -200,7 +200,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ### 5.12 Impostazioni
 - Ordine: Lingua · Dimensione del testo (Normale, Grande, Più grande) · Tema (Come il sistema, Chiaro, Scuro) · Minuti al giorno (selettore, da 10 a 120 a passi di 5) · Data dell'esame · Scorciatoie da tastiera (attive/disattivate) · Backup (Salva una copia / Ripristina da una copia) · Aiuto e informazioni · Azzera.
 - Le modifiche valgono subito; nessun pulsante Salva. Un discreto "Saved" compare nell'area live.
-- **Salva una copia**: il file si chiama `via-libera-2027-03-03.json`. Dopo: "Saved in your Downloads folder as via-libera-2027-03-03.json. To bring it back: Settings, then Restore from a copy."
+- **Salva una copia**: il file si chiama `via-libera-2027-03-03.json`. Dopo: "Salvata come via-libera-progress-2027-03-03.json nei download (sul telefono: nell'app File o Download). Per recuperarla: Impostazioni, poi Ripristina da una copia." (va bene anche sul telefono, che non mostra una cartella Download). Durante il salvataggio il pulsante è `aria-disabled`, mai `disabled`, così il focus da tastiera resta lì; la riga sopra dice "un altro dispositivo", non "un altro computer".
 - **Ripristina** mostra cosa contiene il file ("412 answers, last one on 3 March") prima di unirlo. Non sostituisce mai. Messaggi:
   - "This is not a Via Libera copy. Nothing was changed."
   - "This copy comes from a newer version of the app. Update the app first. Nothing was changed."

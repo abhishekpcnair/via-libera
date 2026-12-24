@@ -225,7 +225,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.12 Settings
 - Order: Language · Text size (Normal, Large, Larger) · Theme (Same as system, Light, Dark) · Minutes a day (stepper, 10 to 120 in steps of 5) · Exam date · Keyboard shortcuts (on/off) · Backup (Save a copy / Restore from a copy) · Help & About · Reset.
 - Changes apply at once; no Save button. A quiet "Saved" appears in the live region.
-- **Save a copy**: the file is named `via-libera-progress-2027-03-03.json` (kept by the review rounds of D-41 to D-48). Afterwards: "Saved in your Downloads folder as via-libera-progress-2027-03-03.json. To bring it back: Settings, then Restore from a copy."
+- **Save a copy**: the file is named `via-libera-progress-2027-03-03.json` (kept by the review rounds of D-41 to D-48). Afterwards: "Saved as via-libera-progress-2027-03-03.json in your downloads (on a phone: the Files or Downloads app). To bring it back: Settings, then Restore from a copy." (phone-safe: a phone has no Downloads folder in view). While it saves the button is `aria-disabled`, never `disabled`, so keyboard focus stays on it; the line above says "another device", not "another computer".
 - **Restore** shows what the file holds ("412 answers, last one on 3 March") before it merges. It never replaces. Messages:
   - "This is not a Via Libera copy. Nothing was changed."
   - "This copy comes from a newer version of the app. Update the app first. Nothing was changed."
