@@ -161,11 +161,13 @@ export function Mock() {
 
 /**
  * The height of the scrolling text box, or null when the whole statement fits above the pinned answers. Whole lines only,
- * so no line is ever cut in half. Below 560px nothing is pinned and the page scrolls as usual.
+ * so no line is ever cut in half. Below 560px high (below 800px in a window under 720px wide) nothing is pinned and
+ * the page scrolls as usual.
  */
 function textRoom(text: HTMLElement, pin: HTMLElement | null): number | null {
   const answers = pin?.querySelector('[role="group"]');
-  if (!pin || !answers || window.innerHeight < 560) return null;
+  // nothing pinned (below 560px high, or the narrow short window): the page scrolls, the text needs no box of its own
+  if (!pin || !answers || window.innerHeight < 560 || getComputedStyle(pin).position !== 'sticky') return null;
   const css = getComputedStyle(text);
   const line = parseFloat(css.lineHeight);
   if (!line) return null;

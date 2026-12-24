@@ -129,6 +129,11 @@
     font-size: var(--fs-meta);
     line-height: 1.8;
   }
+
+  /* the timer has left the row: the exit keeps its own column at the right edge */
+  .withTimer > :last-child {
+    grid-column: 3;
+  }
 }
 
 .track {

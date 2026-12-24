@@ -71,6 +71,18 @@
   }
 }
 
+/* narrow and not tall (under 720px wide, under 800px high): the 3-row grid makes the pinned block too tall to pin
+   over the statement, so the page scrolls as below 560px (w6 G4) */
+@media (max-width: 719px) and (max-height: 799px) {
+  .pinned {
+    position: static;
+  }
+
+  .more::before {
+    display: none;
+  }
+}
+
 .moreCue {
   margin: 0;
   font-size: var(--fs-meta);
