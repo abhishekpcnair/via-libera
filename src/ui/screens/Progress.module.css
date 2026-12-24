@@ -411,3 +411,55 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* M1: where trap words are practised, with the link there */
+.where {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* how the topics are ranked, under the heading */
+.rank {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* "First estimate" and why, on the goal card and the goal line */
+.first {
+  font-size: var(--fs-meta);
+}
+
+/* a plain link inside a line of text (inline, so no 44px row) */
+.inline {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+/* the booking rule: under the "Book the exam" stop on the vertical road; under "Go to today's plan" in the short
+   layout, where the road is horizontal */
+.stopRule {
+  flex-basis: 100%;
+  font-size: var(--fs-meta);
+  color: var(--road-ink-2);
+}
+
+/* the marker stays beside the stop name, not in the middle of name and rule */
+.stop:has(.stopRule) .marker {
+  top: calc(var(--s-6) / 2);
+}
+
+.bookRuleShort {
+  display: none;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+@media (max-height: 700px) and (min-width: 720px) {
+  .stopRule {
+    display: none;
+  }
+
+  .bookRuleShort {
+    display: block;
+  }
+}

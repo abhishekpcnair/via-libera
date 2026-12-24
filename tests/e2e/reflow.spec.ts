@@ -1,5 +1,5 @@
 // WCAG 1.4.10 Reflow: at 320 CSS px wide no screen of the app shell scrolls sideways, in English and in Italian.
-// The top bar keeps its tabs on one row and shows the gear's word (UI-SPEC 3).
+// The top bar keeps its tabs on one row and shows the gear's word (UI-SPEC 3). Closing a topic's rules returns focus to its row.
 // Progress is checked with a handed-in mock, so its chart and the screen-reader table of the chart are on the page.
 import { expect, test, type Page } from '@playwright/test';
 import { firstRun, tab, toMock, watchErrors } from './flows';
@@ -58,5 +58,15 @@ test('320px wide: no screen scrolls sideways, Progress with a mock included, EN 
   await expect(page.locator('main h1')).toHaveText('Impostazioni');
   await noSideScroll(page, 'IT');
   await narrowBar(page, 'Impostazioni');
+
+  // "Chiudi" on "Rules for this topic" brings focus back to the topic row that opened it, not to the page heading
+  await page.goto('./#/progress');
+  const row = page.getByRole('region', { name: 'Argomenti, dal più debole' }).getByRole('button').first();
+  const chapter = await row.getAttribute('data-chapter');
+  await row.click();
+  await expect(page).toHaveURL(/#\/revision\/\d+$/);
+  await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  await expect(page).toHaveURL(/#\/progress$/);
+  await expect(page.locator(`button[data-chapter="${chapter}"]`)).toBeFocused();
   noErrors();
 });

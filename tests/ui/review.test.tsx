@@ -403,7 +403,7 @@ describe('Progress', () => {
       'All topicsStill ahead',
       'Mistakes under controlStill ahead',
       'Mock-readyStill ahead',
-      'Book the examStill ahead',
+      'Book the examStill aheadBook the exam when 3 mocks in a row, on 3 different days, have 2 errors or fewer. Driving schools often book a few weeks ahead.',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
     expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
@@ -729,6 +729,65 @@ describe('Progress', () => {
     const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
     const marked = [...region.querySelectorAll('[lang="it"]')].map((e) => e.textContent);
     expect(marked).toEqual(['Precedenza e incroci', 'Segnali', 'Luci']);
+  });
+
+  it('trap words: the next step says where they are met and links to Practice', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const where = await screen.findByTestId('trap-where');
+    expect(where.textContent).toContain('You meet them in practice: after an answer, tap a word to see what it does.');
+    expect(within(where).getByRole('link', { name: 'Go to Practice' }).getAttribute('href')).toBe('#/practice');
+  });
+
+  it('the booking rule shows under the road until "Book the exam" is the current stop', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect((await screen.findByTestId('book-rule')).textContent).toBe(
+      'Book the exam when 3 mocks in a row, on 3 different days, have 2 errors or fewer. Driving schools often book a few weeks ahead.',
+    );
+    cleanup();
+    const stops = progress().stops.map((x) => ({ ...x, state: x.id === 'M5' ? ('now' as const) : ('done' as const) }));
+    h.getProgress.mockResolvedValue(progress({ stops }));
+    render(<Progress />);
+    await screen.findByText('Your road to the exam');
+    expect(screen.queryByTestId('book-rule')).toBeNull();
+  });
+
+  it('topics say how they are ranked', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText('Ranked by the share of right answers: the lowest first.')).toBeTruthy();
+  });
+
+  it('a first estimate is labelled on the goal card, with the reason', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true }));
+    render(<Progress />);
+    const first = await screen.findByTestId('goal-first');
+    expect(first.textContent).toBe('First estimate. It rests on fewer than 5 days of study, so it can still move a lot. It gets surer as you study.');
+    cleanup();
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    await screen.findByText('Your goal');
+    expect(screen.queryByTestId('goal-first')).toBeNull();
+  });
+
+  it('back from "Rules for this topic", focus returns to the topic row that opened it', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    fireEvent.click(within(region).getByRole('button'));
+    expect(location.hash).toBe('#/revision/4');
+    cleanup();
+    location.hash = '#/progress';
+    render(<Progress />);
+    const back = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole('button')));
+    // only once: a later visit starts at the heading again
+    cleanup();
+    render(<Progress />);
+    await screen.findByRole('region', { name: 'Topics, weakest first' });
+    expect(document.activeElement?.tagName).toBe('H1');
   });
 
   it('one filled button: Go to today\'s plan', async () => {
