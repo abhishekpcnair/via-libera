@@ -867,6 +867,30 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Motivo**: sono le righe del motore per la v0.9 della decisione. Ognuna è piccola e ognuna sta dietro un flag o un test, quindi quella che muove una soglia si può trattenere senza le altre.
 - **Accettazione**: provvisoria finché il Tester non accetta i numeri delle soglie e lo SME non accetta il passo delle regole, le etichette delle regole e la regola dei giorni feriali.
 
+## Progettazione v0.7 (24/12/2026)
+
+### D-68 Pagina Statistiche come sotto-scheda di Progressi (modifica UI-SPEC 3, 5.10, 9; il numero potrebbe cambiare al merge)
+- **Problema**: chi studia non vede perché il piano sceglie quello che sceglie, né se la stima dell'app su di lui è giusta. L'app madre ha una scheda Stats per questo; Via Libera no.
+- **Pareri**: UX (progetto, posizione), SME (parole, onestà, l'eccezione sulla probabilità di passare), BE (cosa può dare o ricavare la facciata sul dispositivo), PO (navigazione). Storia: `docs/stories/stats-and-back.md`.
+- **Decisione**:
+  - Una pagina Statistiche come seconda sotto-scheda di Progressi (**Progress | Stats** / **Progressi | Statistiche**, `#/progress/stats`), non una 5ª scheda principale: le quattro schede sono il giro quotidiano, una 5ª toglie spazio a 1024px, e la sotto-scheda è uno schema già noto da Errori | Parole.
+  - Otto riquadri (storia, sezione 4): gli errori previsti di oggi con l'intervallo nel tempo e le simulazioni sullo stesso grafico; esercizi per giorno e per settimana; per capitolo e per regola le giuste probabili su 10 con un intervallo e una parola su quanto è sicura la stima; errori e ripassi; simulazioni; come è stato scelto il piano di oggi; giuste previste contro giuste vere dopo 300 risposte; cosa i numeri non vedono.
+  - I numeri del giorno sono i valori tenuti fermi di D-67, così Statistiche non contraddice mai Progressi o Oggi.
+  - La probabilità di passare compare solo in Statistiche, come "circa n simulazioni su 10" con un intervallo; mai come percentuale né come titolo (eccezione a UI-SPEC 9).
+  - Il BE aggiunge `getStats()` (in coda ad `api.ts`), gli intervalli per capitolo e di superamento dai 200 campioni esistenti, una funzione per le regole, un aggancio di previsione nel replay (ogni stima fatta prima della sua risposta) e una fotografia giornaliera nella chiave `statsDaily` (al massimo 365 giorni, nelle copie salvate). Nessuna nuova dipendenza; `getStats()` sotto i 100 ms con 20.000 eventi.
+- **Accettazione**: provvisoria. SME: l'eccezione sulla probabilità di passare, le righe di onestà, le stringhe IT (veto sui contenuti). PO: la posizione nella navigazione. Tester: i dati di prova e i limiti della storia.
+- **Perché**: chi può controllare l'app si fida per le ragioni giuste; l'incertezza è detta a parole, non nascosta in un numero.
+
+### D-69 Indietro dalla configurazione e dalla scheda iniziale del test (modifica UI-SPEC da 5.1 a 5.3, `guard`; il numero potrebbe cambiare al merge)
+- **Problema**: dopo aver scelto la lingua, non si può tornare indietro a cambiarla (giro delle persona, 24/12/2026).
+- **Pareri**: UX, FE, PO. La richiesta chiedeva Indietro verso la scelta della lingua su entrambe le schermate.
+- **Decisione**:
+  - La configurazione ha "Back" / "Indietro" verso Benvenuto. I dati inseriti restano come bozza (`setupDraft`, scritta a ogni modifica), così il link e l'Indietro del browser fanno la stessa cosa.
+  - La scheda iniziale del test, solo prima di "Begin", ha "Indietro" verso la configurazione (un passo indietro, non direttamente alla lingua; da confermare dal PO). Dopo "Begin" il test è aperto e Indietro sparisce; la lingua resta modificabile nelle Impostazioni.
+  - `guard` permette Benvenuto e configurazione finché `checkState` è `none`. Benvenuto segna la lingua attuale con "Current" / "Attuale"; una lingua diversa ricarica i suoi testi di aiuto e l'interfaccia prima della configurazione.
+- **Accettazione**: PO (un passo indietro nel test). Tester: il test e2e IT → EN → IT e il test unitario di `guard` della storia.
+- **Perché**: una scelta che non si può annullare sulla prima schermata è la prima cosa in cui inciampa chi inizia.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
