@@ -19,7 +19,23 @@ import styles from './Mock.module.css';
 export const TIME_UP_KEY = 'vl.mockTimeUp';
 /** The id of the last "time ran out while the app was closed" mock whose notice was shown. */
 export const RAN_OUT_SEEN_KEY = 'vl.mockRanOutSeen';
+/** Dots a row: 2 rows of 15 in the column, 3 rows of 10 below 720px, where 15 cells would be too small to tap. */
 const PER_ROW = 15;
+const PER_ROW_NARROW = 10;
+const NARROW = '(max-width: 719px)';
+
+/** True below 720px wide; follows the window. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(NARROW);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return narrow;
+}
 
 /** True once per mock that timed out while the app was closed (UI-SPEC 5.7): the notice is not repeated. */
 function takeRanOut(): boolean {
@@ -329,13 +345,18 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   );
 }
 
-/** 2 rows of 15 numbered dots. One tab stop; arrows (and Home/End) move, Enter or click opens (UI-SPEC 11). */
+/**
+ * 2 rows of 15 numbered dots (3 rows of 10 below 720px, with a legend). One tab stop; arrows (and Home/End) move,
+ * Enter or click opens (UI-SPEC 11).
+ */
 function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; current: number; onOpen: (i: number) => void }) {
   const { t } = useT();
   const [focus, setFocus] = useState(current);
   const [seen, setSeen] = useState(current);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const n = answers.length;
+  const narrow = useNarrow();
+  const perRow = narrow ? PER_ROW_NARROW : PER_ROW;
 
   // follow the current statement (render-time sync, no effect)
   if (seen !== current) {
@@ -350,7 +371,7 @@ function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; cur
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: PER_ROW, ArrowUp: -PER_ROW };
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRow, ArrowUp: -perRow };
     const by = step[e.key];
     if (by !== undefined) {
       e.preventDefault();
@@ -365,26 +386,45 @@ function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; cur
   };
 
   return (
-    <div role="group" aria-label={t('mock.grid')} className={styles.grid} onKeyDown={onKeyDown}>
-      {answers.map((a, i) => (
-        <button
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          tabIndex={i === focus ? 0 : -1}
-          className={[styles.dot, a !== null ? styles.filled : '', i === current ? styles.current : ''].filter(Boolean).join(' ')}
-          aria-label={a !== null ? t('mock.dotAnswered', { n: i + 1 }) : t('mock.dotOpen', { n: i + 1 })}
-          aria-current={i === current ? 'step' : undefined}
-          onClick={() => {
-            setFocus(i);
-            onOpen(i);
-          }}
-        >
-          <span aria-hidden="true">{i + 1}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div role="group" aria-label={t('mock.grid')} className={styles.grid} onKeyDown={onKeyDown}>
+        {answers.map((a, i) => (
+          <button
+            key={i}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            tabIndex={i === focus ? 0 : -1}
+            className={[styles.dot, a !== null ? styles.filled : '', i === current ? styles.current : ''].filter(Boolean).join(' ')}
+            aria-label={a !== null ? t('mock.dotAnswered', { n: i + 1 }) : t('mock.dotOpen', { n: i + 1 })}
+            aria-current={i === current ? 'step' : undefined}
+            onClick={() => {
+              setFocus(i);
+              onOpen(i);
+            }}
+          >
+            <span aria-hidden="true">{i + 1}</span>
+          </button>
+        ))}
+      </div>
+      {/* the narrow grid explains its three looks; the dots' names already say it to a screen reader */}
+      {narrow && (
+        <p className={styles.legend} aria-hidden="true" data-testid="mock-legend">
+          <span>
+            <span className={`${styles.key} ${styles.keyCurrent}`} />
+            {t('mock.legendCurrent')}
+          </span>
+          <span>
+            <span className={`${styles.key} ${styles.keyFilled}`} />
+            {t('mock.legendAnswered')}
+          </span>
+          <span>
+            <span className={styles.key} />
+            {t('mock.legendOpen')}
+          </span>
+        </p>
+      )}
+    </>
   );
 }

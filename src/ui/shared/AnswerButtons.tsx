@@ -42,7 +42,8 @@ export function AnswerButtons({ mode, chosen, onAnswer, disabled = false, keys =
       onClick={() => onAnswer(c)}
       lang={lang}
     >
-      {chosen === c && !revealed && <TickIcon className={styles.tick} />}
+      {/* the mock never says right or wrong: a plain mark, not a tick that reads as "correct" */}
+      {chosen === c && !revealed && (mode === 'mock' ? <span className={styles.mark} aria-hidden="true" /> : <TickIcon className={styles.tick} />)}
       <span>{label}</span>
       {/* aria-pressed already says it is the chosen one; the words are for the eye */}
       {chosen === c && revealed && (

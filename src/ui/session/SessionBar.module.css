@@ -57,6 +57,21 @@
   }
 }
 
+/* "Leave the mock" is "Leave" / "Esci" in the narrow bar, so the timer keeps its room (w6 G4) */
+.short {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
 .progress {
   display: flex;
   gap: var(--s-3);

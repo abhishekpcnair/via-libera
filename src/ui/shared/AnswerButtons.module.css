@@ -61,6 +61,15 @@
   flex: none;
 }
 
+/* mock: the chosen answer has a small solid square, neutral, next to the 3px border */
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
 @media (max-height: 700px) {
   .tf {
     height: var(--tap-ans);

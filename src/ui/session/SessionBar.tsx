@@ -96,8 +96,23 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
             <span aria-hidden="true">{mmss(left)}</span>
           </p>
         )}
-        <Button variant="outlined" className={styles.exit} onClick={() => (exit === 'close' ? onStop?.() : dialog.current?.showModal())}>
-          {exit === 'pause' ? t('session.pause') : exit === 'close' ? t('common.close') : t('session.leaveMock')}
+        <Button
+          variant="outlined"
+          className={styles.exit}
+          onClick={() => (exit === 'close' ? onStop?.() : dialog.current?.showModal())}
+          // the narrow bar shows "Esci" / "Leave"; the name stays the whole label, which starts with the visible word
+          aria-label={exit === 'leaveMock' ? t('session.leaveMock') : undefined}
+        >
+          {exit === 'pause' ? (
+            t('session.pause')
+          ) : exit === 'close' ? (
+            t('common.close')
+          ) : (
+            <>
+              <span className={styles.long}>{t('session.leaveMock')}</span>
+              <span className={styles.short}>{t('session.leaveMockShort')}</span>
+            </>
+          )}
         </Button>
       </div>
       <div className={styles.track} aria-hidden="true">
