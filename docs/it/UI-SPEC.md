@@ -63,6 +63,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - Barra superiore sotto la striscia di strada, 56px: logotipo a sinistra, poi **Today · Practice · Mistakes · Progress**, ingranaggio a destra. IT: **Oggi · Esercizi · Errori · Progressi**, ingranaggio = Impostazioni.
 - Scheda di navigazione corrente: testo `--ink` e sottolineatura da 2px. Nessuna icona sulle schede di navigazione.
 - Errori ha due sotto-schede: **Mistakes | Words** (Errori | Parole).
+- Progressi ha due sotto-schede: **Progress | Stats** (Progressi | Statistiche); Statistiche è `#/progress/stats` (5.14, D-68).
 - Le Impostazioni contengono Aiuto e informazioni (Help & About).
 - Durante il test iniziale, gli esercizi e la simulazione, la barra è sostituita da una barra di sessione da 48px: testo di avanzamento a sinistra, uscita a destra. La simulazione mostra il timer al centro.
 - **Esercizi e test iniziale**: l'uscita è **Pause** (Pausa). Apre un pannello: "Continue" (pieno) e "Stop for now". Nel test iniziale, da 25 risposte in su, il pannello offre anche "See my result now" (5.3). I progressi sono sempre salvati. Esc equivale a Pausa.
@@ -90,6 +91,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Scopo**: scegliere la lingua dell'interfaccia.
 - **Layout**: striscia di strada, logotipo, una riga di promessa, due grandi pulsanti uguali "Italiano" e "English". Ognuno mostra la sua riga nella propria lingua. Sotto, in piccolo: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
 - Sotto ancora, un link testuale: **"I have a saved copy"** / **"Ho una copia salvata"**. Apre il ripristino (5.12). Un ripristino riuscito salta la configurazione e porta a Oggi.
+- **Ritorno** (Indietro dalla configurazione, D-69): la stessa schermata; il pulsante della lingua attuale porta "Current" / "Attuale" nella sua lingua. Scegliere una lingua porta alla configurazione con i dati inseriti; una lingua diversa ricarica prima i suoi testi di aiuto e l'interfaccia.
 - **Principale**: nessun pulsante pieno; i due pulsanti della lingua sono uguali (l'unica eccezione alla regola del pulsante pieno unico).
 - **Stati**: caricamento = solo logotipo. Errore (contenuti non caricati) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 
@@ -98,11 +100,12 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data).
 - **Minuti al giorno**: 15 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
 - **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta.
+- **Indietro** (D-69): un link testuale "Back" / "Indietro" sopra il titolo, come "Back to Settings", verso Benvenuto. I dati inseriti restano come bozza (chiave `setupDraft`), anche con l'Indietro del browser; "Start the check" la cancella.
 - **Errore**: una data passata → "Pick a date in the future." in linea.
 
 ### 5.3 Test iniziale
 - **Scopo**: misurare il livello di partenza. 60 domande, nessun esito mostrato, nessun timer.
-- **Prima la scheda introduttiva**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Principale: "Begin" / "Comincia". "Begin" è disattivato, con una semplice riga di avanzamento ("Getting the pictures ready…"), finché le figure non sono sul dispositivo.
+- **Prima la scheda introduttiva**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Principale: "Begin" / "Comincia". "Begin" è disattivato, con una semplice riga di avanzamento ("Getting the pictures ready…"), finché le figure non sono sul dispositivo. Sopra la scheda, solo prima di "Begin", un link testuale "Back" / "Indietro" verso la configurazione con i suoi dati (D-69).
 - **Layout**: barra di sessione "12 of 60" / "12 di 60" con una sottile linea di avanzamento. Figura (se c'è) sopra la domanda a 1280×800, alta al massimo 220px; nel layout basso la figura sta a sinistra (180px) e la domanda a destra. Domanda in serif, `lang="it"`. Poi VERO e FALSO affiancati (50% ciascuno, alti 64px), e "I don't know" / "Non lo so" come pulsante contornato a tutta larghezza sotto (44px). L'etichetta "Non lo so" segue la lingua dell'interfaccia; non è una formula d'esame.
 - **Dopo un tocco**: lo stato premuto resta 150ms, poi la domanda successiva. Nessun esito, niente inglese. Un link testuale "Change my last answer" / "Cambia l'ultima risposta" torna indietro di un passo, una sola volta.
 - **Tasti**: V, F, N, solo mentre il focus è nel gruppo delle risposte (sezione 11). Nessuna indicazione sui pulsanti.
@@ -177,6 +180,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ### 5.10 Progressi
 - **Layout**: (1) la strada con sei fermate: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). La fermata corrente è segnata con spunta ed etichetta, non solo con il colore, con una riga su cosa fa avanzare. "Test iniziale" si raggiunge quando il test iniziale è finito, o interrotto con 25 risposte o più. (2) Stato dell'obiettivo, una frase; dice sempre la verità, anche dopo "Keep my plan". (3) Grafico delle simulazioni: errori per simulazione rispetto a una linea a 3; le simulazioni abbandonate non compaiono. (4) Barre degli argomenti, prima i più deboli: "6 of 10 right" e il peso all'esame ("2 questions in the exam"). Una barra apre "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
 - **Prenota l'esame** mostra: "To be safe, aim for about 2 errors or fewer in your mocks."
+- Sotto-schede **Progress | Stats** in alto (D-68). Le barre degli argomenti finiscono con un link testuale "Come lo calcola l'app" verso Statistiche, con il focus sul titolo "Argomenti e regole".
 - **Principale**: "Go to today's plan".
 - **Vuoto**: il grafico mostra "Your first mock appears here." Nel layout basso la strada è orizzontale e alta 96px.
 - Nessun titolo con la percentuale di probabilità di superare l'esame, da nessuna parte.
@@ -215,6 +219,14 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Layout**: titolo del capitolo; una regola per scheda (da 2 a 4 schede), nella lingua dell'interfaccia, con la riga fissa "scritta per questa app". Barra di sessione "2 of 3".
 - **Principale**: "Next" / "Avanti"; all'ultima scheda "Done" → torna da dove si era partiti.
 - **Vuoto**: un capitolo senza note non viene mai proposto.
+
+### 5.14 Statistiche (D-68; storia `docs/stories/stats-and-back.md`)
+- **Scopo**: mostrare il modello al lavoro con parole semplici: cosa ha capito l'app dalle risposte e come pianifica la giornata. Non cambia nessun numero mostrato dalle altre schermate (D-67).
+- **Posizione**: la seconda sotto-scheda di Progressi, **Progress | Stats** (Progressi | Statistiche), `#/progress/stats`. Non è una scheda principale.
+- **Riquadri, in ordine**: Se l'esame fosse oggi (errori previsti, intervallo, probabilità di passare come "circa n simulazioni su 10", il grafico giorno per giorno con l'intervallo, la soglia a 3 e i quadratini delle simulazioni) · I tuoi esercizi (risposte e minuti al giorno, giuste per settimana, con la riga che gli esercizi sono scelti difficili) · Argomenti e regole (giuste probabili su 10 con un intervallo e una parola su quanto è sicura la stima, per capitolo e regola) · Errori e ripassi · Simulazioni · Come è stato scelto il piano di oggi (ogni passo, il motivo e i numeri dietro) · L'app ci prende? (giuste previste contro giuste vere, dopo 300 risposte) · Cosa questi numeri non vedono.
+- **Regole**: solo numeri interi, ogni stima con "circa" o un intervallo; ogni grafico ha un `aria-label` di una frase e una tabella "Mostra come tabella"; nessun significato affidato solo al colore; nessun termine del modello sullo schermo.
+- **Principale**: nessuno, tranne "Finisci il test" nello stato vuoto (meno di 25 risposte nel test iniziale).
+- **Stati**: elencati nella storia, sezione 6.
 
 ## 6. Stringhe chiave
 
@@ -270,7 +282,7 @@ Non ricompaiono più; "Show the hints again" si trova nell'Aiuto. Nessun avviso 
 
 ## 9. Regole di scrittura
 
-- Parole semplici, frasi brevi, seconda persona. Niente codici, sigle, termini del modello, decimali o percentuali di "probabilità di superare l'esame".
+- Parole semplici, frasi brevi, seconda persona. Niente codici, sigle, termini del modello, decimali o percentuali di "probabilità di superare l'esame". L'unica eccezione è Statistiche (5.14, D-68): la probabilità di passare come numero intero di simulazioni su 10 ("circa 3 simulazioni su 10"), mai come percentuale né come titolo.
 - I numeri sono concreti: "circa 7 errori", "da 14 a 24 ore", "12 da ripassare oggi". Sempre "circa" o un intervallo per le stime.
 - In inglese si dice "statements"; in italiano "domande". Si dice "mock", non "simulation test"; "mistakes", non "errors log".
 - I pulsanti sono verbi. Ogni passo concluso finisce con esattamente un pulsante "avanti".

@@ -63,6 +63,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - Top bar under the road strip, 56px: wordmark left, then **Today · Practice · Mistakes · Progress**, gear right. IT: **Oggi · Esercizi · Errori · Progressi**, gear = Impostazioni.
 - Current tab: `--ink` text and a 2px underline. No icons on tabs. On Settings, Help and About the gear is marked the same way (`aria-current`); Help and About start with a "Back to Settings" link (D-47).
 - Mistakes has two sub-tabs: **Mistakes | Words** (Errori | Parole).
+- Progress has two sub-tabs: **Progress | Stats** (Progressi | Statistiche); Stats is `#/progress/stats` (5.14, D-68).
 - Settings holds Help & About (Aiuto e informazioni).
 - During Check, Practice and Mock the bar is replaced by a 48px session bar: progress text left, the exit right. Mock shows the timer in the centre.
 - **Practice and Check**: the exit is **Pause** (Pausa). It opens a sheet: "Continue" (filled) and "Stop for now". In the check, from 25 answers, the sheet also offers "See my result now" (5.3). Progress is always saved. Esc equals Pause.
@@ -91,6 +92,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Purpose**: pick the interface language.
 - **Layout**: road strip, wordmark, one line of promise, two equal large buttons "Italiano" and "English". Each shows its line in its own language. Below, in small text: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
 - Below that, a text link: **"I have a saved copy"** / **"Ho una copia salvata"**. It opens Restore (5.12). A successful restore skips setup and lands on Today.
+- **Return visit** (Back from Setup, D-69): the same screen; the current language's button carries "Current" / "Attuale" in its own language. Picking a language goes to Setup with what was entered; a different language re-loads its help pack and the interface first.
 - **Primary**: none filled; the two language buttons are equal (the only exception to the one-filled-button rule).
 - **States**: loading = wordmark only. Error (content failed to load) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 
@@ -99,11 +101,12 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field).
 - **Minutes a day**: 15 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
 - **Primary**: "Start the check" / "Inizia il test". There is no Skip button.
+- **Back** (D-69): a text link "Back" / "Indietro" above the title, as "Back to Settings", to Welcome. What was entered is kept as a draft (settings key `setupDraft`), also for the browser's Back; "Start the check" clears it.
 - **Error**: a past date → "Pick a date in the future." inline.
 
 ### 5.3 Check
 - **Purpose**: measure the starting level. 60 statements, no feedback, no clock.
-- **Intro card first**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Primary: "Begin" / "Comincia". "Begin" is disabled with a plain progress line ("Getting the pictures ready…") until the figures are on the device.
+- **Intro card first**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Primary: "Begin" / "Comincia". "Begin" is disabled with a plain progress line ("Getting the pictures ready…") until the figures are on the device. Above the card, before "Begin" only, a text link "Back" / "Indietro" to Setup with its values (D-69).
 - **Layout**: session bar "12 of 60" / "12 di 60" with a thin progress line. Figure (if any) above the statement at 1280×800, max 220px high; in the short layout the figure sits left (180px) and the statement right. Statement in serif, `lang="it"`. Then VERO and FALSO side by side (each 50%, 64px high), and "I don't know" / "Non lo so" as an outlined full-width button below (44px). The "I don't know" label follows the interface language; it is not exam wording.
 - **After a tap**: 150ms hold on the pressed state, then the next statement. No verdict, no English. A text link "Change my last answer" / "Cambia l'ultima risposta" goes one step back, once.
 - **Keys**: V, F, N, only while focus is in the answer group (section 11). No hints on the buttons.
@@ -189,6 +192,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.10 Progress
 - **Layout**: (1) the road with six stops: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). The current stop is marked with a tick-and-label cue, not colour alone, with one line on what moves it forward. Stops are ticked only up to "You are here": a later stop reached on its own stays open until the ones before it are done (D-50). "Check" is reached when the check is finished, or ended with 25 answers or more. "Go to today's plan" sits directly under the road (D-44). (2) Goal status (5.11); it always tells the truth, also after "Keep my plan". `#/progress/goal` opens Progress scrolled to "Your goal", with focus on its heading (the Result's link, D-51); the heading lands wholly below the sticky top bar (bar height plus 24px of margin, D-52). (3) Mock chart: errors per mock against a line at 3; left mocks are not shown. (4) Topic bars: topics with 3 or more answers first, weakest first, "6 of 10 right" and the exam weight ("About 2 questions in the exam"); then the rest under "Too few answers yet", with an empty dashed bar (D-45, D-47). A bar opens "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
 - **Book the exam** shows: "To be safe, aim for about 2 errors or fewer in your mocks."
+- Sub-tabs **Progress | Stats** at the top (D-68). The topic bars end with a text link "How the app works this out" to Stats, focus on its "Topics and rules" heading.
 - **Primary**: "Go to today's plan".
 - **Empty**: chart shows "Your first mock appears here." In the short layout the road is horizontal, about 96px high, and grows with long names and text size (D-43).
 - No pass-% headline anywhere.
@@ -240,6 +244,14 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Layout**: chapter title; one rule per card (2 to 4 cards), in the interface language, with the fixed "written for this app" line under the card title (D-45). Session bar "2 of 3". The same pinned "Next" and fade as practice.
 - **Primary**: "Next" / "Avanti"; last card "Done" → back to where the learner came from.
 - **Empty**: a chapter with no notes is never offered.
+
+### 5.14 Stats (D-68; story `docs/stories/stats-and-back.md`)
+- **Purpose**: show the model at work in plain words: what the app has worked out from the answers and how it plans the day. It changes no number other screens show (D-67).
+- **Place**: the second sub-tab of Progress, **Progress | Stats** (Progressi | Statistiche), `#/progress/stats`. Not a main tab.
+- **Cards, in order**: If the exam were today (expected errors, range, pass chance as "about n of 10 mocks", the day-by-day chart with the range, the pass line at 3 and mock squares) · Your practice (answers and minutes per day, right per week, with the line that practice is chosen to be hard) · Topics and rules (likely right of 10 with a range and a how-sure word, per chapter and rule) · Mistakes and reviews · Mocks · How today's plan was picked (each step, its reason and the numbers behind it) · Does the app guess right? (expected against actual right answers, after 300 answers) · What these numbers cannot see.
+- **Rules**: integers only, every estimate with "about" or a range; every chart has a one-sentence `aria-label` and a "Show as a table" table; no colour-only meaning; no model terms on screen.
+- **Primary**: none, except "Finish the check" on the empty state (under 25 check answers).
+- **States**: listed in the story, section 6.
 
 ## 6. Key strings
 
@@ -296,7 +308,7 @@ They never show again; "Show the hints again" is in Help. No notice is shown whi
 
 ## 9. Wording rules
 
-- Plain words, short sentences, second person. No codes, tags, model terms, decimals or percentages of "pass chance".
+- Plain words, short sentences, second person. No codes, tags, model terms, decimals or percentages of "pass chance". The one exception is Stats (5.14, D-68): the pass chance as a whole number of mocks out of 10 ("about 3 of 10 mocks"), never a percentage or a headline.
 - Numbers are concrete: "about 7 errors", "14 to 24 hours", "12 due today". Always "about" or a range for estimates.
 - EN says "statements"; IT says "domande". Say "mock", not "simulation test"; "mistakes", not "errors log".
 - Buttons are verbs. Every finished step ends with exactly one "next" button.
