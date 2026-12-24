@@ -1000,6 +1000,30 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (ruling, the +30 cap and the 1/3 share are PO proposals). SME: to accept the cap, the 1/3 share, the "first estimate" label and the hidden earliest day (content veto). Tester: accepts the facade tests (`tests/ui/rcFacade.test.ts`), including "Result, then practice 3 of 10, then a failed mock: the same or a worse state".
 - **Why**: one learner, one day, one answer to "will I be ready?". An estimate that wobbles with every answer, or gets better after a failed mock, is not honest (D-09), and an option nobody can keep is not an option.
 
+## v0.7 design (24/12/2026)
+
+### D-68 Stats page as a Progress sub-tab (amends UI-SPEC 3, 5.10, 9; number may need renumbering at merge)
+- **Issue**: learners cannot see why the plan picks what it picks, or whether the app's guess about them is right. The parent app has a Stats tab for this; Via Libera has none.
+- **Views**: UX (design, place), SME (wording, honesty, the pass-chance exception), BE (what the facade can give or derive on device), PO (navigation). Story: `docs/stories/stats-and-back.md`.
+- **Decision**:
+  - A Stats page as the second sub-tab of Progress (**Progress | Stats** / **Progressi | Statistiche**, `#/progress/stats`), not a 5th main tab: the four tabs are the daily loop, a 5th costs width at 1024px, and the sub-tab is a pattern learners know from Mistakes | Words.
+  - Eight cards (story section 4): today's expected errors with its range over time and mocks on the same chart; practice per day and week; per chapter and per rule likely right of 10 with a range and a how-sure word; mistakes and reviews; mocks; how today's plan was picked; expected against actual right answers after 300 answers; what the numbers cannot see.
+  - The numbers of the day are the held values of D-67, so Stats never disagrees with Progress or Today.
+  - Pass chance is shown on Stats only, as "about n of 10 mocks" with a range; never a percentage or a headline (exception to UI-SPEC 9).
+  - BE adds `getStats()` (appended to `api.ts`), per-chapter and pass ranges from the existing 200 samples, a rule-level helper, a prediction hook in replay (each guess made before its answer), and a daily snapshot under the settings key `statsDaily` (at most 365 days, in backups). No new dependency; `getStats()` under 100 ms at 20,000 events.
+- **Acceptance**: provisional. SME: the pass-chance exception, the honesty lines, the IT strings (content veto). PO: the place in navigation. Tester: the seeds and budgets of the story.
+- **Why**: a learner who can check the app trusts it for the right reasons; the uncertainty is said out loud, in words, not hidden in one number.
+
+### D-69 Back from Setup and from the Check's start card (amends UI-SPEC 5.1 to 5.3, `guard`; number may need renumbering at merge)
+- **Issue**: after picking a language, a learner cannot go back to change it (persona round, 24/12/2026).
+- **Views**: UX, FE, PO. The brief asked for Back to the language choice on both screens.
+- **Decision**:
+  - Setup gets "Back" / "Indietro" to Welcome. What was entered is kept as a draft (`setupDraft`, written on every change), so the link and the browser's Back behave the same.
+  - The Check's start card, before "Begin" only, gets "Back" to Setup (one step back, not straight to the language; PO to confirm). After "Begin" the check is open and Back is gone; language stays changeable in Settings.
+  - `guard` allows Welcome and Setup while `checkState` is `none`. Welcome marks the current language with "Current" / "Attuale"; a different language re-loads its help pack and the interface before Setup opens.
+- **Acceptance**: PO (one step back on the Check). Tester: the e2e IT → EN → IT switch and the guard unit test of the story.
+- **Why**: a choice that cannot be undone on the first screen is the first thing a new learner hits.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
