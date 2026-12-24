@@ -28,7 +28,7 @@ test('backup: export, clear, import @smoke', async ({ page, context }, info) => 
   const file = info.outputPath(download.suggestedFilename());
   await download.saveAs(file);
   expect(download.suggestedFilename()).toMatch(/\.json$/);
-  await expect(page.getByText(`Saved in your Downloads folder as ${download.suggestedFilename()}.`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`Saved as ${download.suggestedFilename()} in your downloads (on a phone: the Files or Downloads app).`, { exact: false })).toBeVisible();
   const copy = JSON.parse(await readFile(file, 'utf8')) as unknown;
   expect(copy).toBeTruthy();
   expect(JSON.stringify(copy).length).toBeGreaterThan(1000);

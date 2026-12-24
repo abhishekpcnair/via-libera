@@ -8,9 +8,10 @@ import { GOAL_PATH, go, pathOf, useRoute } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
-import { GoalState, type GoalStateKind } from '../shared/GoalState';
+import { GoalReasonLine, GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
 import { dateSentence, GoalCard } from './GoalCard';
 import styles from './Progress.module.css';
@@ -107,7 +108,7 @@ function StopChecks({ stop, name, repeated }: { stop: ProgressView['stops'][numb
           {repeated.slice(0, 3).map((r, k) => (
             <span key={r.key}>
               {k > 0 && ', '}
-              {r.name ? <span lang="it">{r.name}</span> : r.topic}
+              {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={r.topic} />}
             </span>
           ))}
           .
@@ -137,6 +138,13 @@ function Road({ stops, repeated = [] }: { stops: ProgressView['stops']; repeated
               <span className={s.state === 'now' ? styles.here : 'sr-only'}>
                 {s.state === 'done' ? t('review.road.reached') : s.state === 'now' ? t('review.road.here') : t('review.road.ahead')}
               </span>
+              {/* the booking rule under its stop until the learner gets there (then "Next:" says it); the short
+                  layout's horizontal road has no room, so there it follows "Go to today's plan" (BookRule) */}
+              {s.id === 'M5' && s.state === 'later' && (
+                <span className={styles.stopRule} data-testid="book-rule">
+                  {t('review.road.bookRule')}
+                </span>
+              )}
             </li>
           );
         })}
@@ -144,6 +152,14 @@ function Road({ stops, repeated = [] }: { stops: ProgressView['stops']; repeated
       {now && STOPS[now.id] ? (
         <>
           <p className={styles.move}>{t(STOPS[now.id]!.move)}</p>
+          {/* trap words are met in practice, not on this page: the move line says where, and links there */}
+          {now.id === 'M1' && (
+            <p className={styles.where} data-testid="trap-where">
+              <a href="#/practice" className={styles.inline}>
+                {t('review.move.trapLink')}
+              </a>
+            </p>
+          )}
           <StopChecks stop={now} name={t(STOPS[now.id]!.name)} repeated={repeated} />
         </>
       ) : (
@@ -152,6 +168,13 @@ function Road({ stops, repeated = [] }: { stops: ProgressView['stops']; repeated
       {bookReached && <p className={styles.safe}>{t('review.safe')}</p>}
     </section>
   );
+}
+
+/** The short layout's place for the booking rule: under "Go to today's plan" (the road is horizontal there). */
+function BookRule({ stops }: { stops: ProgressView['stops'] }) {
+  const { t } = useT();
+  if (!stops.some((s) => s.id === 'M5' && s.state === 'later')) return null;
+  return <p className={styles.bookRuleShort}>{t('review.road.bookRule')}</p>;
 }
 
 // ---------- (2) goal status and warning (5.11) ----------
@@ -203,7 +226,8 @@ function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean
   const mockLine =
     mockFailed && (goal.kind === 'onTrack' || goal.kind === 'noDate') ? <p data-testid="goal-mock-failed">{t('review.goal.mockFailed')}</p> : null;
   const notOnTrack = goal.kind === 'tight' || goal.kind === 'behind';
-  const state = goal.kind === 'onTrack' || notOnTrack ? <GoalState kind={goal.kind as GoalStateKind} /> : null;
+  // the one verdict with its "First estimate" tag (D-67); the reason line says why the date is wide or far
+  const state = goal.kind === 'onTrack' || notOnTrack ? <GoalState kind={goal.kind as GoalStateKind} firstEstimate={goal.firstEstimate} /> : null;
 
   return (
     <section className={styles.section} aria-labelledby="progress-goal">
@@ -221,11 +245,17 @@ function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean
           </div>
         </Card>
       ) : notOnTrack && !goal.kept ? (
-        <GoalCard goal={goal as GoalStatus & { kind: 'tight' | 'behind' }} t={t} fmtDate={fmtDate} extra={pace} />
+        <GoalCard goal={goal as GoalStatus & { kind: 'tight' | 'behind' }} t={t} fmtDate={fmtDate} extra={
+            <>
+              {pace}
+            </>
+          }
+        />
       ) : (
         <>
           {state}
           <p className={styles.goalLine}>{line}</p>
+          <GoalReasonLine reason={goal.reasonKey} />
           {mockLine}
           {pace}
           {/* after "Keep my plan" the line keeps its state; the options stay one tap away in Settings */}
@@ -313,25 +343,28 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
           <span className={styles.key} aria-hidden="true" />
           {t('review.chart.line')}
         </figcaption>
-        <table className="sr-only">
-          <caption>{t('review.chart.summary', { count: shown.length })}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('review.chart.colDate')}</th>
-              <th scope="col">{t('review.chart.colErrors')}</th>
-              <th scope="col">{t('review.chart.colResult')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((m) => (
-              <tr key={m.id}>
-                <td>{fmtDate(m.day)}</td>
-                <td>{m.errors}</td>
-                <td>{m.errors <= PASS_LINE ? t('review.chart.passed') : t('review.chart.failed')}</td>
+        {/* WCAG 1.4.10: a table ignores width and overflow, so the clip sits on a block around it (320px reflow) */}
+        <div className="sr-only">
+          <table>
+            <caption>{t('review.chart.summary', { count: shown.length })}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('review.chart.colDate')}</th>
+                <th scope="col">{t('review.chart.colErrors')}</th>
+                <th scope="col">{t('review.chart.colResult')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <tr key={m.id}>
+                  <td>{fmtDate(m.day)}</td>
+                  <td>{m.errors}</td>
+                  <td>{m.errors <= PASS_LINE ? t('review.chart.passed') : t('review.chart.failed')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </figure>
     </section>
   );
@@ -342,8 +375,21 @@ function MockChart({ mocks }: { mocks: ProgressView['mocks'] }) {
 /** Fewer answers than this and a topic's bar says nothing yet (as Result needs 3 before judging a chapter). */
 const FEW = 3;
 
+/** The topic whose "Rules for this topic" was opened from here: back on Progress ("Close" or "Done"), focus returns
+ *  to its row, not to the page heading. */
+let openedRules: number | null = null;
+
 function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: Set<number> }) {
   const { t } = useT();
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (openedRules === null) return;
+    const row = list.current?.querySelector<HTMLButtonElement>(`button[data-chapter="${openedRules}"]`);
+    openedRules = null;
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: 'center' });
+  }, []);
   // topics with 3 or more answers weakest first (the facade order), then one group under its own heading for the
   // topics with too few answers to judge, the practised ones first, so "weakest first" holds for what is listed
   const judged = topics.filter((x) => x.total >= FEW);
@@ -356,7 +402,9 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
     const body = (
       <>
         <span className={styles.topicLine}>
-          <span className={styles.topicName}>{x.name}</span>
+          <span className={styles.topicName}>
+            <ChapterName name={x.name} />
+          </span>
           <span className={styles.topicMeta}>
             {score}
             {' · '}
@@ -371,7 +419,15 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
     return (
       <li key={x.chapter}>
         {rules.has(x.chapter) ? (
-          <button type="button" className={`${styles.topic} ${styles.topicButton}`} onClick={() => go(pathOf('revision', { chapter: x.chapter }))}>
+          <button
+            type="button"
+            className={`${styles.topic} ${styles.topicButton}`}
+            data-chapter={x.chapter}
+            onClick={() => {
+              openedRules = x.chapter;
+              go(pathOf('revision', { chapter: x.chapter }));
+            }}
+          >
             {body}
             <span className="sr-only">{t('review.topics.open')}</span>
             <span className={styles.chevron} aria-hidden="true">
@@ -385,8 +441,9 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
     );
   };
   return (
-    <section className={styles.section} aria-labelledby="progress-topics">
+    <section ref={list} className={styles.section} aria-labelledby="progress-topics">
       <h2 id="progress-topics">{t('review.topics.title')}</h2>
+      <p className={styles.rank}>{t('review.topics.rankNote')}</p>
       {judged.length > 0 && (
         <ul className={styles.topics} data-testid="topics-judged">
           {judged.map(row)}
@@ -426,6 +483,7 @@ export function Progress() {
               {t('review.today')}
             </Button>
           </div>
+          <BookRule stops={load.data.progress.stops} />
           <GoalBlock goal={load.data.goal} mockFailed={lastMockFailed(load.data.progress.mocks)} />
           <MockChart mocks={load.data.progress.mocks} />
           <TopicBars topics={load.data.progress.topics} rules={load.data.rules} />

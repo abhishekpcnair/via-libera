@@ -38,7 +38,7 @@ vi.mock('../../src/app/api', () => ({
 vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
 
 import { fmtDate, setLang } from '../../src/i18n/t';
-import { Mistakes, MISTAKES_PAGE } from '../../src/ui/screens/Mistakes';
+import { Mistakes, MISTAKES_PAGE, TOPIC_ROWS } from '../../src/ui/screens/Mistakes';
 import { Progress } from '../../src/ui/screens/Progress';
 import { Words } from '../../src/ui/screens/Words';
 
@@ -133,6 +133,14 @@ describe('Mistakes', () => {
     const btn = screen.getByRole('button', { name: 'Practise due mistakes (2)' });
     expect(btn.className).toMatch(/filled/);
     expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
+  });
+
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    await screen.findByText('Right of way', { exact: false });
+    const heads = [...document.querySelectorAll('h2')].map((e) => e.querySelector('[lang="it"]')?.textContent);
+    expect(heads).toEqual(['Precedenza e incroci', 'Segnali']);
   });
 
   it('names the rule on a row when the bank has one, in Italian (ruling #8)', async () => {
@@ -236,11 +244,55 @@ describe('Mistakes', () => {
     expect(sk.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
   });
 
+  it('a topic shows 3 rows, then "Show all N in this topic" opens and folds it again', async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => row(`t${i}`, 4));
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows }] });
+    render(<Mistakes />);
+    await screen.findByText('Frase t0');
+    const listed = () => screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase')).length;
+    expect(listed()).toBe(TOPIC_ROWS);
+    const all = screen.getByRole('button', { name: 'Show all 7 in this topic' });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(all);
+    expect(listed()).toBe(7);
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fewer);
+    expect(listed()).toBe(TOPIC_ROWS);
+  });
+
+  it('every row opens to the whole statement, the official answer, the Why and the meaning', async () => {
+    const r = { ...row('q1', 4), answerTrue: false, why: 'Perché il segnale vieta la svolta.', meaning: 'The sign allows the turn.' };
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [r, row('q2', 4)] }] });
+    render(<Mistakes />);
+    const open = (await screen.findAllByRole('button', { name: 'Show the answer and why' }))[0]!;
+    // every row has the control, not only the rows whose text is cut
+    expect(screen.getAllByRole('button', { name: 'Show the answer and why' })).toHaveLength(2);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('The answer is FALSO.')).toBeNull();
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('The answer is FALSO.')).toBeTruthy();
+    expect(screen.getByText('Perché il segnale vieta la svolta.')).toBeTruthy();
+    expect(screen.getByText('The sign allows the turn.')).toBeTruthy();
+  });
+
+  it('explains "New to you" once, and the figure button is told apart by its statement', async () => {
+    const f = row('q9', 4, { isNew: true });
+    h.getMistakes.mockResolvedValue(mistakes({ groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [{ ...f, item: { ...f.item, figure: 12 } }] }] }));
+    render(<Mistakes />);
+    expect(await screen.findByText('"New to you" marks a statement you answered "I don\'t know" in the check.')).toBeTruthy();
+    const thumb = screen.getByRole('button', { name: 'Enlarge the figure' });
+    expect(document.getElementById(thumb.getAttribute('aria-describedby')!)?.textContent).toBe('Frase q9');
+    expect(thumb.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+
   it('pages lists over 200 rows', async () => {
     const rows = Array.from({ length: MISTAKES_PAGE + 5 }, (_, i) => row(`r${i}`, 4));
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
     render(<Mistakes />);
     await screen.findByText('Frase r0');
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${MISTAKES_PAGE + 5} in this topic` }));
     expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase'))).toHaveLength(MISTAKES_PAGE);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText(`Frase r${MISTAKES_PAGE + 4}`)).toBeTruthy();
@@ -351,7 +403,7 @@ describe('Progress', () => {
       'All topicsStill ahead',
       'Mistakes under controlStill ahead',
       'Mock-readyStill ahead',
-      'Book the examStill ahead',
+      'Book the examStill aheadBook the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
     expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
@@ -653,6 +705,8 @@ describe('Progress', () => {
     expect(screen.getByText('Dashed line: 3 errors, the most you can make and still pass.')).toBeTruthy();
     // the drawing is decorative; the table carries the data
     expect(document.querySelector('figure svg')?.getAttribute('aria-hidden')).toBe('true');
+    // WCAG 1.4.10: a table keeps its content width, so it is clipped inside a block, not by its own class
+    expect(table.parentElement?.className).toBe('sr-only');
   });
 
   it('topic bars: weakest first, unpractised last, "6 of 10 right", weight, rules link only where rules exist', async () => {
@@ -667,6 +721,73 @@ describe('Progress', () => {
     expect(within(items[1]!).queryByRole('button')).toBeNull();
     fireEvent.click(within(items[0]!).getByRole('button'));
     expect(location.hash).toBe('#/revision/4');
+  });
+
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    const marked = [...region.querySelectorAll('[lang="it"]')].map((e) => e.textContent);
+    expect(marked).toEqual(['Precedenza e incroci', 'Segnali', 'Luci']);
+  });
+
+  it('trap words: the next step says where they are met and links to Practice', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const where = await screen.findByTestId('trap-where');
+    expect(where.textContent).toContain('You meet them in practice: after an answer, tap a word to see what it does.');
+    expect(within(where).getByRole('link', { name: 'Go to Practice' }).getAttribute('href')).toBe('#/practice');
+  });
+
+  it('the booking rule shows under the road until "Book the exam" is the current stop', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect((await screen.findByTestId('book-rule')).textContent).toBe(
+      'Book the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
+    );
+    cleanup();
+    const stops = progress().stops.map((x) => ({ ...x, state: x.id === 'M5' ? ('now' as const) : ('done' as const) }));
+    h.getProgress.mockResolvedValue(progress({ stops }));
+    render(<Progress />);
+    await screen.findByText('Your road to the exam');
+    expect(screen.queryByTestId('book-rule')).toBeNull();
+  });
+
+  it('topics say how they are ranked', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText('Ranked by the share of right answers: the lowest first.')).toBeTruthy();
+  });
+
+  it('a first estimate is labelled on the goal card, with the reason', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true }));
+    render(<Progress />);
+    const first = await screen.findByTestId('goal-first');
+    expect(first.textContent).toBe('First estimate. It rests on fewer than 5 days of study, so it can still move a lot. It gets surer as you study.');
+    cleanup();
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    await screen.findByText('Your goal');
+    expect(screen.queryByTestId('goal-first')).toBeNull();
+  });
+
+  it('back from "Rules for this topic", focus returns to the topic row that opened it', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    fireEvent.click(within(region).getByRole('button'));
+    expect(location.hash).toBe('#/revision/4');
+    cleanup();
+    location.hash = '#/progress';
+    render(<Progress />);
+    const back = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole('button')));
+    // only once: a later visit starts at the heading again
+    cleanup();
+    render(<Progress />);
+    await screen.findByRole('region', { name: 'Topics, weakest first' });
+    expect(document.activeElement?.tagName).toBe('H1');
   });
 
   it('one filled button: Go to today\'s plan', async () => {
