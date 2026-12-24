@@ -64,6 +64,8 @@ function launchDiagnostics(exit: string): string {
     "netstat -ano | Select-String ':" + CDP_PORT + " '",
     "'--- session'",
     "[Environment]::UserInteractive; (Get-Process -Id $PID).SessionId",
+    "'--- WebView2 policies'",
+    "foreach ($k in 'HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2','HKCU:\\Software\\Policies\\Microsoft\\Edge\\WebView2','HKLM:\\Software\\Policies\\Microsoft\\Edge') { if (Test-Path $k) { Get-ChildItem $k -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name; Get-ItemProperty $_.PSPath | Format-List | Out-String } ; Get-ItemProperty $k | Format-List | Out-String } else { \"$k missing\" } }",
     "'--- WebView2 runtime (pv)'",
     "foreach ($k in 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}','HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') { if (Test-Path $k) { \"$k = $((Get-ItemProperty $k).pv)\" } else { \"$k missing\" } }",
     "'--- screenshot'",
@@ -87,6 +89,7 @@ function launchDiagnostics(exit: string): string {
  */
 export async function startApp(): Promise<void> {
   if (await cdpUp()) return;
+  console.log(ps('Enable-Cdp.ps1', '-Exe', appExe(), '-Port', String(CDP_PORT)).trim());
   for (let attempt = 1; attempt <= 2; attempt++) {
     let exit = 'still running';
     const child = spawn(appExe(), [], {
