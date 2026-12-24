@@ -891,6 +891,20 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: PO (un passo indietro nel test). Tester: il test e2e IT → EN → IT e il test unitario di `guard` della storia.
 - **Perché**: una scelta che non si può annullare sulla prima schermata è la prima cosa in cui inciampa chi inizia.
 
+### D-70 Note di realizzazione delle Statistiche (D-68 come costruita su `w7/stats`; il numero potrebbe cambiare al merge)
+- **Problema**: D-68 lasciava alcune scelte alla realizzazione; qui sono registrate per il merge e le approvazioni.
+- **Decisione** (FE e BE):
+  - **File**: la facciata è un nuovo `src/app/stats.ts` (`getStats()`) sopra le viste di Oggi, Errori e Progressi, più un `statsSource()` aggiunto in fondo ad `api.ts`; i tipi in `src/app/statsView.ts`; le funzioni pure in `src/model/stats.ts`; la schermata è `Stats.tsx`, `StatsCharts.tsx` (SVG disegnato a mano) in un suo blocco caricato a parte (circa 25 kB, 8 kB gzip). `api.ts` riceve anche l'anello delle stime in `engState()` e la scrittura dell'istantanea in `derived()`.
+  - **Intervallo del giorno**: "Molto probabilmente tra {lo} e {hi}" è l'intervallo del Risultato (dal 10° al 90° percentile del numero di errori), così Statistiche e Risultato mostrano gli stessi tre numeri. La fascia del grafico conserva lo stesso intervallo ogni giorno.
+  - **`statsDaily`** è una mappa per giorno, non una lista: le mappe delle impostazioni si uniscono chiave per chiave, così un ripristino unisce i giorni della copia con quelli del dispositivo. I giorni oltre i 365 più recenti si tolgono con null.
+  - **Per regola**: probabilità di risposta giusta alla media delle domande della regola, solo abilità (senza la memoria delle singole domande), con minimo 0,5 come in E; l'intervallo usa insieme l'incertezza dell'abilità generale, del capitolo e della regola.
+  - **Gruppi di stime**: per stima arrotondata su 10 (non troncata), così il nome del gruppo e la stima media coincidono.
+  - **Scheda Errori**: manca la riga su come si chiude un errore: la schermata Errori non ha ancora quel testo (il testo è dell'SME, D-56).
+  - **Merge con `w6/fix-1` (D-67)**: questo ramo parte da `w6/engine`, che non ha ancora la E fissata per il giorno, quindi `statsSource().E` legge `derived().goal.E`. Al merge deve leggere `goalVerdict().E`, e `GoalHold.E` deve conservare `pwLo`, `pwHi`, `passLo` e `passHi` (altrimenti gli intervalli degli argomenti e della probabilità di superare si riducono al valore puntuale). La riga "Calcolato alla prima apertura di oggi" è vera solo dopo quel merge.
+  - **Non in questo ramo**: i link Indietro (D-69) sono su `w7/back`.
+- **Verifiche**: tabelle dei gate di `tests/calibration/gates.test.ts` identiche a `w6/engine` (i nuovi risultati si aggiungono senza cambiare nulla); `getStats()` da 43 a 68 ms con 20.000 risposte in vitest (manca ancora la misura del Tester sulla macchina di riferimento).
+- **Accettazione**: SME (le scelte su regole e gruppi di stime, la riga mancante), BE (i blocchi in `api.ts`), Tester (misura dei tempi).
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|

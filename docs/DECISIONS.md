@@ -941,6 +941,20 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (one step back on the Check). Tester: the e2e IT → EN → IT switch and the guard unit test of the story.
 - **Why**: a choice that cannot be undone on the first screen is the first thing a new learner hits.
 
+### D-70 Stats build notes (D-68 as built on `w7/stats`; number may need renumbering at merge)
+- **Issue**: D-68 left some choices to the build; this records them so the merge and the sign-offs see them.
+- **Decision** (FE and BE):
+  - **Files**: the facade is a new `src/app/stats.ts` (`getStats()`) over the Today, Mistakes and Progress views plus one appended `statsSource()` in `api.ts`; types in `src/app/statsView.ts`; pure builders in `src/model/stats.ts`; the screen is `Stats.tsx`, `StatsCharts.tsx` (hand-drawn SVG) and its own lazy chunk (about 25 kB, 8 kB gzip). `api.ts` also gets the guess ring in `engState()` and the snapshot write in `derived()`.
+  - **Range of the day**: "Most likely between {lo} and {hi}" is the Result's range (10th to 90th percentile of the error count), so Stats and Result show the same three numbers. The band of the chart stores the same range each day.
+  - **`statsDaily`** is a map keyed by day, not a list: settings maps merge key by key, so a restore merges the copy's days with this device's. Oldest days beyond 365 are removed with null.
+  - **Per rule**: chance right at the mean of the rule's items, skill only (item memory left out), floored at 0.5 as in E; the range uses the spread of the overall, chapter and rule skill together.
+  - **Guess groups**: by the guess rounded out of 10 (not cut down), so a group's name and its mean guess agree.
+  - **Mistakes card**: the line on how a mistake closes is left out: the Mistakes screen has no such text yet (SME owns the wording, D-56).
+  - **Merge with `w6/fix-1` (D-67)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge.
+  - **Not in this branch**: the Back links (D-69) are built on `w7/back`.
+- **Checks**: gate tables of `tests/calibration/gates.test.ts` identical to `w6/engine` (the new outputs are additive); `getStats()` 43 to 68 ms at 20,000 answers inside vitest (the Tester's run on the reference machine is still owed).
+- **Acceptance**: SME (the rule and guess-group choices, the missing close line), BE (the `api.ts` blocks), Tester (budget run).
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

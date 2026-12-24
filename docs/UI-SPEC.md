@@ -252,6 +252,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Rules**: integers only, every estimate with "about" or a range; every chart has a one-sentence `aria-label` and a "Show as a table" table; no colour-only meaning; no model terms on screen.
 - **Primary**: none, except "Finish the check" on the empty state (under 25 check answers).
 - **States**: listed in the story, section 6.
+- **As built** (D-70): the range of the day is the Result's range; the chart band starts at the first `statsDaily` day; guess groups are the guess rounded out of 10; the topic list opens each chapter's rules in a closed disclosure; the in-page list is a row of text buttons that move focus to each card heading.
 
 ## 6. Key strings
 
