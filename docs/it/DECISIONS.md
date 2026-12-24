@@ -827,6 +827,8 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - `src-tauri/Cargo.toml` aggiunge `serde` e `serde_json` come dipendenze dirette.
   - Per W2.3 la forma provata del passo WebView2 è: il nome nello script o nelle stringhe, altrimenti il plugin di download NSISdl in `$PLUGINSDIR`, che nel modello NSIS di Tauri usa solo il passo `downloadBootstrapper`. Cambia una forma di prova, non un limite delle soglie.
   - Trovato: la parte Rust viene compilata per la prima volta su un tag (DEF-50).
+  - `v0.6.0-rc.4` si è installata per utente (versione pre-release presa così com'è) e si è fermata a W2.4: nessuna porta CDP. Con la diagnostica di `v0.6.0-rc.5` si vede che app e WebView2 girano e mostrano il Benvenuto, ma nulla ascolta sulla 9222. Il test ora imposta anche la chiave di criterio `AdditionalBrowserArguments` di WebView2 per l'exe, solo sul runner. Su `v0.6.0-rc.6` W2.4, W2.6, W3.3, W2.8 e W2.9 passano.
+  - `v0.6.0-rc.6` non ha superato W2.5 in nessuna delle 5 esecuzioni: UI Automation non espone il campo "Nome file", e la finestra Apri appartiene al processo WebView2. `Dialog.ps1` ora trova la finestra di entrambi i processi e scrive il percorso con messaggi `WM_CHAR`, poi `IDOK`. Provato in locale su Windows 11 con la build rc.4.
 - **Accettazione**: la prossima esecuzione rc supera i passi che questi errori hanno fermato.
 - **Perché**: i numeri rc servono a trovare questi errori senza spendere un numero di versione pubblico (D-59).
 

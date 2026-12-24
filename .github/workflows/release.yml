@@ -251,7 +251,8 @@ jobs:
       # carry the data part. Each run saves a copy, deletes everything and restores it.
       - name: W2.5 journey 3 with the native dialogs (5 runs)
         run: |
-          $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path $env:VL_OUT 'w2.5.json'
+          # absolute: Playwright resolves a relative name against the config folder, not the job's working folder
+          $env:PLAYWRIGHT_JSON_OUTPUT_NAME = Join-Path (Join-Path $PWD $env:VL_OUT) 'w2.5.json'
           Invoke-Expression "$env:PW --grep 'W2\.5' --repeat-each 5 '--reporter=list,json'"
           $code = $LASTEXITCODE
           $r = if (Test-Path $env:PLAYWRIGHT_JSON_OUTPUT_NAME) { Get-Content -Raw $env:PLAYWRIGHT_JSON_OUTPUT_NAME | ConvertFrom-Json } else { $null }
