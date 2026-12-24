@@ -1,0 +1,422 @@
+/* Stats (UI-SPEC 5.14, D-68). Tokens only; chart marks reuse the ink and line tokens, so both themes keep their
+   contrast (3:1 for marks, 4.5:1 for text). Meaning is carried by shape and words, never by colour alone. */
+
+.lead {
+  font-size: var(--fs-s);
+  color: var(--ink-2);
+}
+
+.card {
+  gap: var(--s-3);
+}
+
+.heading {
+  font-size: var(--fs-title);
+}
+
+.heading:focus {
+  outline: none;
+}
+
+.heading:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.big {
+  font-size: var(--fs-stop);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+}
+
+.meta {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.metaBlock {
+  display: block;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 2px var(--s-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-min);
+  color: var(--ink-2);
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- contents ---------- */
+
+.contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jump {
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---------- charts ---------- */
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  background: var(--panel-2);
+  min-width: 0;
+}
+
+.chartTitle {
+  font-weight: 600;
+  font-size: var(--fs-meta);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.square {
+  max-width: 320px;
+}
+
+.axis {
+  stroke: var(--line-ctl);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--ink-2);
+  font-family: var(--ui);
+  font-size: var(--fs-min);
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.point {
+  fill: var(--ink);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+
+/* the range: a fill with no stroke, so it never reads as a second line */
+.band {
+  fill: var(--sunk);
+  stroke: none;
+}
+
+:root[data-theme='dark'] .band {
+  fill: var(--line-2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .band {
+    fill: var(--line-2);
+  }
+}
+
+.passLine {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* a mock: a square with an outline (shape, not colour) */
+.mock {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.bar {
+  fill: var(--ink-2);
+}
+
+.legend {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.keyLine {
+  display: inline-block;
+  width: var(--s-5);
+  border-top: 3px solid var(--ink);
+}
+
+.keyPass {
+  display: inline-block;
+  width: var(--s-5);
+  border-top: 2px dashed var(--ink);
+}
+
+.keyBand {
+  display: inline-block;
+  width: var(--s-5);
+  height: var(--s-3);
+  background: var(--sunk);
+  border: 1px solid var(--line-2);
+}
+
+.keyMock {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+}
+
+.keyDot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* ---------- tables ---------- */
+
+.details {
+  font-size: var(--fs-meta);
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: var(--fs-meta);
+}
+
+.table th,
+.table td {
+  padding: var(--s-1) var(--s-3) var(--s-1) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.table tbody th {
+  font-weight: 400;
+}
+
+/* ---------- topics ---------- */
+
+.topics,
+.rules,
+.mocks,
+.plan,
+.guessRows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics > li + li,
+.mocks > li + li,
+.plan > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.topic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--s-3) 0;
+}
+
+.topicLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px var(--s-3);
+}
+
+.topicName {
+  font-weight: 600;
+}
+
+.rules {
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+  padding-left: var(--s-4);
+  border-left: 2px solid var(--line);
+}
+
+.rule {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* a range out of 10: the band from lo to hi, the dot at the likely value */
+.range {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+}
+
+.rangeBand {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: var(--line-ctl);
+}
+
+.rangeDot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+.rangeFew {
+  height: 0;
+  border-top: 2px dashed var(--line-ctl);
+  border-radius: 0;
+  background: none;
+}
+
+/* ---------- mocks, plan, guesses ---------- */
+
+.mockRow {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+}
+
+.mockIcon {
+  display: inline-flex;
+  padding-top: 3px;
+  color: var(--ink);
+}
+
+.planRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-3) 0;
+}
+
+.guessRows {
+  gap: var(--s-1);
+}
+
+.gate {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--sunk);
+  overflow: hidden;
+}
+
+.gateFill {
+  display: block;
+  height: 100%;
+  background: var(--ink-2);
+}
+
+.bullets {
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+/* narrow screens: the charts scale down with the column, so their labels are drawn larger in chart units to stay
+   readable (about 12 to 14px on screen at 390px) */
+@media (max-width: 640px) {
+  .tick {
+    font-size: calc(var(--fs-min) * 1.7);
+  }
+
+  .square .tick {
+    font-size: var(--fs-min);
+  }
+}

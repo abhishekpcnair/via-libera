@@ -61,6 +61,7 @@ import { appBookingMocks, mockFacts } from './booking';
 export { BOOK_RULE_TEXT, type BookRuleText } from './booking';
 import { currentRoute } from './router';
 import { dayOneBlocks } from './dayOne';
+import { CALIBRATION_KEEP, errorsRange, snapshotPatch } from '../model/stats';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
 export { BackupError } from '../store/backup';
@@ -549,13 +550,25 @@ const dayAt = (ts: number = Date.now()): string => dayOf(ts, { tzOffsetMin: -new
 const daysBetween = (a: string, b: string): number => (b >= a ? daysFrom(a, b) : -daysFrom(b, a));
 
 let stCache: { evs: EventRow[]; tz: number; st: EngineState } | null = null;
+/** Stats (D-68): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
+ *  it made in all. */
+let preds: { p: number; ok: boolean }[] = [];
+let predN = 0;
 
 /** Engine state: replay of the whole answer log (D-21), recomputed only when the log changes. */
 function engState(): EngineState {
   const e = need(eng);
   const tz = clock().tzOffsetMin;
   if (stCache && stCache.evs === events && stCache.tz === tz) return stCache.st;
-  const st = e.replay(events as unknown as Ev[], { tzOffsetMin: tz });
+  const ring: { p: number; ok: boolean }[] = [];
+  let n = 0;
+  const st = e.replay(events as unknown as Ev[], { tzOffsetMin: tz }, (ev, p) => {
+    n++;
+    ring.push({ p, ok: !!ev.ok });
+    if (ring.length > 2 * CALIBRATION_KEEP) ring.splice(0, ring.length - CALIBRATION_KEEP);
+  });
+  preds = ring.slice(-CALIBRATION_KEEP);
+  predN = n;
   stCache = { evs: events, tz, st };
   return st;
 }
@@ -749,7 +762,25 @@ function derived(): Derived {
   let open = 0;
   for (const it of st.items.values()) if (it.tracked && !it.closed) open++;
   derivedCache = { key, st, goal, open, miles: milestones(st, goal.E, open) };
+  keepSnapshot(day, st, goal.E, open);
   return derivedCache;
+}
+
+/** Stats (D-68): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
+let snapDay = '';
+function keepSnapshot(day: string, st: EngineState, E: { mid: number; pw: number[]; pass: number }, open: number): void {
+  if (snapDay === day || !store || st.n === 0) return;
+  const r = errorsRange(E.mid, errorDist(E.pw, need(eng).eb.quota));
+  const patch = snapshotPatch(prefsDoc.statsDaily, day, { mid: Math.round(E.mid * 10) / 10, lo: r.lo, hi: r.hi, pass: Math.round(E.pass * 100) / 100, open });
+  snapDay = day;
+  if (!patch) return;
+  // a failed write only loses the day's band point, never an answer
+  void store.savePrefs({ statsDaily: patch }).then(
+    (doc) => {
+      prefsDoc = { ...prefsDoc, statsDaily: doc.statsDaily };
+    },
+    () => undefined,
+  );
 }
 
 /** Days between mocks at the learner's stage (D-20): 7 until M2, 3 after M2, 2 from M4. */
@@ -1923,6 +1954,7 @@ export async function resetAll(): Promise<void> {
   sessions = [];
   stCache = null;
   derivedCache = null;
+  snapDay = '';
   try {
     localStorage.removeItem('vl.theme');
     localStorage.removeItem('vl.size');
@@ -2717,4 +2749,30 @@ export async function dismissTodayNotice(kind: TodayNotice): Promise<void> {
 /** Record that a copy was saved today (the backup card then comes back monthly). Settings may call it too. */
 export async function markBackupSaved(): Promise<void> {
   await saveNoticeDoc({ lastBackup: dayAt() });
+}
+
+// ---------- Stats (D-68): what src/app/stats.ts reads; no other screen uses it ----------
+
+/** The facade state behind the Stats page, read-only: the engine state and bank, E of the day, the answer log, the
+ *  mocks and the engine's guesses before each answer. */
+export function statsSource() {
+  const d = derived();
+  const e = need(eng);
+  return {
+    eb: e.eb,
+    st: d.st,
+    E: d.goal.E,
+    open: d.open,
+    events: events as readonly EventRow[],
+    mocks: handedInMocks(),
+    counted: countedMocks().map((m) => ({ ...m, missedSubs: (tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined) ?? [] })),
+    snapshots: prefsDoc.statsDaily,
+    preds: preds as readonly { p: number; ok: boolean }[],
+    predN,
+    prefs,
+    day: dayAt(),
+    dayAt,
+    ruleName,
+    topicName,
+  };
 }

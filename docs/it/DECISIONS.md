@@ -974,6 +974,38 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: PO (un passo indietro nel test). Tester: il test e2e IT → EN → IT e il test unitario di `guard` della storia.
 - **Perché**: una scelta che non si può annullare sulla prima schermata è la prima cosa in cui inciampa chi inizia.
 
+### D-70 Note di realizzazione delle Statistiche (D-68 come costruita su `w7/stats`; il numero potrebbe cambiare al merge)
+- **Problema**: D-68 lasciava alcune scelte alla realizzazione; qui sono registrate per il merge e le approvazioni.
+- **Decisione** (FE e BE):
+  - **File**: la facciata è un nuovo `src/app/stats.ts` (`getStats()`) sopra le viste di Oggi, Errori e Progressi, più un `statsSource()` aggiunto in fondo ad `api.ts`; i tipi in `src/app/statsView.ts`; le funzioni pure in `src/model/stats.ts`; la schermata è `Stats.tsx`, `StatsCharts.tsx` (SVG disegnato a mano) in un suo blocco caricato a parte (circa 25 kB, 8 kB gzip). `api.ts` riceve anche l'anello delle stime in `engState()` e la scrittura dell'istantanea in `derived()`.
+  - **Intervallo del giorno**: "Molto probabilmente tra {lo} e {hi}" è l'intervallo del Risultato (dal 10° al 90° percentile del numero di errori), così Statistiche e Risultato mostrano gli stessi tre numeri. La fascia del grafico conserva lo stesso intervallo ogni giorno.
+  - **`statsDaily`** è una mappa per giorno, non una lista: le mappe delle impostazioni si uniscono chiave per chiave, così un ripristino unisce i giorni della copia con quelli del dispositivo. I giorni oltre i 365 più recenti si tolgono con null.
+  - **Per regola**: probabilità di risposta giusta alla media delle domande della regola, solo abilità (senza la memoria delle singole domande), con minimo 0,5 come in E; l'intervallo usa insieme l'incertezza dell'abilità generale, del capitolo e della regola.
+  - **Gruppi di stime**: per stima arrotondata su 10 (non troncata), così il nome del gruppo e la stima media coincidono.
+  - **Scheda Errori**: manca la riga su come si chiude un errore: la schermata Errori non ha ancora quel testo (il testo è dell'SME, D-56).
+  - **Merge con `w6/fix-1` (D-67)**: questo ramo parte da `w6/engine`, che non ha ancora la E fissata per il giorno, quindi `statsSource().E` legge `derived().goal.E`. Al merge deve leggere `goalVerdict().E`, e `GoalHold.E` deve conservare `pwLo`, `pwHi`, `passLo` e `passHi` (altrimenti gli intervalli degli argomenti e della probabilità di superare si riducono al valore puntuale). La riga "Calcolato alla prima apertura di oggi" è vera solo dopo quel merge. Fino ad allora non è mostrata (D-71).
+  - **Non in questo ramo**: i link Indietro (D-69) sono su `w7/back`.
+- **Verifiche**: tabelle dei gate di `tests/calibration/gates.test.ts` identiche a `w6/engine` (i nuovi risultati si aggiungono senza cambiare nulla); `getStats()` da 43 a 68 ms con 20.000 risposte in vitest (manca ancora la misura del Tester sulla macchina di riferimento).
+- **Accettazione**: SME (le scelte su regole e gruppi di stime, la riga mancante), BE (i blocchi in `api.ts`), Tester (misura dei tempi).
+
+### D-71 Correzioni del primo giro di revisione delle Statistiche (modifica D-68, D-70; il numero potrebbe cambiare al merge)
+- **Problema**: le revisioni w7-r1 di SME e Tester su `w7/stats` (`docs/reviews/w7-r1-sme.md`, `docs/reviews/w7-r1-qa.md`) hanno trovato tre blocchi sul testo e stati della schermata senza test.
+- **Decisione**:
+  - **"Calcolato alla prima apertura di oggi"** (`stats.exam.held`) è tolta da questo ramo: `statsSource().E` legge `derived().goal.E`, che si muove a ogni risposta, quindi la riga non è ancora vera. Torna al merge di `w6/fix-1` (D-67), con il passaggio a `goalVerdict().E`, `GoalHold.E` che conserva `pwLo/pwHi/passLo/passHi`, e un test che il riquadro dell'esame e gli intervalli degli argomenti restano fermi per la giornata e cambiano il giorno dopo. Il Tester conferma sulla build unita.
+  - **Simulazioni superate tra 1 e 9**: `passOf10` tiene n, lo e hi tra 1 e 9, così la pagina non dice mai "circa 10 su 10" (una certezza) né "circa 0" (senza speranza). In alto dice "9 o più" / "9 or more", in basso "1 o meno" / "1 or fewer" (solo agli estremi non limitati da D-72). Modifica la regola della checklist D-68 n = round(10 × pass).
+  - **Giudizi sulle stime**: "Si corregge man mano che rispondi" è sostituita, perché un errore costante nelle stime non sparisce con più risposte. Ottimista: "Considera la stima qui sopra un po' migliore di te e fidati di più delle simulazioni." Prudente: "La stima qui sopra potrebbe essere un po' bassa." (testo dello SME, l'inglese è nella storia; entrambi sostituiti da D-72.)
+  - **Test degli stati della schermata**: `tests/ui/statsScreen.test.tsx` mostra ogni stato delle Statistiche da una vista finta di `getStats()` (prima stima, "intervallo mostrato dal", la soglia e la sua barra, nessun gruppo con 30 risposte, i tre giudizi, nessuna simulazione, nessun giorno di studio, nessun errore aperto, stima incerta e poche risposte, le righe di superamento limitate, errore con Riprova, scheletro, non pronta), in inglese e una volta in italiano.
+- **Accettazione**: SME (il nuovo testo), Tester (i test degli stati; la riga del giorno sulla build unita).
+
+### D-72 Correzioni del secondo giro di revisione delle Statistiche (modifica D-71; il numero potrebbe cambiare al merge)
+- **Problema**: le revisioni w7-r2 di SME e UX su `w7/stats` (`docs/reviews/w7-r2-sme.md`, `docs/reviews/w7-r2-ux.md`) hanno trovato due blocchi. R2-B1: il giudizio "troppo prudente" "La stima qui sopra potrebbe essere un po' bassa" diceva il contrario del vero (la stima conta gli errori, quindi un'app prudente li sovrastima), e "qui sopra" non diceva quale riquadro. R2-B2: `hi` è limitato a 9 e `hi >= n`, quindi ogni n = 9 (qualsiasi probabilità da 0,85) diceva "9 o più", che esagera la preparazione.
+- **Decisione**:
+  - **Giudizi sulle stime**: dicono da che parte sbaglia, con parole del candidato, e nominano il riquadro (testo UX, entrambi i giudizi). Prudente: "Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." / "You may be doing a little better than the exam estimate at the top shows." Ottimista: "Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." / "You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." La prima frase ("È stata troppo prudente: ...") resta. Sostituisce il testo di D-71 e la proposta dello SME del secondo giro ("Considera la stima qui sopra un po' peggiore di te"), che diceva ancora "qui sopra" e in italiano suona come un giudizio sul candidato (R2-m2).
+  - **Estremi delle simulazioni superate**: `passOf10` restituisce anche `top` (round(10 × pass) non limitato vale 10, pass ≥ 0,95) e `bottom` (vale 0, pass < 0,05); la vista li porta come `passTop` / `passBottom`, e il riquadro dell'esame dice "9 o più" / "1 o meno" solo allora. Ogni altro n = 9 o 1 dice "circa 9 (tra {lo} e 9)" / "circa 1 (tra 1 e {hi})". Test a 0,86, 0,96, 0,12 e 0,03, in `tests/model/stats.test.ts` e sulla pagina.
+  - **Parentesi agli estremi** (SME m5): "9 o più, e probabilmente almeno {lo}" / "9 or more, and likely at least {lo}", "1 o meno, e probabilmente al massimo {hi}" / "1 or fewer, and likely at most {hi}".
+  - Non cambia: m6 (un estremo basso di 0 nel caso centrale resta mostrato come 1).
+- **Accettazione**: SME (approvazione del testo dei giudizi, in inglese e italiano, diverso dalla sua proposta del secondo giro), Tester (testi dei giudizi e della riga di superamento).
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|

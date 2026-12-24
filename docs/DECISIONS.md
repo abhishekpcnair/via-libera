@@ -1024,6 +1024,38 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (one step back on the Check). Tester: the e2e IT → EN → IT switch and the guard unit test of the story.
 - **Why**: a choice that cannot be undone on the first screen is the first thing a new learner hits.
 
+### D-70 Stats build notes (D-68 as built on `w7/stats`; number may need renumbering at merge)
+- **Issue**: D-68 left some choices to the build; this records them so the merge and the sign-offs see them.
+- **Decision** (FE and BE):
+  - **Files**: the facade is a new `src/app/stats.ts` (`getStats()`) over the Today, Mistakes and Progress views plus one appended `statsSource()` in `api.ts`; types in `src/app/statsView.ts`; pure builders in `src/model/stats.ts`; the screen is `Stats.tsx`, `StatsCharts.tsx` (hand-drawn SVG) and its own lazy chunk (about 25 kB, 8 kB gzip). `api.ts` also gets the guess ring in `engState()` and the snapshot write in `derived()`.
+  - **Range of the day**: "Most likely between {lo} and {hi}" is the Result's range (10th to 90th percentile of the error count), so Stats and Result show the same three numbers. The band of the chart stores the same range each day.
+  - **`statsDaily`** is a map keyed by day, not a list: settings maps merge key by key, so a restore merges the copy's days with this device's. Oldest days beyond 365 are removed with null.
+  - **Per rule**: chance right at the mean of the rule's items, skill only (item memory left out), floored at 0.5 as in E; the range uses the spread of the overall, chapter and rule skill together.
+  - **Guess groups**: by the guess rounded out of 10 (not cut down), so a group's name and its mean guess agree.
+  - **Mistakes card**: the line on how a mistake closes is left out: the Mistakes screen has no such text yet (SME owns the wording, D-56).
+  - **Merge with `w6/fix-1` (D-67)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge. Until then it is not shown (D-71).
+  - **Not in this branch**: the Back links (D-69) are built on `w7/back`.
+- **Checks**: gate tables of `tests/calibration/gates.test.ts` identical to `w6/engine` (the new outputs are additive); `getStats()` 43 to 68 ms at 20,000 answers inside vitest (the Tester's run on the reference machine is still owed).
+- **Acceptance**: SME (the rule and guess-group choices, the missing close line), BE (the `api.ts` blocks), Tester (budget run).
+
+### D-71 Stats review round 1 fixes (amends D-68, D-70; number may need renumbering at merge)
+- **Issue**: the w7-r1 SME and Tester reviews of `w7/stats` (`docs/reviews/w7-r1-sme.md`, `docs/reviews/w7-r1-qa.md`) found three wording blockers and untested screen states.
+- **Decision**:
+  - **"Worked out at your first visit today"** (`stats.exam.held`) is dropped from this branch: `statsSource().E` reads `derived().goal.E`, which moves with each answer, so the line is not true yet. It comes back at the `w6/fix-1` (D-67) merge, with the switch to `goalVerdict().E`, `GoalHold.E` keeping `pwLo/pwHi/passLo/passHi`, and a test that the Exam card and topic ranges hold for the day and change the next day. The Tester confirms on the merged build.
+  - **Pass count within 1 to 9**: `passOf10` keeps n, lo and hi within 1 to 9, so the page never says "about 10 of 10" (a certainty) or "about 0" (hopeless). At the top it says "9 or more" / "9 o più", at the bottom "1 or fewer" / "1 o meno" (only at the unclamped ends since D-72). Amends the D-68 checklist rule n = round(10 × pass).
+  - **Guess verdicts**: "It corrects itself as you answer" is replaced, because a steady bias in the guesses is not removed by more answers. Hopeful: "Read the estimate above as a little better than you are, and trust your mocks more." Careful: "The estimate above may be a little low." (SME wording, IT in the story; both replaced by D-72.)
+  - **Screen state tests**: `tests/ui/statsScreen.test.tsx` renders each Stats state from a stubbed `getStats()` view (first estimate, "range shown from", the gate and its bar, no group with 30 answers, the three verdicts, no mocks, no study days, no open mistakes, not sure yet and too few answers, the clamped pass lines, error with Try again, skeleton, not ready), in EN and once in IT.
+- **Acceptance**: SME (the new wording), Tester (the state tests; the held line on the merged build).
+
+### D-72 Stats review round 2 fixes (amends D-71; number may need renumbering at merge)
+- **Issue**: the w7-r2 SME and UX reviews of `w7/stats` (`docs/reviews/w7-r2-sme.md`, `docs/reviews/w7-r2-ux.md`) found two blockers. R2-B1: the "too careful" verdict "The estimate above may be a little low" said the opposite of what is true (the estimate is a count of errors, so a careful app overestimates them), and "above" did not say which card. R2-B2: `hi` is clamped to 9 and `hi >= n`, so every n = 9 (any pass from 0.85) read "9 or more", which overstates readiness.
+- **Decision**:
+  - **Guess verdicts** say which way it goes, in the learner's terms, and name the card (UX wording, both verdicts). Careful: "You may be doing a little better than the exam estimate at the top shows." / "Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." Hopeful: "You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." / "Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." The lead clause ("It has been too careful: ...") stays. This replaces the D-71 verdict wording and the SME's round 2 proposal ("Read the estimate above as a little worse than you are"), which still said "above" and read as judging the learner in IT (R2-m2).
+  - **Pass count ends**: `passOf10` also returns `top` (unclamped round(10 × pass) is 10, pass ≥ 0.95) and `bottom` (it is 0, pass < 0.05); the view carries them as `passTop` / `passBottom`, and the Exam card says "9 or more" / "1 or fewer" only then. Any other n = 9 or 1 reads "about 9 (between {lo} and 9)" / "about 1 (between 1 and {hi})". Tests at 0.86, 0.96, 0.12 and 0.03, in `tests/model/stats.test.ts` and on the page.
+  - **End brackets** (SME m5): "9 or more, and likely at least {lo}" / "9 o più, e probabilmente almeno {lo}", "1 or fewer, and likely at most {hi}" / "1 o meno, e probabilmente al massimo {hi}".
+  - Not changed: m6 (a lower end of 0 in the middle case still shows as 1).
+- **Acceptance**: SME (sign-off on the verdict wording, EN and IT, which differs from the SME's own round 2 proposal), Tester (verdict and pass line strings).
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

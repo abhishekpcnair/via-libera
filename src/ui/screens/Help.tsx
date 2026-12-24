@@ -190,6 +190,7 @@ export function Help() {
           <li>{t('settings.help.how2')}</li>
           <li>{t('settings.help.how3')}</li>
           <li>{t('settings.help.how4')}</li>
+          <li>{t('settings.help.stats')}</li>
         </ul>
         <div>
           <Button variant="outlined" onClick={() => void showHints()}>
