@@ -55,16 +55,54 @@ export async function waitCdp(ms: number): Promise<boolean> {
   return false;
 }
 
-/** Start the installed app with the CDP port open, unless it is already running. */
+/** What the machine shows when the CDP port does not open: processes, the port, recent Application log errors. */
+function launchDiagnostics(exit: string): string {
+  const cmd = [
+    "'--- processes'",
+    "Get-Process via-libera, msedgewebview2 -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, SessionId, StartTime -AutoSize | Out-String -Width 200",
+    "'--- port " + CDP_PORT + "'",
+    "netstat -ano | Select-String ':" + CDP_PORT + " '",
+    "'--- session'",
+    "[Environment]::UserInteractive; (Get-Process -Id $PID).SessionId",
+    "'--- WebView2 runtime (pv)'",
+    "foreach ($k in 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}','HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') { if (Test-Path $k) { \"$k = $((Get-ItemProperty $k).pv)\" } else { \"$k missing\" } }",
+    "'--- screenshot'",
+    "Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $f = Join-Path '" + OUT.replace(/'/g, "''") + "' ('launch-' + (Get-Date -Format 'HHmmss') + '.png'); $bmp.Save($f); $f",
+    "'--- Application log, last 10 min, errors'",
+    "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction SilentlyContinue | Select-Object -First 15 TimeCreated, ProviderName, Message | Format-List | Out-String -Width 300",
+  ].join('; ');
+  let out = `child: ${exit}\n`;
+  try {
+    out += execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8' });
+  } catch (e) {
+    out += `diagnostics failed: ${String(e)}`;
+  }
+  appendFileSync(join(OUT, 'launch-diagnostics.txt'), `${new Date().toISOString()}\n${out}\n`);
+  return out;
+}
+
+/**
+ * Start the installed app with the CDP port open, unless it is already running. A first WebView2 start on a fresh
+ * runner can be slow, so one more try follows a timeout; each failure writes launch-diagnostics.txt (rc.4: no port).
+ */
 export async function startApp(): Promise<void> {
   if (await cdpUp()) return;
-  const child = spawn(appExe(), [], {
-    detached: true,
-    stdio: 'ignore',
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}` },
-  });
-  child.unref();
-  if (!(await waitCdp(90_000))) throw new Error('the app did not open its CDP port within 90 s');
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let exit = 'still running';
+    const child = spawn(appExe(), [], {
+      detached: true,
+      stdio: 'ignore',
+      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP_PORT}` },
+    });
+    child.on('exit', (code, signal) => (exit = `exited with code ${code} ${signal ?? ''}`.trim()));
+    child.on('error', (e) => (exit = `spawn error ${e.message}`));
+    child.unref();
+    if (await waitCdp(attempt === 1 ? 90_000 : 180_000)) return;
+    const diag = launchDiagnostics(exit);
+    console.log(`attempt ${attempt}: the app did not open its CDP port\n${diag}`);
+    stopApp();
+  }
+  throw new Error('the app did not open its CDP port (90 s, then 180 s); see launch-diagnostics.txt');
 }
 
 /** End the app (and its WebView2 processes with it). */
