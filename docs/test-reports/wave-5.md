@@ -61,6 +61,7 @@ The local checks on this commit are typecheck, lint, `tsc -p tests/windows`, `ch
 | DEF-52 | minor | closed by D-62 | `Dialog.ps1` could not drive the current common dialogs. |
 | DEF-53 | minor | closed by D-62 | The rehearsal's local server did not outlive its step. |
 | DEF-55 | major | closed by D-64 in `v0.6.2` | `update-proof` could never run: no `always()` in its `if`. |
+| DEF-56 | minor | open | `deploy-pages` did not find the run's `github-pages` artifact on the first try; a rerun then finds two. Fix: retry inside the job, or upload under a per-attempt name. |
 | DEF-54 | minor | open | `install.spec.ts` against the live URL failed once in 3 runs and passed on retry. A network-timing flake, not a fault of the site: the manifest, icons and service worker were served in the other runs. |
 
 ## The `v0.6.0` tag run (51565801126)
@@ -87,6 +88,36 @@ Release assets: `Via.Libera_0.6.0_x64-setup.exe`, its `.sig`, `latest.json` (ver
 
 Every job green or skipped as planned except one: **`update-proof` was skipped although the plan said `proof=true` from `0.6.0`** (D-64). Its `if` had no `always()`, so the implied `success()` saw the skipped `update-rehearsal` behind `publish`. `v0.6.1` is published as `latest` with the installer, `.sig`, `latest.json` (0.6.1) and `SHA256SUMS`; the update is not proven on it. Tester ruling: the milestone stays open, the fix goes forward as `v0.6.2` with `VL_UPDATE_PROOF=true`, and the proof runs from `0.6.1` (D-54). A pass there covers the 0.6.0 updater, as `0.6.1` changed only its version (D-63).
 
+## The `v0.6.2` tag run (51584697226): the update proof
+
+Plan: rehearsal false, proof true from `0.6.1` (`VL_UPDATE_PROOF=true` for this run only, D-64; the variable was removed after).
+
+| Job | Result |
+|---|---|
+| Engine gates, web build and `@smoke`, Windows installer, `windows-smoke` | Pass |
+| Publish (assets, `SHA256SUMS` checked back, undraft as `latest`, stable link) | Pass |
+| **`update-proof`** (job 159455150579) | **Pass** |
+| Pages deploy | Failed on attempt 1 ("No artifacts named github-pages", a lookup race in `deploy-pages`), and on attempt 2 because both attempts' artifacts were then found. Passed on attempt 3 after the PO removed the two stale `github-pages` artifacts of the run (job 159459652926). The run shows "cancelled" because the PO cancelled attempt 3's first start while clearing them. DEF-56. |
+
+`update-proof` steps, all green:
+1. The published `Via.Libera_0.6.1_x64-setup.exe` was downloaded from its Release. Its SHA-256 `450df4fb…181399b` equals `SHA256SUMS` on the `v0.6.1` Release.
+2. The `v0.6.2` `latest.json` (version `0.6.2`, URL of the `v0.6.2` installer) verifies against the pubkey in `v0.6.1`'s `tauri.conf.json`, the same key as `v0.6.0`. The installer with one flipped byte was refused ("signature (ED) does not verify the file").
+3. `0.6.1` installed per user: HKCU `DisplayVersion` 0.6.1, ProductVersion 0.6.1, in `%LOCALAPPDATA%\Via Libera`.
+4. Seed: 50 answers. The launch check on the real endpoint answered "Version 0.6.2 is ready."
+5. About showed `update.readyVersion` 0.6.2; "Update"; the app relaunched by itself with the CDP port (no restart by the test). About showed 0.6.2, the `events` count was still 50, and the Progress text was identical.
+6. HKCU `DisplayVersion` 0.6.2, ProductVersion 0.6.2, still per user; nothing in HKLM or Program Files.
+
+Artifact `update-proof` (90 days) holds `state.json`, `boots.txt` and `requests.txt`.
+
+### Live web after `v0.6.2`
+
+- The live URL answers 200, and its bundle carries `0.6.2`.
+- `@smoke` against the live URL, three runs started at once after the deploy: 3 of 7, 7 of 7, 7 of 7. The first run's four failures were the first load (Welcome heading not seen in 10 s, no service worker yet) while the new deploy was still reaching the CDN; the next two runs, minutes later, passed in full. Same kind as DEF-54.
+
+### Tester verdict on v0.6.x
+
+**Done.** `0.6.x` is released with the per-user NSIS installer (`asInvoker`, no admin prompt), `latest.json` and signatures, and the update from a published release to the next is proven on the real endpoint, with the data kept. The 0.6.1 build is the 0.6.0 code with only its version changed (D-63), so the proof covers the 0.6.0 updater. 0 open blockers.
+
 ## Still owed (not blockers)
 
 - The Italian SmartScreen title («Windows ha protetto il PC») is not seen on an Italian Windows: the runner is English. SME round 2 M1 stays open.
@@ -94,4 +125,4 @@ Every job green or skipped as planned except one: **`update-proof` was skipped a
   - SME: the pairing check re-run, the D-56 heading and the Italian "changed answers" line;
   - UX: N1, N2, M1 and M4.
   Their checks pass locally and on the rc runs.
-- The update proof on the real endpoint (`v0.6.1`).
+- ~~The update proof on the real endpoint~~: done on `v0.6.2` (from `0.6.1`, D-64).
