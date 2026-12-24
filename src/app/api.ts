@@ -54,6 +54,7 @@ import {
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
 import { APP_VERSION, isWindowsApp } from '../platform/windows';
 import { appBookingMocks, mockFacts } from './booking';
+export { BOOK_RULE_TEXT, type BookRuleText } from './booking';
 import { currentRoute } from './router';
 import { dayOneBlocks } from './dayOne';
 

@@ -175,3 +175,21 @@ describe('"Welcome back" after a real date jump (U-10)', () => {
     expect((await m.getTodayExtras()).welcomeBack).toBe(false);
   }, 60_000);
 });
+
+describe('"Book the exam" rule text (U-12)', () => {
+  it('BOOK_RULE_TEXT carries the numbers bookTheExam reads: a run at the limit books, one error more does not', async () => {
+    const { BOOK_RULE_TEXT: R } = await import('../../src/app/booking');
+    const { bookTheExam } = await import('../../src/model/engine');
+    expect(R).toMatchObject({ mocks: 3, maxErrors: 2, days: 3, lastN: 5, worstMax: 5, eMax: 1.8, eHiMax: 3, perDay: 2, fresh: true, repeatAdvice: true });
+    const E = { mid: R.eMax, hi: R.eHiMax };
+    const run = (errors: number, worst = 0) => [
+      { day: '2027-03-01', n: 30, errors: worst, fresh: true },
+      ...[2, 3, 4].map((d) => ({ day: `2027-03-0${d}`, n: 30, errors, fresh: true })),
+    ];
+    expect(bookTheExam(E, run(R.maxErrors))).toBe(true);
+    expect(bookTheExam(E, run(R.maxErrors + 1))).toBe(false);
+    expect(bookTheExam(E, run(R.maxErrors, R.worstMax))).toBe(true);
+    expect(bookTheExam(E, run(R.maxErrors, R.worstMax + 1))).toBe(false);
+    expect(bookTheExam({ mid: R.eMax + 0.01, hi: R.eHiMax }, run(0))).toBe(false);
+  });
+});
