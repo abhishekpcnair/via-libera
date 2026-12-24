@@ -398,7 +398,13 @@ export function Session() {
   const keys = api.prefs.get().keys;
   const hidden = isWhyHidden(item.qid);
   // the reason is read once, on the block's first statement; after that the bar names only the topic
-  const barLabel = index === blockStart ? firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) : (shortTopic(view.topic) ?? '');
+  // a words review has no reason and no topic: the bar says what it is (w6 G4)
+  const barLabel =
+    view.stepId === 'review-words'
+      ? t('review.words.review')
+      : index === blockStart
+        ? firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight))
+        : (shortTopic(view.topic) ?? '');
 
   const onAnswer = (choice: Choice) => {
     if (shown) return;

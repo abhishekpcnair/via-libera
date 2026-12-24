@@ -723,6 +723,13 @@ describe('Session (practice)', () => {
     expect(bar()).toBe('2 of 3Right of way');
   });
 
+  it('a words review names itself in the session bar (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ stepId: 'review-words', reason: null }));
+    render(<Session />);
+    await flush();
+    expect(document.querySelector('[data-session-bar] p')?.textContent).toBe('1 of 3Review words');
+  });
+
   it('Next goes to the next statement and moves focus to it', async () => {
     m.getLatestOpenSession.mockReturnValue(sessionView());
     m.answer.mockReturnValue(answerResult(true, true));
