@@ -27,6 +27,13 @@
     "daily.session.endErrors": "Practice: end card, under the done/correct line, when the session had errors (count = wrong answers)",
     "word.trapExplain": "Practice word sheet and Words: shown once, the first time a trap word is opened",
     "daily.session.words": "Practice: session label (bar and document title) when the session was started from Review words",
-    "reason.words": "Practice: reason line of a Review words session (reason.* keys are built at run time)"
+    "reason.words": "Practice: reason line of a Review words session (reason.* keys are built at run time)",
+    "mock.confirmEnglish": "Mock confirm: second line",
+    "mock.confirmEarly": "Mock confirm: extra line when the plan has not offered a mock yet (before Mock-ready)",
+    "mock.earlyFail": "Debrief: under the result when the mock was failed before Mock-ready",
+    "mock.earlyNext": "Debrief: next line after mock.earlyFail",
+    "mock.weakestSpread": "Debrief: instead of mock.weakest when no topic has most of the errors",
+    "mock.exit": "Mock: short label of the leave button on narrow screens (aria-label stays session.leaveMock)",
+    "mock.legendBlank": "Mock: legend under the statement grid"
   }
 }
