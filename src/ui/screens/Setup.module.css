@@ -132,8 +132,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* two in a row: three would break "30 minuti" over two lines at 390px */
   .minutes {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 
   /* a phone: compact cards, so both questions and the button fit in 844px with less scrolling */
