@@ -239,7 +239,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 ### 5.13 Rules for this topic
 - **Purpose**: read the short rule notes of one chapter. Reached from a Today step and from a Progress topic bar.
-- **Layout**: chapter title; one rule per card (2 to 4 cards), in the interface language, with the fixed "written for this app" line under the card title (D-45). Session bar "2 of 3". The same pinned "Next" and fade as practice.
+- **Layout**: chapter title (its Italian name in `lang="it"`, G5); one rule per card (2 to 4 cards), in the interface language, with the fixed "written for this app" line under the card title (D-45). Session bar "2 of 3". The same pinned "Next" and fade as practice.
 - **Primary**: "Next" / "Avanti"; last card "Done" → back to where the learner came from.
 - **Empty**: a chapter with no notes is never offered.
 

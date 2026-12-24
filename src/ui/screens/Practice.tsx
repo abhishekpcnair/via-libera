@@ -34,7 +34,7 @@ export async function coachNext(): Promise<{ id: string } | null> {
 }
 
 export function Practice() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const chapters = chapterList();
   const [chapter, setChapter] = useState<number>(chapters[0]?.chapter ?? 0);
   const [busy, setBusy] = useState(false);
@@ -116,8 +116,10 @@ export function Practice() {
               value={chapter}
               onChange={(e) => setChapter(Number(e.target.value))}
             >
+              {/* an <option> holds text only: in Italian the whole name is lang="it"; in English the bracketed Italian part
+                  cannot be marked (accepted limitation, G5) */}
               {chapters.map((c) => (
-                <option key={c.chapter} value={c.chapter}>
+                <option key={c.chapter} value={c.chapter} lang={lang === 'it' ? 'it' : undefined}>
                   {c.name}
                 </option>
               ))}
