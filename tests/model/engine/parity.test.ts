@@ -19,7 +19,7 @@ interface Made {
   tests: TestRow[];
   sessions: SessionRow[];
   /** what the generator knows: every mock with its own flags */
-  truth: { day: string; n: number; errors: number; abandoned: boolean }[];
+  truth: { day: string; n: number; errors: number; abandoned: boolean; fresh?: boolean; missedSubs?: string[] }[];
 }
 
 /** A random mock history: abandoned, short (old rows), same-day mocks and 0 to 6 errors. */
@@ -33,12 +33,17 @@ function randomHistory(r: Rng): Made {
     const abandoned = r() < 0.15;
     const n = r() < 0.1 ? 20 + Math.floor(r() * 10) : MOCK_STATEMENTS;
     const errors = Math.floor(r() * 7);
+    // ruling #9: a tenth of the mocks are not fresh, a tenth are old rows without the field (fresh)
+    const fr = r();
+    const fresh = fr < 0.1 ? false : fr < 0.2 ? undefined : true;
+    const missedSubs = r() < 0.5 ? Array.from({ length: Math.min(errors, 3) }, (_, i) => `0:${(j + i) % 4}`) : undefined;
     const noSession = r() < 0.05; // a test row with no session row: n is 30
     if (!noSession) out.sessions.push({ id, day, start: j, activeMs: 0, n, kind: 'mock', qids: Array.from({ length: n }, (_, i) => `q${i}`), ...(abandoned ? { abandoned: true } : {}) });
     // an abandoned mock has no test row in the app; old or restored data may still hold one
     const hasTest = !abandoned || r() < 0.5;
-    if (hasTest) out.tests.push({ id, date: r() < 0.2 ? Date.parse(day + 'T12:00:00Z') : day, errors });
-    if (hasTest && (!abandoned || noSession)) out.truth.push({ day, n: noSession ? MOCK_STATEMENTS : n, errors, abandoned: abandoned && !noSession });
+    const facts = { ...(fresh !== undefined ? { fresh } : {}), ...(missedSubs ? { missedSubs } : {}) };
+    if (hasTest) out.tests.push({ id, date: r() < 0.2 ? Date.parse(day + 'T12:00:00Z') : day, errors, ...facts });
+    if (hasTest && (!abandoned || noSession)) out.truth.push({ day, n: noSession ? MOCK_STATEMENTS : n, errors, abandoned: abandoned && !noSession, ...facts });
   }
   return out;
 }
@@ -55,11 +60,11 @@ function oldM5(E: { mid: number; hi: number }, m: Made): boolean {
 }
 
 describe('M5 parity (D-55)', () => {
-  it('over 2,000 random mock lists the app M5 equals bookTheExam on the counted mocks', () => {
+  it('over 4,000 random mock lists the app M5 equals bookTheExam on the counted mocks', () => {
     const r = seededRng(55);
     let differ = 0;
     let ready = 0;
-    for (let k = 0; k < 2000; k++) {
+    for (let k = 0; k < 4000; k++) {
       const m = randomHistory(r);
       const E = { mid: r() < 0.7 ? 1.2 + r() * 0.8 : 3, hi: r() < 0.8 ? 2 + r() * 1.2 : 4 };
       const reference = bookTheExam(E, countedPerDay(m.truth.filter((x) => !x.abandoned)));

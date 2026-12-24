@@ -171,17 +171,36 @@ export function dailyTarget(dayMinutes: number[], budget: number, secs: number):
 }
 
 /** D-05 "Book the exam": E at most 1.8, the top of its range at most 3.0, and the last 3 full mocks, on 3 different
- *  days, each with 2 errors or fewer. mocks: in the order they were taken. */
+ *  days, each with 2 errors or fewer. Amended by ruling #9 (SME, D-05 owner): those 3 mocks are fresh, and none of the
+ *  last 5 full mocks has more than 5 errors. mocks: in the order they were taken. */
 export const BOOK_MOCK_ERRORS = 2;
 export const BOOK_E_HI = 3.0;
+/** Ruling #9: none of the last BOOK_LAST full mocks has more than BOOK_MAX_ERRORS errors. */
+export const BOOK_LAST = 5;
+export const BOOK_MAX_ERRORS = 5;
 export interface BookingMock {
   day: string;
   /** statements drawn: 30 for every mock handed in or timed out; blanks count as errors (D-34) */
   n: number;
   errors: number;
+  /** D-56: at least 70% of its statements unseen in the 14 days before it; a row without it counts as fresh */
+  fresh?: boolean;
+  /** D-56: the `chapter:subtopic` keys it missed; a row without it says nothing about rules */
+  missedSubs?: string[];
 }
+/** Which parts of the booking rule apply. `fresh` and `max5` are ruling #9 (on); `repeat` is its condition (c), "no
+ *  rule missed in 2 of the last 5 mocks", which is advice on M5 until the simulator shows the 0.85 gate still holds
+ *  with it (off). D05 is the rule before ruling #9, kept for the simulator's comparison. */
+export interface BookRule {
+  fresh: boolean;
+  max5: boolean;
+  repeat: boolean;
+}
+export const BOOK_RULE: BookRule = { fresh: true, max5: true, repeat: false };
+export const BOOK_RULE_D05: BookRule = { fresh: false, max5: false, repeat: false };
 /** The mocks that count toward "Book the exam" (D-34, D-55), in the order they were taken: abandoned mocks are left
- *  out, and so is a third mock on one day (ruling #10). The app's M5 and the simulator both call bookTheExam on this list, so the gates test the shipped rule. */
+ *  out, and so is a third mock on one day (ruling #10). The app's M5 and the simulator both call bookTheExam on this
+ *  list, so the gates test the shipped rule. */
 export function bookingMocks(rows: (BookingMock & { abandoned?: boolean })[]): BookingMock[] {
   return countedPerDay(
     rows
@@ -189,7 +208,9 @@ export function bookingMocks(rows: (BookingMock & { abandoned?: boolean })[]): B
       .filter(({ r }) => !r.abandoned)
       .sort((a, b) => (a.r.day < b.r.day ? -1 : a.r.day > b.r.day ? 1 : a.k - b.k))
       .map(({ r }) => r),
-  ).map((r) => ({ day: r.day, n: r.n, errors: r.errors }));
+  ).map((r) => ({
+    day: r.day, n: r.n, errors: r.errors, ...(r.fresh !== undefined ? { fresh: r.fresh } : {}), ...(r.missedSubs ? { missedSubs: r.missedSubs } : {}),
+  }));
 }
 /** At most this many mocks a day count toward M4 and M5 (ruling #10): a third one that day is scored and debriefed,
  *  but a learner who sits mock after mock until one passes does not book on it. */
@@ -203,9 +224,51 @@ export function countedPerDay<T extends { day: string }>(rows: T[]): T[] {
     return n < MOCKS_PER_DAY;
   });
 }
-export function bookTheExam(E: { mid: number; hi: number }, mocks: { day: string; n: number; errors: number }[], targetE = TARGET_E): boolean {
-  const last3 = mocks.filter((m) => m.n >= 30).slice(-3);
+/** Subtopics missed in at least 2 of the last 5 mocks (ruling #7, #9), from the mocks that store them, most often
+ *  missed first, then the newest miss; each `chapter:subtopic` once. */
+export function repeatedRules(missed: (string[] | undefined)[], last = 5, min = 2): string[] {
+  const rows = missed.filter((m): m is string[] => Array.isArray(m)).slice(-last),
+    n = new Map<string, { c: number; at: number }>();
+  rows.forEach((m, at) => {
+    for (const k of new Set(m)) n.set(k, { c: (n.get(k)?.c ?? 0) + 1, at });
+  });
+  return [...n.entries()]
+    .filter(([, v]) => v.c >= min)
+    .sort((a, b) => b[1].c - a[1].c || b[1].at - a[1].at || (a[0] < b[0] ? -1 : 1))
+    .map(([k]) => k);
+}
+/** The parts of the booking rule's mock condition, each with its own numbers (ruling #24). */
+export interface BookFacts {
+  /** full mocks among the last 3 counted, on how many days, and how many of them have 2 errors or fewer */
+  last3: number;
+  days3: number;
+  good3: number;
+  /** of the last 3, how many are fresh */
+  fresh3: number;
+  /** the most errors in one of the last 5 full mocks (0 with none) */
+  worst5: number;
+  /** subtopics missed in 2 of the last 5 mocks */
+  repeated: string[];
+}
+export function bookFacts(mocks: BookingMock[]): BookFacts {
+  const full = mocks.filter((m) => m.n >= 30),
+    last3 = full.slice(-3),
+    last5 = full.slice(-BOOK_LAST);
+  return {
+    last3: last3.length,
+    days3: new Set(last3.map((m) => m.day)).size,
+    good3: last3.filter((m) => m.errors <= BOOK_MOCK_ERRORS).length,
+    fresh3: last3.filter((m) => m.fresh !== false).length,
+    worst5: last5.reduce((a, m) => Math.max(a, m.errors), 0),
+    repeated: repeatedRules(full.map((m) => m.missedSubs)),
+  };
+}
+/** The mock part of "Book the exam" under a rule. */
+export function bookMocksOk(f: BookFacts, rule: BookRule = BOOK_RULE): boolean {
   return (
-    last3.length === 3 && last3.every((m) => m.errors <= BOOK_MOCK_ERRORS) && new Set(last3.map((m) => m.day)).size === 3 && E.mid <= targetE && E.hi <= BOOK_E_HI
+    f.last3 === 3 && f.good3 === 3 && f.days3 === 3 && (!rule.fresh || f.fresh3 === 3) && (!rule.max5 || f.worst5 <= BOOK_MAX_ERRORS) && (!rule.repeat || f.repeated.length === 0)
   );
+}
+export function bookTheExam(E: { mid: number; hi: number }, mocks: BookingMock[], targetE = TARGET_E, rule: BookRule = BOOK_RULE): boolean {
+  return bookMocksOk(bookFacts(mocks), rule) && E.mid <= targetE && E.hi <= BOOK_E_HI;
 }

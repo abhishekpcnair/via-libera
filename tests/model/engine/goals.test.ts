@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOOK_RULE, BOOK_RULE_D05, bookFacts, bookingMocks, bookMocksOk, bookTheExam, type BookingMock, repeatedRules,
   dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
@@ -260,5 +261,79 @@ describe('goals: effective minutes and daily target', () => {
       const met = act.filter((m) => m >= t - 0.5).length / act.length;
       expect(met).toBeGreaterThanOrEqual(0.7);
     }
+  });
+});
+
+describe('booking additions (ruling #9, amends D-05)', () => {
+  const E = { mid: 1.2, hi: 2.5 };
+  const m = (day: string, errors: number, extra: Partial<BookingMock> = {}): BookingMock => ({ day, n: 30, errors, ...extra });
+  it('the last 3 counted mocks must be fresh; a row without the field counts as fresh', () => {
+    const ok = [m('2027-03-01', 1), m('2027-03-02', 2), m('2027-03-03', 0)];
+    expect(bookTheExam(E, ok)).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 1), m('2027-03-02', 2, { fresh: false }), m('2027-03-03', 0)])).toBe(false);
+    expect(bookTheExam(E, [m('2027-03-01', 1, { fresh: true }), m('2027-03-02', 2, { fresh: true }), m('2027-03-03', 0, { fresh: true })])).toBe(true);
+    // a stale mock before the last 3 does not matter
+    expect(bookTheExam(E, [m('2027-02-27', 1, { fresh: false }), ...ok])).toBe(true);
+    // the D-05 rule before ruling #9 ignores freshness
+    expect(bookTheExam(E, [m('2027-03-01', 1), m('2027-03-02', 2, { fresh: false }), m('2027-03-03', 0)], undefined, BOOK_RULE_D05)).toBe(true);
+  });
+  it('none of the last 5 full mocks above 5 errors', () => {
+    const tail = [m('2027-03-03', 1), m('2027-03-04', 2), m('2027-03-05', 0)];
+    expect(bookTheExam(E, [m('2027-03-01', 5), m('2027-03-02', 4), ...tail])).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 6), m('2027-03-02', 4), ...tail])).toBe(false);
+    // the sixth mock back is out of the window
+    expect(bookTheExam(E, [m('2027-02-28', 12), m('2027-03-01', 5), m('2027-03-02', 4), ...tail])).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 6), m('2027-03-02', 4), ...tail], undefined, BOOK_RULE_D05)).toBe(true);
+    expect(bookFacts([m('2027-03-01', 6), m('2027-03-02', 4), ...tail]).worst5).toBe(6);
+  });
+  it('a rule missed in 2 of the last 5 is advice only: bookTheExam ignores it unless the rule says so', () => {
+    expect(BOOK_RULE.repeat).toBe(false);
+    const mocks = [m('2027-03-01', 1, { missedSubs: ['3:1'] }), m('2027-03-02', 2, { missedSubs: ['3:1', '4:0'] }), m('2027-03-03', 0, { missedSubs: [] })];
+    expect(bookFacts(mocks).repeated).toEqual(['3:1']);
+    expect(bookTheExam(E, mocks)).toBe(true);
+    expect(bookTheExam(E, mocks, undefined, { ...BOOK_RULE, repeat: true })).toBe(false);
+  });
+  it('repeatedRules: 2 of the last 5 that store the field, most often first, each once', () => {
+    expect(repeatedRules([['a'], ['a', 'b'], undefined, ['b', 'b'], ['c']])).toEqual(['b', 'a']);
+    expect(repeatedRules([['a'], ['x'], ['x'], ['y'], ['z'], ['w']])).toEqual(['x']);
+    expect(repeatedRules([['a'], ['b'], ['c'], ['d'], ['e'], ['a']])).toEqual([]);
+    expect(repeatedRules([])).toEqual([]);
+  });
+  it('bookingMocks keeps fresh and missedSubs and drops a third mock on one day', () => {
+    const l = bookingMocks([m('2027-03-01', 1, { fresh: false, missedSubs: ['1:0'] }), m('2027-03-01', 2), m('2027-03-01', 0), { ...m('2027-03-02', 9), abandoned: true }]);
+    expect(l).toEqual([m('2027-03-01', 1, { fresh: false, missedSubs: ['1:0'] }), m('2027-03-01', 2)]);
+  });
+  it('power curve: the chance to pass the mock condition falls with the per-statement error rate, and the new rule is never looser than D-05', () => {
+    const r = seededRng(9),
+      rates = [0.01, 0.02, 0.033, 0.05, 0.067, 0.1, 0.15],
+      curve: { p: number; d05: number; now: number }[] = [];
+    for (const p of rates) {
+      let a = 0,
+        b = 0;
+      const N = 3000;
+      for (let k = 0; k < N; k++) {
+        // 5 mocks on 5 days; one in 20 not fresh
+        const mocks = Array.from({ length: 5 }, (_, d) => {
+          let e = 0;
+          for (let j = 0; j < 30; j++) if (r() < p) e++;
+          return m(`2027-03-0${d + 1}`, e, { fresh: r() >= 0.05 });
+        });
+        const f = bookFacts(mocks),
+          old = bookMocksOk(f, BOOK_RULE_D05),
+          now = bookMocksOk(f, BOOK_RULE);
+        if (now) expect(old).toBe(true);
+        a += old ? 1 : 0;
+        b += now ? 1 : 0;
+      }
+      curve.push({ p, d05: a / N, now: b / N });
+    }
+    console.log('booking power curve (P(wrong) per statement: D-05, ruling #9):', curve.map((c) => `${c.p} ${c.d05.toFixed(3)} ${c.now.toFixed(3)}`).join(' | '));
+    for (let k = 1; k < curve.length; k++) {
+      expect(curve[k]!.d05).toBeLessThanOrEqual(curve[k - 1]!.d05 + 0.02);
+      expect(curve[k]!.now).toBeLessThanOrEqual(curve[k - 1]!.now + 0.02);
+    }
+    // a learner at the bar (1 error a mock on average) still gets through most of the time; a weak one almost never
+    expect(curve[2]!.now).toBeGreaterThan(0.5);
+    expect(curve[curve.length - 1]!.now).toBeLessThan(0.02);
   });
 });

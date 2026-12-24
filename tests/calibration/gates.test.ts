@@ -36,7 +36,8 @@ describe(`calibration gates (${N} learners per gate persona, seed base ${BASE}${
   const w = makeWorld(bank, priors, indexBank),
     rows: CohortRow[] = [],
     goal: GoalCase[] = [],
-    book: (RunResult['book'] | null)[] = [];
+    book: (RunResult['book'] | null)[] = [],
+    bookBy: RunResult['bookBy'][] = [];
   let r: GateReport;
   for (let k0 = 0; k0 < jobs.length; k0 += CHUNK) {
     const part = jobs.slice(k0, k0 + CHUNK);
@@ -47,12 +48,15 @@ describe(`calibration gates (${N} learners per gate persona, seed base ${BASE}${
         const out = runJob(w, j);
         if (out.row) rows.push(out.row);
         if (out.goal) goal.push(...out.goal);
-        if (j.kind === 'book') book.push(out.book ?? null);
+        if (j.kind === 'book') {
+          book.push(out.book ?? null);
+          bookBy.push(out.bookBy);
+        }
       }
     }, 600_000);
   }
   it('report', () => {
-    r = summarize(rows, { goal, book });
+    r = summarize(rows, { goal, book, bookBy });
     console.log(formatReport(r));
     expect(r.learners).toBe(GATE_PERSONAS.length * N);
   });
