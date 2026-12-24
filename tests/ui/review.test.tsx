@@ -135,6 +135,17 @@ describe('Mistakes', () => {
     expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
   });
 
+  it('names the rule on a row when the bank has one, in Italian (ruling #8)', async () => {
+    h.getMistakes.mockResolvedValue(
+      mistakes({ groups: [{ chapter: 4, name: 'Right of way (Precedenza e incroci)', rows: [row('q1', 4, { item: { qid: 'q1', text: 'Frase q1', figure: null, chapter: 4, sub: 'Incrocio con semaforo' } }), row('q2', 4)] }] }),
+    );
+    render(<Mistakes />);
+    const name = await screen.findByText('Incrocio con semaforo');
+    expect(name.getAttribute('lang')).toBe('it');
+    expect(name.parentElement!.textContent).toBe('Rule: Incrocio con semaforo');
+    expect(screen.getAllByText('Rule:')).toHaveLength(1);
+  });
+
   it('reserves the thumbnail box before the figure loads, so rows do not shift (DEF-24)', async () => {
     const withFig = row('q9', 4, { dueToday: true });
     h.getMistakes.mockResolvedValue(

@@ -95,6 +95,9 @@ export interface StatementView {
   /** Figure number, or null. Use figureSources() for the URLs. */
   figure: number | null;
   chapter: number;
+  /** The rule (subtopic) label from the bank, in Italian (render with lang="it"); null or missing: name the chapter
+   *  (ruling #8). */
+  sub?: string | null;
 }
 
 export type StepKind = 'practice' | 'due' | 'mock' | 'rules' | 'check';
@@ -742,7 +745,7 @@ function mockGap(miles: Mile[]): number {
 
 function stmt(qi: number): StatementView {
   const q = B.q[qi];
-  return { qid: q[5], text: q[1], figure: q[3] ? Number(q[3]) : null, chapter: q[0] };
+  return { qid: q[5], text: q[1], figure: q[3] ? Number(q[3]) : null, chapter: q[0], sub: ruleName(`${q[0]}:${q[4]}`).name };
 }
 const qiOf = (qid: string): number => {
   const qi = B.byQid[qid];
@@ -1581,6 +1584,8 @@ export interface MockDebriefItem {
   answerTrue: boolean;
   /** The explanation in the interface language; null when missing. */
   why: string | null;
+  /** The statement's topic in the interface language: the row's fallback when the bank has no rule name (ruling #8). */
+  topic: string;
 }
 
 export interface MockDebriefView {
@@ -1593,6 +1598,8 @@ export interface MockDebriefView {
   wrong: MockDebriefItem[];
   /** The topic with most errors in this mock, or null with no errors. */
   weakest: { chapter: number; name: string; errors: number } | null;
+  /** The rules (subtopics) missed in this mock, most errors first, then exam weight; at most 3 (ruling #8). */
+  weakRules: (RuleName & { errors: number })[];
   /** Answers changed before hand-in, and how many of them went from right to wrong (D-55); 0 for older mocks. */
   changed: { n: number; rightToWrong: number };
   /** False for a third mock on one day: scored, but not counted toward M4 and M5 (ruling #10). */
@@ -1621,7 +1628,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (c) answered++;
     if (c && c !== 'N' && ok(qid, c)) return;
     const qi = qiOf(qid);
-    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null });
+    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null, topic: topicName(B.q[qi][0]) });
   });
   const log = Array.isArray((r as Live['row']).mockLog) ? ((r as Live['row']).mockLog as (MockMark | null)[]) : [];
   const changed = { n: 0, rightToWrong: 0 };
@@ -1639,7 +1646,18 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
       weakest = { chapter, name: topicName(chapter), errors: n };
   }
   const counted = !tests.some((t) => t.id === r.id) || countedMocks().some((m) => m.id === r.id);
-  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed, counted, perDay: MOCKS_PER_DAY };
+  const bySub = new Map<string, number>();
+  for (const w of wrong) {
+    const q = B.q[qiOf(w.item.qid)];
+    const k = `${q[0]}:${q[4]}`;
+    bySub.set(k, (bySub.get(k) ?? 0) + 1);
+  }
+  const weakRules = [...bySub.entries()]
+    .map(([k, errors], n) => ({ ...ruleName(k), errors, n }))
+    .sort((a, b) => b.errors - a.errors || (B.quota[b.chapter] ?? 0) - (B.quota[a.chapter] ?? 0) || a.n - b.n)
+    .slice(0, 3)
+    .map(({ n: _n, ...x }) => x);
+  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, weakRules, changed, counted, perDay: MOCKS_PER_DAY };
 }
 
 /** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57);

@@ -44,6 +44,16 @@ function ReviewRow({ w, answerWord, onEnlarge }: { w: Wrong; answerWord: (v: boo
   const { t } = useT();
   return (
     <li className={styles.row}>
+      {/* the rule, not only the chapter (ruling #8); the chapter when the bank has no rule name */}
+      <p className={styles.ruleLine}>
+        {w.item.sub ? (
+          <>
+            {t('mock.rule')} <span lang="it">{w.item.sub}</span>
+          </>
+        ) : (
+          t('mock.ruleTopic', { topic: w.topic })
+        )}
+      </p>
       <Statement text={w.item.text} figure={w.item.figure} onEnlarge={onEnlarge} compact />
       <p className={styles.answerLine}>
         <span>{w.choice && w.choice !== 'N' ? t('mock.yourAnswer', { answer: answerWord(w.choice === 'V') }) : t('mock.blank')}</span>
@@ -214,6 +224,20 @@ export function Debrief() {
           {!state.d.counted && <p data-testid="debrief-not-counted">{t('mock.notCounted', { count: state.d.perDay })}</p>}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}
+          {/* the rules behind the errors (ruling #8): the bank's Italian names, the topic when there is none */}
+          {state.d.weakRules.length > 0 && (
+            <p data-testid="debrief-rules">
+              {t('mock.weakRules', { count: state.d.weakRules.length })}{' '}
+              {state.d.weakRules.map((r, k) => (
+                <span key={r.key}>
+                  {k > 0 && '; '}
+                  {r.name ? <span lang="it">{r.name}</span> : r.topic}
+                  {r.errors > 1 && ` (${t('mock.ruleErrors', { count: r.errors })})`}
+                </span>
+              ))}
+              .
+            </p>
+          )}
 
           {/* the one next step sits right under the verdict, never below the list (PRD US-10) */}
           <div className={styles.actions}>
