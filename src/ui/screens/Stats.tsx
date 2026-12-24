@@ -80,6 +80,8 @@ function ExamCard({ v }: { v: StatsView }) {
       <p>{t('stats.exam.range', { lo: v.today.lo, hi: v.today.hi })}</p>
       <p data-testid="stats-pass">{passLine(t, v.today)}</p>
       <p className={styles.meta}>{t('stats.exam.luck')}</p>
+      {/* the held value of the day (D-67), the same as on Progress and Today */}
+      <p className={styles.meta} data-testid="stats-held">{t('stats.exam.held')}</p>
       {v.firstEstimate && <p className={styles.meta}>{t('stats.exam.firstBody', { n: v.firstAnswers })}</p>}
       <ChartFrame
         title={t('stats.exam.chart')}

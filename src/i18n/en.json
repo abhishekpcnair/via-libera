@@ -703,6 +703,7 @@
   "stats.exam.passBottom": "Out of 10 mocks today, you would pass 1 or fewer, and likely at most {hi}.",
   "stats.exam.passBottomOne": "Out of 10 mocks today, you would pass 1 or fewer.",
   "stats.exam.luck": "One mock can still land outside this range: which statements come up is partly luck.",
+  "stats.exam.held": "Worked out at your first visit today, as on Progress. It changes tomorrow.",
   "stats.exam.first": "First estimate",
   "stats.exam.firstBody": "It rests on {n} answers, so the range is wide.",
   "stats.exam.chart": "Your expected errors, day by day",

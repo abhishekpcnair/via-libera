@@ -82,12 +82,12 @@ afterEach(() => {
 });
 
 describe('Stats: the exam card', () => {
-  it('the plain state: numbers in words, no "first visit today" line before D-67 is merged (D-71)', async () => {
+  it('the plain state: numbers in words and the "first visit today" line of the held day (D-67, D-71)', async () => {
     await show(view());
     const c = card('stats-exam');
     expect(within(c).getByText('About 5 errors in a mock')).toBeTruthy();
     expect(within(c).getByTestId('stats-pass').textContent).toBe('Out of 10 mocks today, you would pass about 3 (between 2 and 5).');
-    expect(c.textContent).not.toMatch(/first visit|changes tomorrow/i);
+    expect(within(c).getByTestId('stats-held').textContent).toBe('Worked out at your first visit today, as on Progress. It changes tomorrow.');
     expect(within(c).queryByText('First estimate')).toBeNull();
     expect(c.textContent).not.toMatch(/The range is shown from/);
   });
@@ -267,7 +267,7 @@ describe('Stats in Italian', () => {
     expect(within(card('stats-exam')).getByText('Prima stima')).toBeTruthy();
     expect(within(card('stats-exam')).getByText("Si basa su 30 risposte, quindi l'intervallo è ampio.")).toBeTruthy();
     expect(card('stats-exam').textContent).toMatch(/L'intervallo è mostrato dal/);
-    expect(card('stats-exam').textContent).not.toMatch(/prima apertura|Cambia domani/);
+    expect(card('stats-exam').textContent).toMatch(/Calcolato alla prima apertura di oggi, come in Progressi\. Cambia domani\./);
     expect(card('stats-pass').textContent).toBe('Su 10 simulazioni oggi, ne supereresti 9 o più, e probabilmente almeno 7.');
     expect(within(card('stats-practice')).getByText('Ancora nessun giorno di studio negli ultimi 28.')).toBeTruthy();
     expect(within(card('stats-mocks')).getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();

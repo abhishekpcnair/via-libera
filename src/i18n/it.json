@@ -703,6 +703,7 @@
   "stats.exam.passBottom": "Su 10 simulazioni oggi, ne supereresti 1 o meno, e probabilmente al massimo {hi}.",
   "stats.exam.passBottomOne": "Su 10 simulazioni oggi, ne supereresti 1 o meno.",
   "stats.exam.luck": "Una singola simulazione può comunque uscire da questo intervallo: conta anche la fortuna nelle domande estratte.",
+  "stats.exam.held": "Calcolato alla prima apertura di oggi, come in Progressi. Cambia domani.",
   "stats.exam.first": "Prima stima",
   "stats.exam.firstBody": "Si basa su {n} risposte, quindi l'intervallo è ampio.",
   "stats.exam.chart": "I tuoi errori previsti, giorno per giorno",
