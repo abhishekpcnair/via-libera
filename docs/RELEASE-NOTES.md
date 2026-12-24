@@ -2,6 +2,16 @@
 
 Newest first. Each tag's Release page links here. Italian lines follow each English list.
 
+## v0.6.2
+
+- No change to the app. A fix to the release checks: the check that the Windows app updates itself now runs (it was
+  skipped on 0.6.1). If you have 0.6.0 or 0.6.1, the app offers "Update" within a day.
+
+In italiano:
+
+- Nessuna modifica all'app. Una correzione ai controlli di rilascio: ora parte la verifica che l'app per Windows si
+  aggiorni da sola (sulla 0.6.1 era stata saltata). Se hai la 0.6.0 o la 0.6.1, l'app propone «Aggiorna» entro un giorno.
+
 ## v0.6.1
 
 - No change to the app. This release exists to check, on GitHub's Windows runner, that the Windows app 0.6.0 updates

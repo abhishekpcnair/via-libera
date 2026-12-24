@@ -842,6 +842,16 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: il job `update-proof` dell'esecuzione `v0.6.1` è verde e `docs/test-reports/wave-5-po.md` riporta id dell'esecuzione, hash e conteggi.
 - **Perché**: il rilascio reale più piccolo; una prova su un'app invariata isola l'aggiornamento.
 
+### D-64 `v0.6.1` ha saltato la prova di aggiornamento; correzione in avanti con `v0.6.2`
+- **Problema**: l'esecuzione `v0.6.1` (51579248580) è verde e ha pubblicato `v0.6.1` come `latest`, ma `update-proof` è stato saltato. Il piano era giusto (`proof=true`, dalla `0.6.0`; lo stesso piano eseguito in locale concorda). L'`if` del job non aveva una funzione di stato, quindi GitHub ha aggiunto `success()`, che è falso quando un job antenato è stato saltato: `publish` dipende da `update-rehearsal`, e la prova locale è saltata su un tag di prova. Il job non poteva mai partire.
+- **Pareri**: Tester (veto; la milestone resta aperta, D-54), BE (correzione di una riga, come già in `publish` e `pages`), PO.
+- **Decisione**:
+  - L'`if` di `update-proof` riceve `always() &&`. Nessun'altra modifica ad app, contenuti o test.
+  - `v0.6.2` porta la correzione con le sue note di rilascio e la versione. `0.6.0` e `0.6.1` sono ora entrambe pubblicate, quindi il piano prova solo con `VL_UPDATE_PROOF=true` (D-54). Il PO imposta la variabile del repository per l'esecuzione `v0.6.2` e poi la toglie. La prova parte dalla `0.6.1`, l'ultima versione pubblicata (D-54). La sua app e il suo aggiornamento sono quelli della `0.6.0` con la sola versione cambiata (D-63), quindi un esito positivo copre anche l'aggiornamento della 0.6.0.
+  - Nessun tag spostato.
+- **Accettazione**: il job `update-proof` dell'esecuzione `v0.6.2` è verde; `wave-5-po.md` ne riporta le prove.
+- **Perché**: correzione in avanti (D-54); la modifica più piccola che fa partire il job previsto.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|

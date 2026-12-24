@@ -60,6 +60,7 @@ The local checks on this commit are typecheck, lint, `tsc -p tests/windows`, `ch
 | DEF-51 | minor | closed by D-62 | The test could not reach the installed app over CDP on the runner (WebView2 158). The fix is runner only, so the shipped app is unchanged. |
 | DEF-52 | minor | closed by D-62 | `Dialog.ps1` could not drive the current common dialogs. |
 | DEF-53 | minor | closed by D-62 | The rehearsal's local server did not outlive its step. |
+| DEF-55 | major | closed by D-64 in `v0.6.2` | `update-proof` could never run: no `always()` in its `if`. |
 | DEF-54 | minor | open | `install.spec.ts` against the live URL failed once in 3 runs and passed on retry. A network-timing flake, not a fault of the site: the manifest, icons and service worker were served in the other runs. |
 
 ## The `v0.6.0` tag run (51565801126)
@@ -81,6 +82,10 @@ Release assets: `Via.Libera_0.6.0_x64-setup.exe`, its `.sig`, `latest.json` (ver
 
 - `https://abhishekpcnair.github.io/via-libera/` answers 200, and its bundle carries `0.6.0`.
 - `@smoke` against the live URL (`PW_BASE_URL`, WSL, `PW_LOCAL=1`), three runs: 6 of 7, 7 of 7, 7 of 7. The failure was `install.spec.ts` (manifest, icons, service worker) in the first run, at 2.6 minutes; it passed alone at once and in both later runs (DEF-54).
+
+## The `v0.6.1` tag run (51579248580)
+
+Every job green or skipped as planned except one: **`update-proof` was skipped although the plan said `proof=true` from `0.6.0`** (D-64). Its `if` had no `always()`, so the implied `success()` saw the skipped `update-rehearsal` behind `publish`. `v0.6.1` is published as `latest` with the installer, `.sig`, `latest.json` (0.6.1) and `SHA256SUMS`; the update is not proven on it. Tester ruling: the milestone stays open, the fix goes forward as `v0.6.2` with `VL_UPDATE_PROOF=true`, and the proof runs from `0.6.1` (D-54). A pass there covers the 0.6.0 updater, as `0.6.1` changed only its version (D-63).
 
 ## Still owed (not blockers)
 

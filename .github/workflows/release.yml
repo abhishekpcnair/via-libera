@@ -521,7 +521,9 @@ jobs:
   update-proof:
     name: Update proof (published release)
     needs: [meta, publish]
-    if: needs.meta.outputs.proof == 'true' && needs.publish.result == 'success'
+    # always(): publish needs update-rehearsal, which is skipped on a proof tag. Without it the implied success()
+    # sees that skipped ancestor and skips this job too (v0.6.1 run 51579248580, D-64)
+    if: always() && needs.meta.outputs.proof == 'true' && needs.publish.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:

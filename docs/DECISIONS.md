@@ -892,6 +892,16 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: the `v0.6.1` run's `update-proof` job is green, and `docs/test-reports/wave-5-po.md` records its run id, hashes and counts.
 - **Why**: the smallest real release; a proof on an unchanged app isolates the updater.
 
+### D-64 `v0.6.1` skipped the update proof; fixed forward in `v0.6.2`
+- **Issue**: the `v0.6.1` run (51579248580) was green and published `v0.6.1` as `latest`, but `update-proof` was skipped. The plan was right (`proof=true`, from `0.6.0`; the same plan run locally agrees). The job's `if` had no status function, so GitHub added `success()`, which is false when any ancestor job was skipped: `publish` needs `update-rehearsal`, and the rehearsal is skipped on a proof tag. The job could never run.
+- **Views**: Tester (veto; the milestone stays open, D-54), BE (one-line fix, as `publish` and `pages` already do), PO.
+- **Decision**:
+  - `update-proof` gets `always() &&` in its `if`. No other change to the app, content or tests.
+  - `v0.6.2` ships the fix with its release notes and version. `0.6.0` and `0.6.1` are now both published, so the plan proves only with `VL_UPDATE_PROOF=true` (D-54). The PO sets the repo variable for the `v0.6.2` run and removes it after. The proof runs from `0.6.1`, the last published version (D-54). Its app and updater are those of `0.6.0` with only the version changed (D-63), so a pass covers the 0.6.0 updater too.
+  - No tag is moved.
+- **Acceptance**: the `v0.6.2` run's `update-proof` job is green; `wave-5-po.md` has its evidence.
+- **Why**: fix forward (D-54); the smallest change that lets the designed job run.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
