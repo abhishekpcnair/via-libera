@@ -1056,6 +1056,22 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - Not changed: m6 (a lower end of 0 in the middle case still shows as 1).
 - **Acceptance**: SME (sign-off on the verdict wording, EN and IT, which differs from the SME's own round 2 proposal), Tester (verdict and pass line strings).
 
+## w8 integration (24/12/2026)
+
+### D-76 w8 integration of waves 6 and 7 onto main after v0.6.2 (provisional)
+- **Issue**: waves 6 and 7 were built on parallel branches from 4a75811, while main went on to v0.6.2 with D-62 to D-64. The branches had used the same decision numbers, and the FE fix branches had each added their own keys for the same lines of copy.
+- **Decision**:
+  - **Merge order** on `w8/integrate` from `origin/main`: `w6/engine`, `w6/calib`, `w6/fix-1`, `w6/fix-2`, `w6/fix-3`, `w6/fix-4`, `w6/fix-5`, `w7/design`, `w7/back`, `w7/stats`. `w6/preview` was left out.
+  - **Renumbering**: main's D-62 to D-64 keep their numbers. The branch decisions D-62 to D-72 move up by 3, to D-65 to D-75 (D-62→D-65, D-63→D-66, D-64→D-67, D-65→D-68, D-66→D-69, D-67→D-70, D-68→D-71, D-69→D-72, D-70→D-73, D-71→D-74, D-72→D-75). The change covers EN and IT, cross-references, UI-SPEC, stories and code comments. Lines that come from main were not touched.
+  - **Copy**: `w6/fix-2` owns the copy. Where `w6/fix-3`, `w6/fix-4` or `w6/fix-5` added a parallel key for the same line, the screen now uses the fix-2 key and the parallel key is dropped. Examples: the Result score and goal lines, mock confirm, Debrief early fail and spread, practice end card, Help phone and Italian, Settings backup, Progress trap and rank note. Keys that add something new stay: `review.goal.firstEstimate` and the reason keys, `mock.toPlan`, `daily.session.toMistakes`, `session.enterCue`, `review.topics.trapLink`, and the mock legend.
+  - **Mock legend**: the three-part legend (on screen, answered, not answered) is kept over `mock.legendBlank`. A legend that names only some looks leaves the others to colour alone (WCAG 1.4.1).
+  - **Back links**: the Check intro has one "Back" link, per D-72. fix-3's second link under the card is removed. Setup keeps the `w7/back` draft and fix-3's focus on the radio.
+  - **Goal state on Stats**: the Exam card and the topic ranges read the goal verdict held for the day (D-70), not the live estimate. The hold now keeps `pwLo`/`pwHi`/`passLo`/`passHi` too. A line says the numbers are worked out at the first visit of the day (`stats.exam.held`). Topic and rule names use `ChapterName`.
+  - **Fixes found by the merge**: the mock debrief shows the spread line when the facade names no topic, which is fix-1's `weakestOf` shape. On Today's compact goal card, the no-minutes line and the move helper form one paragraph, so the step's "Start" stays in view at 1024×640 with the longer fix-2 helper. The e2e stand-in updater offers one patch above the build, so a 0.6.1 offer is still newer than a v0.6.2 build.
+  - **Contract**: 28 fix-2 keys stay in `tools/check-i18n.contract.json`, not yet used by a screen (restore, FAQ and check notes, among others). They are a follow-up, not a merge gap.
+  - No change to `LIMITS`, the gates or the engine.
+- **Acceptance**: SME (copy resolutions, EN and IT), UX (legend, back links, compact card), Tester (renumber map, held E on Stats, test updates). Provisional until all three accept.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

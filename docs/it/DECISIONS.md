@@ -1006,6 +1006,22 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - Non cambia: m6 (un estremo basso di 0 nel caso centrale resta mostrato come 1).
 - **Accettazione**: SME (approvazione del testo dei giudizi, in inglese e italiano, diverso dalla sua proposta del secondo giro), Tester (testi dei giudizi e della riga di superamento).
 
+## Integrazione w8 (24/12/2026)
+
+### D-76 Integrazione w8 delle onde 6 e 7 su main dopo la v0.6.2 (provvisoria)
+- **Problema**: le onde 6 e 7 sono state costruite su branch paralleli da 4a75811, mentre main è arrivato alla v0.6.2 con le decisioni da D-62 a D-64. I branch avevano usato gli stessi numeri di decisione, e ogni branch di correzione FE aveva aggiunto le sue chiavi per le stesse righe di testo.
+- **Decisione**:
+  - **Ordine dei merge** su `w8/integrate` da `origin/main`: `w6/engine`, `w6/calib`, `w6/fix-1`, `w6/fix-2`, `w6/fix-3`, `w6/fix-4`, `w6/fix-5`, `w7/design`, `w7/back`, `w7/stats`. `w6/preview` è escluso.
+  - **Rinumerazione**: le decisioni D-62, D-63 e D-64 di main tengono il loro numero. Le decisioni dei branch, da D-62 a D-72, salgono di 3 e diventano da D-65 a D-75 (D-62→D-65, D-63→D-66, D-64→D-67, D-65→D-68, D-66→D-69, D-67→D-70, D-68→D-71, D-69→D-72, D-70→D-73, D-71→D-74, D-72→D-75). Il cambio vale in EN e IT, per i riferimenti incrociati, UI-SPEC, le storie e i commenti nel codice. Le righe che vengono da main non sono state toccate.
+  - **Testi**: i testi sono di `w6/fix-2`. Dove `w6/fix-3`, `w6/fix-4` o `w6/fix-5` avevano aggiunto una chiave parallela per la stessa riga, la schermata ora usa la chiave di fix-2 e la chiave parallela è tolta. Esempi: il punteggio e l'obiettivo del Risultato, la conferma della simulazione, l'esito presto e gli errori sparsi nel Riepilogo, la scheda finale dell'esercizio, telefono e italiano nell'Aiuto, il backup nelle Impostazioni, la trappola e la nota sulla classifica in Progressi. Restano le chiavi che aggiungono qualcosa di nuovo: `review.goal.firstEstimate` e le chiavi del motivo, `mock.toPlan`, `daily.session.toMistakes`, `session.enterCue`, `review.topics.trapLink` e la legenda della simulazione.
+  - **Legenda della simulazione**: resta la legenda in tre parti (sullo schermo, con risposta, senza risposta) al posto di `mock.legendBlank`. Una legenda che nomina solo alcuni aspetti lascia gli altri al solo colore (WCAG 1.4.1).
+  - **Link indietro**: l'introduzione del test ha un solo link "Indietro", come da D-72. Il secondo link sotto la scheda, di fix-3, è tolto. La configurazione tiene la bozza di `w7/back` e il focus sul pulsante di opzione di fix-3.
+  - **Stato dell'obiettivo in Statistiche**: la scheda Esame e gli intervalli per argomento leggono il verdetto dell'obiettivo tenuto per il giorno (D-70), non la stima del momento. Ora la stima tenuta conserva anche `pwLo`/`pwHi`/`passLo`/`passHi`. Una riga dice che i numeri sono calcolati alla prima apertura del giorno (`stats.exam.held`). I nomi di argomenti e regole usano `ChapterName`.
+  - **Correzioni trovate con il merge**: il Riepilogo della simulazione mostra la riga degli errori sparsi quando la facciata non nomina un argomento, cioè la forma di `weakestOf` di fix-1. Nella scheda compatta dell'obiettivo in Oggi, la riga senza minuti e la nota sullo spostamento formano un solo paragrafo, così "Inizia" del passo resta visibile a 1024×640 anche con la nota più lunga di fix-2. Nell'e2e, l'aggiornamento simulato offre una patch sopra la build, così l'offerta resta più nuova di una build v0.6.2.
+  - **Contratto**: 28 chiavi di fix-2 restano in `tools/check-i18n.contract.json`, perché nessuna schermata le usa ancora (ripristino, FAQ e note del test, tra le altre). Sono un seguito, non una lacuna del merge.
+  - Nessun cambio a `LIMITS`, alle soglie o al motore.
+- **Accettazione**: SME (scelte sui testi, EN e IT), UX (legenda, link indietro, scheda compatta), Tester (mappa della rinumerazione, E tenuta in Statistiche, test aggiornati). Provvisoria finché non accettano tutti e tre.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
