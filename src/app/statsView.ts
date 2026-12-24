@@ -85,6 +85,9 @@ export interface StatsCalibrationBin {
   /** the mean guess and the share right, out of 10, rounded */
   expected: number;
   actual: number;
+  /** the same two, unrounded, for the dot's place on the chart only */
+  x: number;
+  y: number;
 }
 
 export interface StatsView {

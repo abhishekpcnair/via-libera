@@ -408,3 +408,15 @@
   margin: 0;
   padding-left: var(--s-5);
 }
+
+/* narrow screens: the charts scale down with the column, so their labels are drawn larger in chart units to stay
+   readable (about 12 to 14px on screen at 390px) */
+@media (max-width: 640px) {
+  .tick {
+    font-size: calc(var(--fs-min) * 1.7);
+  }
+
+  .square .tick {
+    font-size: var(--fs-min);
+  }
+}

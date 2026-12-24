@@ -206,7 +206,8 @@ export function LineChart({ values, top, labels, label, testId }: { values: (num
   );
 }
 
-/** S8: expected against actual right out of 10, a dashed diagonal where a right guess sits, one dot per group. */
+/** S8: expected against actual right out of 10, a dashed diagonal where a right guess sits, one dot per group (the
+ *  numbers are in the rows above the chart and in its table, so the dots carry no labels). */
 export function GuessChart({ bins, label, axisX, axisY }: { bins: StatsCalibrationBin[]; label: string; axisX: string; axisY: string }) {
   const S = 300;
   const pad = 40;
@@ -234,12 +235,7 @@ export function GuessChart({ bins, label, axisX, axisY }: { bins: StatsCalibrati
         {axisY}
       </text>
       {bins.map((b) => (
-        <g key={b.group}>
-          <circle className={styles.point} cx={p(b.expected)} cy={S - p(b.actual)} r={4 + 6 * Math.sqrt(b.n / maxN)} />
-          <text className={styles.tick} x={p(b.expected) + 12} y={S - p(b.actual) - 10}>
-            {`${b.expected}→${b.actual}`}
-          </text>
-        </g>
+        <circle key={b.group} className={styles.point} cx={p(b.x)} cy={S - p(b.y)} r={4 + 6 * Math.sqrt(b.n / maxN)} />
       ))}
     </svg>
   );

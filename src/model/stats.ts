@@ -185,7 +185,7 @@ export const CALIBRATION_MIN_GROUP = 30;
 export const CALIBRATION_KEEP = 3000;
 
 /**
- * The engine's guesses against what happened: groups by the guess (under 5, 5, 6, 7, 8, 9 in 10), each with at least
+ * The engine's guesses against what happened: groups by the guess rounded (under 5, 5, 6, 7, 8, 9 in 10), each with at least
  * `minGroup` answers; the gap is the answer-weighted mean of (actual − expected) over the groups shown, out of 10.
  * Null before `gate` answers.
  */
@@ -194,11 +194,12 @@ export function calibration(
   total = preds.length,
   gate = CALIBRATION_GATE,
   minGroup = CALIBRATION_MIN_GROUP,
-): { bins: { group: number; n: number; expected: number; actual: number }[]; gap: number | null; verdict: 'match' | 'hopeful' | 'careful' | null } | null {
+): { bins: { group: number; n: number; expected: number; actual: number; x: number; y: number }[]; gap: number | null; verdict: 'match' | 'hopeful' | 'careful' | null } | null {
   if (total < gate) return null;
   const g = new Map<number, { n: number; p: number; right: number }>();
   for (const x of preds) {
-    const k = Math.max(4, Math.min(9, Math.floor(x.p * 10 + 1e-9)));
+    // the group is the guess rounded out of 10, so a group's name and its mean guess agree
+    const k = Math.max(4, Math.min(9, Math.round(x.p * 10)));
     const b = g.get(k) ?? { n: 0, p: 0, right: 0 };
     b.n++;
     b.p += x.p;
@@ -210,7 +211,9 @@ export function calibration(
   const gap = n ? shown.reduce((a, [, b]) => a + (b.right - b.p), 0) / n * 10 : null;
   const verdict = gap === null ? null : Math.abs(gap) <= 0.5 ? 'match' : gap < 0 ? 'hopeful' : 'careful';
   return {
-    bins: shown.map(([group, b]) => ({ group, n: b.n, expected: Math.round((b.p / b.n) * 10), actual: Math.round((b.right / b.n) * 10) })),
+    bins: shown.map(([group, b]) => ({
+      group, n: b.n, expected: Math.round((b.p / b.n) * 10), actual: Math.round((b.right / b.n) * 10), x: (b.p / b.n) * 10, y: (b.right / b.n) * 10,
+    })),
     gap: gap === null ? null : Math.round(gap * 10) / 10,
     verdict,
   };

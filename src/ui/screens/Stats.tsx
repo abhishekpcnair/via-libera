@@ -365,7 +365,7 @@ function PlanCard({ v }: { v: StatsView }) {
       {v.planDone || v.plan.length === 0 ? (
         <p>{t('stats.plan.done')}</p>
       ) : (
-        <ol className={styles.plan} data-testid="stats-plan">
+        <ol className={styles.plan} data-testid="stats-plan-steps">
           {v.plan.map((r) => {
             const state = r.step.state === 'done' ? t('route.done') : r === next ? t('stats.plan.next') : t('route.later');
             const saw = sawLine(t, r);

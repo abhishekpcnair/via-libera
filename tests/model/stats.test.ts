@@ -160,7 +160,7 @@ describe('does the app guess right (calibration card)', () => {
     expect(calibration(drawn(2000, 9, -0.2))!.verdict).toBe('careful');
   });
   it('groups with under 30 answers are not shown', () => {
-    const preds = [...Array.from({ length: 300 }, () => ({ p: 0.85, ok: true })), ...Array.from({ length: 29 }, () => ({ p: 0.55, ok: false }))];
+    const preds = [...Array.from({ length: 300 }, () => ({ p: 0.8, ok: true })), ...Array.from({ length: 29 }, () => ({ p: 0.5, ok: false }))];
     const c = calibration(preds)!;
     expect(c.bins.map((b) => b.group)).toEqual([8]);
   });
