@@ -8,6 +8,7 @@ import { GOAL_PATH, go, pathOf, useRoute } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { GoalState, type GoalStateKind } from '../shared/GoalState';
@@ -107,7 +108,7 @@ function StopChecks({ stop, name, repeated }: { stop: ProgressView['stops'][numb
           {repeated.slice(0, 3).map((r, k) => (
             <span key={r.key}>
               {k > 0 && ', '}
-              {r.name ? <span lang="it">{r.name}</span> : r.topic}
+              {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={r.topic} />}
             </span>
           ))}
           .
@@ -356,7 +357,9 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
     const body = (
       <>
         <span className={styles.topicLine}>
-          <span className={styles.topicName}>{x.name}</span>
+          <span className={styles.topicName}>
+            <ChapterName name={x.name} />
+          </span>
           <span className={styles.topicMeta}>
             {score}
             {' · '}

@@ -1,6 +1,7 @@
 export { AnswerButtons, type AnswerButtonsProps } from './AnswerButtons';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Card, type CardProps, type CardTone } from './Card';
+export { ChapterName, splitChapterName, type ChapterNameProps } from './ChapterName';
 export { DateField, type DateFieldProps } from './DateField';
 export { ErrorCard, type ErrorCardProps } from './ErrorCard';
 export { ClockIcon, CrossIcon, GearIcon, TickIcon } from './Icons';

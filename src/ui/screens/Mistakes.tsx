@@ -6,6 +6,7 @@ import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
@@ -104,7 +105,9 @@ function List({ view }: { view: MistakesView }) {
         return (
           <section key={g.chapter} className={styles.group} aria-labelledby={id}>
             <h2 id={id} className={styles.topic}>
-              <span>{g.name}</span>
+              <span>
+                <ChapterName name={g.name} />
+              </span>
               <span className={styles.count}>{g.due > 0 ? t('review.mistakes.due', { count: g.due }) : t('review.mistakes.open', { count: g.all })}</span>
             </h2>
             <ul className={styles.rows}>

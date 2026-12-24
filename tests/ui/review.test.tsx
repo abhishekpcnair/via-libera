@@ -135,6 +135,14 @@ describe('Mistakes', () => {
     expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
   });
 
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    await screen.findByText('Right of way', { exact: false });
+    const heads = [...document.querySelectorAll('h2')].map((e) => e.querySelector('[lang="it"]')?.textContent);
+    expect(heads).toEqual(['Precedenza e incroci', 'Segnali']);
+  });
+
   it('names the rule on a row when the bank has one, in Italian (ruling #8)', async () => {
     h.getMistakes.mockResolvedValue(
       mistakes({ groups: [{ chapter: 4, name: 'Right of way (Precedenza e incroci)', rows: [row('q1', 4, { item: { qid: 'q1', text: 'Frase q1', figure: null, chapter: 4, sub: 'Incrocio con semaforo' } }), row('q2', 4)] }] }),
@@ -669,6 +677,14 @@ describe('Progress', () => {
     expect(within(items[1]!).queryByRole('button')).toBeNull();
     fireEvent.click(within(items[0]!).getByRole('button'));
     expect(location.hash).toBe('#/revision/4');
+  });
+
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    const marked = [...region.querySelectorAll('[lang="it"]')].map((e) => e.textContent);
+    expect(marked).toEqual(['Precedenza e incroci', 'Segnali', 'Luci']);
   });
 
   it('one filled button: Go to today\'s plan', async () => {
