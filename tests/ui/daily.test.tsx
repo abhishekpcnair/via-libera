@@ -31,6 +31,7 @@ const m = vi.hoisted(() => ({
   promptInstall: vi.fn(),
   keepGoalPlan: vi.fn(),
   figuresReady: vi.fn(),
+  offlineStatus: { current: { kind: 'none' } as Record<string, unknown> },
   getMockDebrief: vi.fn(),
   startMockReview: vi.fn(),
   getWordHelp: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock('../../src/app/api', () => ({
   promptInstall: m.promptInstall,
   keepGoalPlan: m.keepGoalPlan,
   figuresReady: m.figuresReady,
+  useOfflineStatus: () => m.offlineStatus.current,
   getMockDebrief: m.getMockDebrief,
   startMockReview: m.startMockReview,
   errorReviewOn: () => false,
@@ -556,9 +558,26 @@ describe('Today', () => {
     });
     expect(screen.getByText('Getting ready to work without internet…')).toBeTruthy();
     await act(async () => done('failed'));
-    expect(screen.getByText('Use without internet will be ready later, after you open the app again.')).toBeTruthy();
+    expect(screen.getByText('We could not save the app for use without internet. We will try again the next time you open the app.')).toBeTruthy();
     expect(screen.queryByText('Ready to use without internet.')).toBeNull();
     expect(screen.queryByText('Getting ready to work without internet…')).toBeNull();
+  });
+
+  it('offline line: the file count follows the status line while it saves, outside the live region', async () => {
+    vi.useFakeTimers();
+    m.figuresReady.mockReturnValue(new Promise<string>(() => undefined));
+    m.offlineStatus.current = { kind: 'saving', done: 120, total: 458, stalled: false };
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    try {
+      render(<Today />);
+      await act(async () => {
+        vi.advanceTimersByTime(310);
+      });
+      expect(screen.getByRole('status').textContent).toBe('Getting ready to work without internet…');
+      expect(screen.getByText(/120 of 458 files saved\.$/)).toBeTruthy();
+    } finally {
+      m.offlineStatus.current = { kind: 'none' };
+    }
   });
 
   it('says nothing about offline when the cache is ready at once', async () => {

@@ -2,6 +2,24 @@
 
 Newest first. Each tag's Release page links here. Italian lines follow each English list.
 
+## v0.6.3
+
+- **First visit on a phone.** "Begin" no longer waits for the app to be saved for use without internet. Under it a bar
+  shows how far saving has got ("120 of 458 files"), and a plain line says when it is slow, has stopped or has failed.
+  Until then the figures load from the internet. Thanks to the learner who reported being stuck on "Preparo le figure…".
+- Today says "Ready to use without internet." only when it is true. If saving failed, it says the app tries again the
+  next time you open it.
+- While the app starts, a short "caricamento… / loading…" line shows instead of a blank page.
+
+In italiano:
+
+- **Prima visita da telefono.** «Comincia» non aspetta più che l'app sia salvata per usarla anche senza internet. Sotto,
+  una barra mostra a che punto è il salvataggio («120 file su 458») e una riga dice quando è lento, si è fermato o non è
+  riuscito. Nel frattempo le figure si caricano da internet. Grazie a chi ci ha segnalato il blocco su «Preparo le figure…».
+- Oggi dice «Ora funziona anche senza internet.» solo quando è vero. Se il salvataggio non è riuscito, dice che l'app
+  riprova la prossima volta che la apri.
+- Mentre l'app si avvia compare una breve riga «caricamento… / loading…» invece di una pagina bianca.
+
 ## v0.6.2
 
 - No change to the app. A fix to the release checks: the check that the Windows app updates itself now runs (it was

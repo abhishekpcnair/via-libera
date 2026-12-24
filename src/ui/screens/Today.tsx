@@ -8,6 +8,7 @@ import {
   dismissTodayNotice,
   figuresReady,
   getTodayExtras,
+  useOfflineStatus,
   markBackupSaved,
   promptInstall,
   saveBackupFile,
@@ -231,6 +232,7 @@ export function Today() {
   const [startError, setStartError] = useState<string | null>(null);
   const hint = useCurrentHint();
   const offline = useOfflineLine();
+  const offlineNow = useOfflineStatus();
   const errorRef = useRef<HTMLDivElement>(null);
   const restored = useRestored();
   const path = useRoute().path;
@@ -314,9 +316,12 @@ export function Today() {
   const left = view.steps.filter((s) => s.state !== 'done');
   const showNotice = hint === null && extras !== null;
   const goalFirst = showNotice && extras.notice === 'goal';
+  // while it saves, the count follows the status line, outside it: a count that changes every second is not announced
+  const offlineCount = offline === 'pending' && offlineNow.kind === 'saving' && offlineNow.total > 0 ? offlineNow : null;
   const offlineLine = offline && (
-    <p className={styles.quiet} role="status">
-      {t(offline === 'pending' ? 'daily.offline.pending' : offline === 'later' ? 'daily.offline.later' : 'daily.offline.ready')}
+    <p className={styles.quiet}>
+      <span role="status">{t(offline === 'pending' ? 'daily.offline.pending' : offline === 'later' ? 'daily.offline.later' : 'daily.offline.ready')}</span>
+      {offlineCount && <> {t('daily.offline.count', { done: offlineCount.done, total: offlineCount.total })}</>}
     </p>
   );
   const welcome = (

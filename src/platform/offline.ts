@@ -4,8 +4,8 @@
 // practice load their figures from the network until the worker takes over. This module only reports how far the
 // precache is, for the progress bar in the check intro and the quiet line on Today:
 // - `none`: no service worker (dev, the e2e journeys, the Windows app, a browser that refuses one); nothing to show.
-// - `saving`: files in Cache Storage against the files in the manifest of sw.js; `stalled` after 15 s with no new
-//   file. Files, not figures: the content files come first and take most of a minute on a slow network, and a figure
+// - `saving`: files in Cache Storage against the files in the manifest of sw.js, never counting down; `stalled`
+//   after 30 s with no new file, cleared only after two more files (one large file must not make the line flicker). Files, not figures: the content files come first and take most of a minute on a slow network, and a figure
 //   count would sit at 0 all that time.
 // - `ready`: a worker controls the page, or one is active (the next visit is offline-ready).
 // - `failed`: the install went redundant; the browser tries again on the next visit and keeps what it saved.
@@ -17,8 +17,10 @@ export type OfflineStatus =
 
 export type Settled = 'none' | 'ready' | 'failed';
 
-/** No new file in the precache for this long: say so (the check can begin anyway). */
-export const STALL_MS = 15_000;
+/** No new file in the precache for this long: say so (the check can begin anyway). quiz.json alone is ~18 s at 50 KB/s. */
+export const STALL_MS = 30_000;
+/** Once stalled has been shown, it clears only after this many new files. */
+export const STALL_CLEAR_FILES = 2;
 /** How often Cache Storage is counted while the precache fills. */
 export const POLL_MS = 1_000;
 
@@ -55,18 +57,29 @@ export interface Progress extends Counts {
   total: number;
   /** When the last new file arrived (or the count started). */
   changedAt: number;
+  /** The file count when "stalled" was first shown; null while it is not shown. */
+  stalledAt: number | null;
 }
 
-/** The progress after a new reading of Cache Storage: a new file restarts the stall clock. */
+/**
+ * The progress after a new reading of Cache Storage at `now`. The count never goes down (two readings can finish out
+ * of order); a new file restarts the stall clock; a shown stall clears only after STALL_CLEAR_FILES more files.
+ */
 export function nextProgress(prev: Progress | null, reading: Counts, total: number, now: number): Progress {
-  const grew = !prev || reading.files > prev.files || reading.figures > prev.figures;
-  return { ...reading, total, changedAt: grew ? now : prev.changedAt };
+  const files = Math.max(prev?.files ?? 0, reading.files);
+  const figures = Math.max(prev?.figures ?? 0, reading.figures);
+  const grew = !prev || files > prev.files || figures > prev.figures;
+  const changedAt = grew ? now : prev.changedAt;
+  let stalledAt = prev?.stalledAt ?? null;
+  if (stalledAt === null && now - changedAt >= STALL_MS) stalledAt = files;
+  else if (stalledAt !== null && files >= stalledAt + STALL_CLEAR_FILES) stalledAt = null;
+  return { files, figures, total, changedAt, stalledAt };
 }
 
-/** What the learner sees for a progress reading at `now`. */
-export function savingStatus(p: Progress, now: number): OfflineStatus {
+/** What the learner sees for a progress reading. */
+export function savingStatus(p: Progress): OfflineStatus {
   const done = p.total > 0 ? Math.min(p.files, p.total) : p.files;
-  return { kind: 'saving', done, total: p.total, stalled: now - p.changedAt >= STALL_MS };
+  return { kind: 'saving', done, total: p.total, stalled: p.stalledAt !== null };
 }
 
 /** The settled outcome of a status, or null while it is still open. */
@@ -96,6 +109,7 @@ export function watchRegistration(reg: Reg, env: Env, emit: (s: OfflineStatus) =
   let progress: Progress | null = null;
   let total = -1;
   let idle = 0;
+  let reading = false;
   let last = '';
   let stopPoll: () => void = () => undefined;
 
@@ -128,8 +142,17 @@ export function watchRegistration(reg: Reg, env: Env, emit: (s: OfflineStatus) =
   const onFound = () => follow(reg.installing);
   const onControl = () => end({ kind: 'ready' });
 
+  // one reading at a time: on a slow phone a Cache Storage read can take longer than POLL_MS
   const read = async () => {
-    if (stopped) return;
+    if (stopped || reading) return;
+    reading = true;
+    try {
+      await readOnce();
+    } finally {
+      reading = false;
+    }
+  };
+  const readOnce = async () => {
     if (!worker) {
       // the worker may have gone before we looked: an active one is ready, none at all is a failed install
       follow(reg.installing ?? reg.waiting);
@@ -144,7 +167,7 @@ export function watchRegistration(reg: Reg, env: Env, emit: (s: OfflineStatus) =
     const urls = await env.cachedUrls(reg.scope).catch(() => null);
     if (stopped) return;
     progress = nextProgress(progress, urls ? cachedCounts(urls) : { files: 0, figures: 0 }, Math.max(0, total), env.now());
-    send(savingStatus(progress, env.now()));
+    send(savingStatus(progress));
   };
 
   function stop() {

@@ -5,7 +5,8 @@
 // - "Change my last answer" goes one step back, once.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
 // - An open check resumes at the next unanswered statement, without the intro.
-// - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
+// - A figure that fails to load: the statement is swapped for another one; nothing is recorded. The answers wait
+//   until the figure has loaded (at most FIG_WAIT_MS), so no answer is given to a figure that never showed.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Choice, type SessionView, api, getOpenSession, replaceCheckItem } from '../../app/api';
 import { RoadStrip } from '../../app/AppShell';
@@ -27,6 +28,8 @@ import styles from './Check.module.css';
 export const CHECK_MIN_RESULT = 25;
 /** The pressed state is held this long before the next statement (UI-SPEC 5.3). */
 export const CHECK_HOLD_MS = 150;
+/** The answers wait at most this long for a statement's figure to load or fail. */
+export const FIG_WAIT_MS = 8_000;
 
 type Phase = { name: 'intro' } | { name: 'starting' } | { name: 'run'; s: SessionView } | { name: 'finishing' } | { name: 'error'; detail: string; safe: boolean };
 
@@ -51,6 +54,8 @@ export function Check() {
   const statementRef = useRef<HTMLParagraphElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showSkeleton = useDelayed(phase.name === 'starting' || phase.name === 'finishing');
+  // the statement (index-qid) whose figure has loaded, failed, or been waited for long enough
+  const [figSeen, setFigSeen] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -59,6 +64,15 @@ export function Check() {
   }, []);
 
   const run = phase.name === 'run' ? phase.s : null;
+  const shown = run ? run.items[index] : undefined;
+  const figKey = shown && shown.figure !== null ? `${index}-${shown.qid}` : null;
+  const figWait = figKey !== null && figSeen !== figKey;
+
+  useEffect(() => {
+    if (figKey === null) return;
+    const id = setTimeout(() => setFigSeen(figKey), FIG_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [figKey]);
 
   // a new statement: restart its clock and move focus to it
   useEffect(() => {
@@ -128,6 +142,7 @@ export function Check() {
 
   const onFigureError = async () => {
     if (!run) return;
+    setFigSeen(figKey);
     try {
       const s = await replaceCheckItem(run.id, index);
       setPhase({ name: 'run', s });
@@ -212,9 +227,10 @@ export function Check() {
               figure={item.figure}
               onEnlarge={setBig}
               onFigureError={() => void onFigureError()}
+              onFigureLoad={() => setFigSeen(figKey)}
             />
             <div className={styles.answers}>
-              <AnswerButtons mode="check" chosen={chosen} onAnswer={onAnswer} disabled={held !== null} keys={api.prefs.get().keys} />
+              <AnswerButtons mode="check" chosen={chosen} onAnswer={onAnswer} disabled={held !== null || figWait} keys={api.prefs.get().keys} />
               {canBack && (
                 <Button variant="text" className={styles.back} onClick={back}>
                   {t('answer.changeLast')}

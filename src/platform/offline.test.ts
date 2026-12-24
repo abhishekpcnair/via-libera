@@ -34,18 +34,28 @@ describe('counts', () => {
 });
 
 describe('progress and stall', () => {
-  it('a new file restarts the stall clock; 15 s with none is stalled', () => {
+  it('a new file restarts the stall clock; 30 s with none is stalled; it clears after two more files', () => {
     let p = nextProgress(null, { files: 3, figures: 0 }, 460, 0);
-    expect(savingStatus(p, 1000)).toEqual({ kind: 'saving', done: 3, total: 460, stalled: false });
+    expect(savingStatus(p)).toEqual({ kind: 'saving', done: 3, total: 460, stalled: false });
     p = nextProgress(p, { files: 3, figures: 0 }, 460, STALL_MS - 1);
-    expect(savingStatus(p, STALL_MS - 1)).toMatchObject({ stalled: false });
-    expect(savingStatus(p, STALL_MS)).toMatchObject({ stalled: true });
+    expect(savingStatus(p)).toMatchObject({ stalled: false });
+    p = nextProgress(p, { files: 3, figures: 0 }, 460, STALL_MS);
+    expect(savingStatus(p)).toMatchObject({ stalled: true });
+    // one new file (a large one just finished) does not clear it: no flicker
     p = nextProgress(p, { files: 4, figures: 1 }, 460, STALL_MS + 500);
-    expect(savingStatus(p, STALL_MS + 600)).toEqual({ kind: 'saving', done: 4, total: 460, stalled: false });
+    expect(savingStatus(p)).toMatchObject({ done: 4, stalled: true });
+    p = nextProgress(p, { files: 5, figures: 1 }, 460, STALL_MS + 900);
+    expect(savingStatus(p)).toEqual({ kind: 'saving', done: 5, total: 460, stalled: false });
+  });
+
+  it('never counts down (readings that finish out of order)', () => {
+    let p = nextProgress(null, { files: 50, figures: 10 }, 460, 0);
+    p = nextProgress(p, { files: 47, figures: 9 }, 460, 1000);
+    expect(savingStatus(p)).toMatchObject({ done: 50 });
   });
 
   it('never shows more than the total (files left from an earlier try)', () => {
-    expect(savingStatus(nextProgress(null, { files: 470, figures: 0 }, 460, 0), 0)).toMatchObject({ done: 460 });
+    expect(savingStatus(nextProgress(null, { files: 470, figures: 0 }, 460, 0))).toMatchObject({ done: 460 });
   });
 });
 
@@ -131,14 +141,46 @@ describe('watchRegistration', () => {
     expect(t.polling).toBe(false);
   });
 
-  it('says it has stalled after 15 s with no new file, and recovers when one comes', async () => {
+  it('says it has stalled after 30 s with no new file, and recovers when files come again', async () => {
     const t = setup();
     await t.flush();
     await t.advance(STALL_MS);
     expect(t.last()).toMatchObject({ kind: 'saving', stalled: true });
-    t.urls.list = ['https://x.test/index.html'];
+    t.urls.list = ['https://x.test/index.html', 'https://x.test/icons/i.png'];
     await t.advance(POLL_MS);
-    expect(t.last()).toMatchObject({ kind: 'saving', done: 1, stalled: false });
+    expect(t.last()).toMatchObject({ kind: 'saving', done: 2, stalled: false });
+  });
+
+  it('starts no new reading while one is still running', async () => {
+    const t = setup();
+    let calls = 0;
+    let release: () => void = () => undefined;
+    const sw = Object.assign(new EventTarget(), { controller: null });
+    const reg = Object.assign(new EventTarget(), { scope: 'https://x.test/', installing: new FakeWorker('installing'), waiting: null, active: null });
+    let tick: () => void = () => undefined;
+    const slow: Env = {
+      sw: sw as unknown as Env['sw'],
+      cachedUrls: () => {
+        calls++;
+        return new Promise((r) => (release = () => r([])));
+      },
+      fetchText: async () => SW,
+      now: () => 0,
+      every: (_ms, fn) => ((tick = fn), () => undefined),
+    };
+    const stop = watchRegistration(reg as unknown as Parameters<typeof watchRegistration>[0], slow, () => undefined);
+    await t.flush();
+    tick();
+    tick();
+    await t.flush();
+    expect(calls).toBe(1);
+    release();
+    await t.flush();
+    await t.flush();
+    tick();
+    await t.flush();
+    expect(calls).toBe(2);
+    stop();
   });
 
   it('fails at once when the install goes redundant (one request failed)', async () => {
