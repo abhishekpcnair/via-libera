@@ -22,8 +22,9 @@ const summary = (line: string) => process.env.GITHUB_STEP_SUMMARY && appendFileS
 test('seed 50 answers and record the count, Progress and the launch check', async () => {
   test.skip(phase !== 'seed');
   const { page } = await attach();
-  expect(await aboutVersion(page)).toBe(from);
+  // a fresh install starts on Welcome, and About is reached only after the first run (rc.7): seed first
   await seedFifty(page);
+  expect(await aboutVersion(page)).toBe(from);
   const events = await eventCount(page);
   expect(events).toBe(50);
   const progress = await progressText(page);
