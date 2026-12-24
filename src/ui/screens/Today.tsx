@@ -1,7 +1,8 @@
 // Today (UI-SPEC 5.5): the daily route. Only the next step is an open card with the one filled button.
 // Done steps collapse to a ticked line, later steps are closed lines. First-run hints (D-30) are inline.
-// Around the route: "Welcome back", the pace line, one notice at most (D-29: goal → update → backup → install; none on day
-// one or while a hint is open) and the quiet offline line.
+// Around the route: "Welcome back", the line after a mock done today, the "Mock in progress" card (U-07: a running mock
+// with its time left and the one filled "Continue the mock"), the pace line, one notice at most (D-29: goal → update →
+// backup → install; none on day one or while a hint is open) and the quiet offline line.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   api,
@@ -9,6 +10,7 @@ import {
   figuresReady,
   getTodayExtras,
   markBackupSaved,
+  mockInProgress,
   promptInstall,
   saveBackupFile,
   type GoalStatus,
@@ -97,6 +99,42 @@ function useOfflineLine(): 'pending' | 'ready' | null {
     };
   }, []);
   return line;
+}
+
+// ---------- a mock in progress (U-07) ----------
+
+/** "mm:ss" for the time left on the mock clock. */
+export const clockText = (sec: number): string => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
+/** The running mock, re-read every second while there is one (its clock runs also while the app is closed). */
+function useMockInProgress(version: number): ReturnType<typeof mockInProgress> {
+  const [tick, setTick] = useState(0);
+  const now = mockInProgress();
+  const running = now !== null;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [running, version]);
+  void tick;
+  return now;
+}
+
+function MockOpenCard({ remainingSec }: { remainingSec: number }) {
+  const { t } = useT();
+  return (
+    <Card as="section" aria-labelledby="mock-open" data-testid="mock-open">
+      {/* not a live region: the time is read when the learner gets to it, never announced every second */}
+      <p id="mock-open" className={styles.mockOpen}>
+        {t('daily.mockOpen', { time: clockText(remainingSec) })}
+      </p>
+      <div>
+        <Button variant="filled" onClick={() => go('/mock')}>
+          {t('daily.mockOpenContinue')}
+        </Button>
+      </div>
+    </Card>
+  );
 }
 
 // ---------- the notice slot ----------
@@ -227,6 +265,7 @@ export function Today() {
   const errorRef = useRef<HTMLDivElement>(null);
   const restored = useRestored();
   const path = useRoute().path;
+  const mockOpen = useMockInProgress(version);
   const restoredText =
     restored === null ? null : restored > 0 ? t('settings.restore.done', { count: restored }) : t('settings.restore.unchanged');
 
@@ -312,18 +351,24 @@ export function Today() {
       {offline === 'pending' ? t('daily.offline.pending') : t('daily.offline.ready')}
     </p>
   );
+  // a mock handed in today: one quiet line, its mistakes are in Mistakes (U-09)
+  const mockDone = view.steps.some((s) => s.kind === 'mock' && s.state === 'done');
   const welcome = (
     <>
       {extras?.welcomeBack && <p className={styles.lead}>{t('daily.welcomeBack')}</p>}
       {restoredText && <p className={styles.quiet}>{restoredText}</p>}
+      {mockDone && !mockOpen && <p className={styles.quiet}>{t('daily.afterMock')}</p>}
     </>
   );
+  // the running mock holds the one filled button; the open step's button is outlined meanwhile
+  const mockCard = mockOpen && <MockOpenCard remainingSec={mockOpen.remainingSec} />;
 
   if (view.done || left.length === 0)
     return (
       <Page title="screen.today">
         <div className={styles.stack}>
           {welcome}
+          {mockCard}
           <Card>
             <p className={styles.lead}>{t('daily.today.done')}</p>
             <div>
@@ -347,7 +392,7 @@ export function Today() {
       reason: reasonText(t, s.kind === 'check' && s.answered === 0 ? 'checkStart' : s.reason, s.topic, s.weight, { withTopic: !(s.topic && base.title.includes(s.topic)) }),
       size: stepSize(t, s),
       action: (
-        <Button variant="filled" onClick={() => void start(s)} disabled={busy}>
+        <Button variant={mockOpen ? 'outlined' : 'filled'} onClick={() => void start(s)} disabled={busy}>
           {stepAction(t, s)}
         </Button>
       ),
@@ -370,6 +415,9 @@ export function Today() {
             {view.checkToday && <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>}
           </p>
         </div>
+        {/* on a phone the third hint sits here, in the flow, instead of floating over the heading */}
+        <FirstRunHint at="progress" place="page" />
+        {mockCard}
         {startError && (
           <div ref={errorRef}>
             <ErrorCard

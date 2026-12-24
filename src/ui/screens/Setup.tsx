@@ -1,6 +1,6 @@
 // UI-SPEC 5.2 Date and minutes. Both inputs have defaults ("No date yet", 30 minutes), so one click passes the screen.
 // No Skip button (D-38). A past date is refused inline.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { api } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
@@ -9,7 +9,7 @@ import { DateField } from '../shared/DateField';
 import { Page } from '../shared/Page';
 import styles from './Setup.module.css';
 
-export const SETUP_MINUTES = [15, 30, 45, 60] as const;
+export const SETUP_MINUTES = [15, 20, 30, 45, 60] as const;
 type DateChoice = 'none' | 1 | 2 | 3 | 'pick';
 const MONTHS = [1, 2, 3] as const;
 
@@ -40,13 +40,9 @@ export function Setup() {
   const [dateError, setDateError] = useState<'past' | 'empty' | null>(null);
   const [saveError, setSaveError] = useState(false);
   const [busy, setBusy] = useState(false);
+  // "Pick a date" opens the date field but leaves focus on the radio: the arrow keys keep moving through the choices,
+  // and Tab reaches the day, month and year lists, which follow the radio
   const dateField = useRef<HTMLSelectElement>(null);
-  const [focusTick, setFocusTick] = useState(0);
-
-  // "Pick a date" opens the date field and moves focus into it
-  useEffect(() => {
-    if (focusTick) dateField.current?.focus();
-  }, [focusTick]);
 
   const pickChoice = (c: DateChoice) => {
     setChoice(c);
@@ -98,16 +94,7 @@ export function Setup() {
             {MONTHS.map((n) =>
               radio('exam-date', choice === n, () => pickChoice(n), t('first-run.setup.dateMonths', { count: n }), `date-m${n}`),
             )}
-            {radio(
-              'exam-date',
-              choice === 'pick',
-              () => {
-                setChoice('pick');
-                setFocusTick((n) => n + 1);
-              },
-              t('first-run.setup.datePick'),
-              'date-pick',
-            )}
+            {radio('exam-date', choice === 'pick', () => pickChoice('pick'), t('first-run.setup.datePick'), 'date-pick')}
             {choice === 'pick' && (
               <DateField
                 ref={dateField}
@@ -142,7 +129,8 @@ export function Setup() {
           </p>
         )}
 
-        <div>
+        {/* pinned to the bottom of the window while the cards scroll, so "Start the check" is always in view (390x844) */}
+        <div className={styles.submit}>
           <Button type="submit" variant="filled" disabled={busy}>
             {t('first-run.setup.start')}
           </Button>

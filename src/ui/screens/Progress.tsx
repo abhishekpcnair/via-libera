@@ -191,7 +191,10 @@ function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean
         goal.lo && goal.hi
           ? goal.startsToday || goal.lo === goal.hi
             ? t(goal.firstGuess ? 'review.goal.noDateByGuess' : 'review.goal.noDateBy', { hi: fmtDate(goal.hi) })
-            : t(goal.firstGuess ? 'review.goal.noDateGuess' : 'review.goal.noDate', { minutes: goal.minutes, lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
+            : goal.firstGuess
+              ? // the booking date first, then the earliest day (fix-2 copy, same as on Result)
+                `${t('review.goal.noDateGuess', { minutes: goal.minutes, hi: fmtDate(goal.hi) })} ${t('review.goal.noDateGuessEarliest', { lo: fmtDate(goal.lo) })}`
+              : t('review.goal.noDate', { lo: fmtDate(goal.lo), hi: fmtDate(goal.hi) })
           : t('review.goal.noDateYet');
       break;
   }

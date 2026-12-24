@@ -89,22 +89,23 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ### 5.1 Benvenuto / lingua
 - **Scopo**: scegliere la lingua dell'interfaccia.
 - **Layout**: striscia di strada, logotipo, una riga di promessa, due grandi pulsanti uguali "Italiano" e "English". Ognuno mostra la sua riga nella propria lingua. Sotto, in piccolo: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
-- Sotto ancora, un link testuale: **"I have a saved copy"** / **"Ho una copia salvata"**. Apre il ripristino (5.12). Un ripristino riuscito salta la configurazione e porta a Oggi.
+- Sotto ancora, due link testuali affiancati, uno per lingua: **"I have a saved copy"** (`lang="en"`) e **"Ho una copia salvata"** (`lang="it"`). Ognuno apre il ripristino (5.12) nella propria lingua; una copia senza lingua tiene quella del link. Un ripristino riuscito salta la configurazione e porta a Oggi.
 - **Principale**: nessun pulsante pieno; i due pulsanti della lingua sono uguali (l'unica eccezione alla regola del pulsante pieno unico).
 - **Stati**: caricamento = solo logotipo. Errore (contenuti non caricati) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 
 ### 5.2 Data e minuti
 - **Scopo**: due dati per il piano. Entrambi hanno un valore predefinito, quindi basta un clic per andare avanti.
-- **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data).
-- **Minuti al giorno**: 15 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
-- **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta.
+- **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data). Scegliendo "Pick a date" il focus resta sul pulsante di scelta, così le frecce continuano a scorrere le scelte; con Tab si arriva poi agli elenchi di giorno, mese e anno.
+- **Minuti al giorno**: 15 · 20 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
+- **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta. Il pulsante resta fissato in fondo alla finestra mentre le schede scorrono, così si vede a 390×844; sul telefono le schede sono compatte (margine interno 16px, spazi 8px).
+- **Focus**: il focus da tastiera su una scelta è l'anello `--focus` da 2px a 4px fuori dal riquadro, così non si confonde con il bordo in inchiostro della scelta fatta; un clic mostra solo la scelta fatta.
 - **Errore**: una data passata → "Pick a date in the future." in linea.
 
 ### 5.3 Test iniziale
 - **Scopo**: misurare il livello di partenza. 60 domande, nessun esito mostrato, nessun timer.
-- **Prima la scheda introduttiva**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Principale: "Begin" / "Comincia". "Begin" è disattivato, con una semplice riga di avanzamento ("Getting the pictures ready…"), finché le figure non sono sul dispositivo.
+- **Prima la scheda introduttiva**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Principale: "Begin" / "Comincia". Finché le figure non sono sul dispositivo, "Begin" è `aria-disabled` (resta raggiungibile con il focus e non fa nulla), con accanto una semplice riga di avanzamento ("Getting the pictures ready…" / "Preparo le figure…") che il pulsante usa come descrizione. Sotto la scheda, un link testuale in inchiostro "Back to date and minutes" / "Torna a data e minuti" riporta alla configurazione (5.2).
 - **Layout**: barra di sessione "12 of 60" / "12 di 60" con una sottile linea di avanzamento. Figura (se c'è) sopra la domanda a 1280×800, alta al massimo 220px; nel layout basso la figura sta a sinistra (180px) e la domanda a destra. Domanda in serif, `lang="it"`. Poi VERO e FALSO affiancati (50% ciascuno, alti 64px), e "I don't know" / "Non lo so" come pulsante contornato a tutta larghezza sotto (44px). L'etichetta "Non lo so" segue la lingua dell'interfaccia; non è una formula d'esame.
-- **Dopo un tocco**: lo stato premuto resta 150ms, poi la domanda successiva. Nessun esito, niente inglese. Un link testuale "Change my last answer" / "Cambia l'ultima risposta" torna indietro di un passo, una sola volta.
+- **Dopo un tocco**: lo stato premuto resta 150ms, poi la domanda successiva. Nessun esito, niente inglese. Un link testuale "Change my last answer" / "Cambia l'ultima risposta" torna indietro di un passo, una sola volta. C'è anche subito dopo una ripresa, per la risposta data prima della pausa. Mentre si è tornati su quella risposta, una riga discreta dice quale: "You are changing your answer to statement 12." / "Stai cambiando la risposta alla domanda 12."
 - **Tasti**: V, F, N, solo mentre il focus è nel gruppo delle risposte (sezione 11). Nessuna indicazione sui pulsanti.
 - **Uscita** (D-03):
   - Prima di 25 risposte: "Stop for now" porta a Oggi. Il primo passo di Oggi è "Finish the check (12 of 60)".
@@ -116,6 +117,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Scopo**: dire a che punto è chi studia e cosa succede dopo. Tutti i numeri sono stime.
 - **Layout**, dall'alto in basso:
   1. Titolo, come intervallo finché l'intervallo è più ampio di 2 errori: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." Con un intervallo stretto: "about 7 errors" / "circa 7 errori". Sopra 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  1a. Sotto, il conteggio del test stesso: "In the check: 21 errors out of 60." / "Nel test: 21 errori su 60." ("Non lo so" conta, come una risposta in bianco all'esame), poi una riga tranquilla: "That is where you start. The plan works on your weak topics first." / "Si parte da qui. Il piano lavora prima sui tuoi punti deboli." (testo da confermare dall'SME). Quando il risultato è pronto il focus va sull'h1.
   2. Se il test iniziale è stato interrotto prima: l'etichetta "A first guess" / "Una prima stima" e "Finish the check for a better one."
   3. "Likely weak so far" / "Probabili punti deboli": fino a tre capitoli come righe, ciascuna con una barra ("2 of 5 right"). Un capitolo compare solo con almeno 3 risposte e 2 sbagliate. Se non ce ne sono: "No clear weak topic yet."
   4. Ore: "A first guess: 14 to 24 hours of study to be ready." Nessun numero singolo e nessuna data prima di 5 giorni di studio.
@@ -133,6 +135,8 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Vuoto (tutto fatto)**: "Done for today. See you tomorrow." con un solo link contornato "Practise more". Nessun pulsante pieno.
 - **Riga del ritmo** (una volta, dopo 5 giorni di studio, quando si studia meno del previsto): "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April." con le opzioni dell'obiettivo (5.11).
 - **Bentornato** (dopo 7 o più giorni di inattività): "Welcome back. Your plan is updated for today." Nessun conteggio dei giorni saltati.
+- **Dopo una simulazione fatta oggi**: una riga discreta nello stesso blocco: "Mock done today. Its mistakes are saved in Mistakes for review." / "Simulazione fatta oggi. I suoi errori sono salvati in Errori da ripassare." (testo da confermare dall'SME).
+- **Simulazione in corso** (U-07): mentre una simulazione è in corso, una scheda semplice sotto il riepilogo delle tappe: "Mock in progress, time left 12:34" / "Simulazione in corso, tempo rimasto 12:34" (mm:ss, dal tempo della simulazione, che scorre anche ad app chiusa) e il pulsante pieno "Continue the mock" / "Continua la simulazione", che apre la simulazione. La scheda ha l'unico pulsante pieno, quindi nel frattempo il pulsante della tappa aperta è contornato. Il tempo non è una regione live: non viene mai annunciato ogni secondo. La scheda sparisce quando il tempo è scaduto.
 - **Spazio avvisi**: al massimo un avviso, sotto il percorso. Priorità: avviso sull'obiettivo (5.11) → "New version ready" [Update] → scheda del backup → scheda di installazione. Nessuno il primo giorno o mentre i suggerimenti sono aperti. Un avviso chiuso non torna per almeno 7 giorni.
   - **Avviso di aggiornamento** (solo app Windows, D-54, D-59): "È pronta una nuova versione." [Aggiorna] (contornato) [Non ora] (testo), in una scheda semplice sotto il percorso. Compare quando il controllo all'avvio o quello giornaliero ha trovato una versione; mai il primo giorno, mai con un suggerimento aperto e mai quando l'avviso sull'obiettivo occupa lo spazio. "Non ora" lo nasconde per 7 giorni e lascia vuoto lo spazio per questa visita. Durante l'installazione la riga di stato dice "Aggiornamento in corso. L'app si riavvia da sola." e i due pulsanti sono disattivati; se l'installazione non riesce dice "L'aggiornamento non è riuscito. I tuoi progressi sono al sicuro. Riprova più tardi." e [Aggiorna] funziona di nuovo. Sul web non compare mai.
   - **Scheda del backup** (`--giallo-w`): "Save a copy of your progress" [Save a copy] [Not now]. La prima volta dopo 3 giorni di studio (dopo il primo giorno completato se il browser può cancellare i dati salvati), poi ogni mese.
@@ -182,6 +186,9 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - Nessun titolo con la percentuale di probabilità di superare l'esame, da nessuna parte.
 
 ### 5.11 Avviso sull'obiettivo (scheda in Oggi e in Progressi; mai nelle Impostazioni, mai nel primo Risultato)
+- **Un solo verdetto** (D-67, U-02): Risultato, scheda di Oggi e Progressi mostrano l'unico stato che il facade dà per la giornata; nessuna schermata lo calcola da sé.
+- **Prima stima** (U-03): il primo giorno la riga di stato (o, senza data, la frase sull'obiettivo) porta l'etichetta "First estimate" / "Prima stima", parole su `--giallo-w`. Prima di una simulazione superata la frase senza data non ha un giorno più vicino: "Con 30 minuti al giorno, oggi una data dal 2 aprile in poi sembra raggiungibile. La stima si restringe man mano che studi."
+- **Riga del motivo** (U-04, D-64): una riga discreta sotto la frase quando il facade dà un motivo. `studyDays`: "Finora meno di 5 giorni di studio: per questo la stima è ancora ampia." `gaps`: "I giorni senza studio abbassano il tuo ritmo, così la data si sposta più avanti." `margin`: "La data tiene un margine di sicurezza, per non arrivare all'esame al limite." Testi da confermare dall'SME. Nel Risultato e nella scheda dell'obiettivo (Oggi, Progressi).
 - `--giallo-w`. "At 30 minutes a day you will not be ready by 12 March."
 - Uno o due pulsanti, di pari peso:
   - "Study 50 minutes a day" / "Studia 50 minuti al giorno": solo quando il nuovo totale è 120 o meno. Cambia i minuti.
@@ -267,6 +274,10 @@ Tre suggerimenti in linea in Oggi, alla prima visita dopo il Risultato. Ognuno �
 3. Sotto la scheda di navigazione Progressi: "Here you see how close you are to the exam."
 
 Non ricompaiono più; "Show the hints again" si trova nell'Aiuto. Nessun avviso viene mostrato mentre un suggerimento è aperto.
+
+- **Passo salvato** (U-08): il numero di suggerimenti chiusi viene salvato dopo ogni "Ho capito" (`prefs.hintStep`), così dopo un ricaricamento o un riavvio si riprende dal suggerimento successivo; l'ultimo salva anche che sono stati visti.
+- **Focus**: "Ho capito" sposta il focus sul "Ho capito" del suggerimento successivo e, dopo il terzo, sul pulsante Inizia (o Continua) della tappa aperta; il focus non resta mai sulla pagina. Il suggerimento successivo viene prima portato in vista.
+- **Telefono** (sotto 720px): la barra in alto va a capo e un suggerimento sospeso sotto la scheda Progressi coprirebbe il titolo della pagina. Lì il suggerimento 3 sta in linea sotto il riepilogo delle tappe di Oggi, senza freccia, così "Oggi" resta leggibile.
 
 ## 9. Regole di scrittura
 

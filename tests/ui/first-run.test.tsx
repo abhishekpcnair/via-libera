@@ -15,6 +15,7 @@ const h = vi.hoisted(() => {
     setupDone: false,
     checkState: 'none',
     hintsSeen: false,
+    hintStep: 0,
   } as Record<string, unknown>;
   const listeners = new Set<() => void>();
   let ver = 0;
@@ -67,6 +68,12 @@ vi.mock('../../src/app/api', () => {
     getCheckResult: h.getCheckResult,
     requestPersistOnce: h.requestPersistOnce,
     figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
+    // the facade's U-08 helper: the index after each hint, hintsSeen with the last one
+    HINT_STEPS: 3,
+    saveHintStep: async (n: number) => {
+      await h.api.prefs.set(n >= 3 ? { hintStep: n, hintsSeen: true } : n === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: n });
+      return n;
+    },
   };
 });
 
@@ -74,7 +81,7 @@ import * as apiModule from '../../src/app/api';
 import { fmtDate, setLang } from '../../src/i18n/t';
 import { Check } from '../../src/ui/screens/Check';
 import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
-import { Result } from '../../src/ui/screens/Result';
+import { Result, noteCheckScore } from '../../src/ui/screens/Result';
 import { Setup, monthsAhead } from '../../src/ui/screens/Setup';
 import { Welcome } from '../../src/ui/screens/Welcome';
 import { clearRestored, restoredAnswers } from '../../src/ui/screens/restoredNote';
@@ -196,7 +203,10 @@ describe('Welcome', () => {
     h.api.backup.preview.mockResolvedValue({ answers: 412, lastAnswerTs: Date.UTC(2027, 2, 3, 12), problems: [] });
     h.api.backup.restore.mockResolvedValue({ answersAdded: 412, problems: [] });
     render(<Welcome />);
-    expect(screen.getByRole('button', { name: /I have a saved copy/ }).textContent).toContain('Ho una copia salvata');
+    // one link per language, each in its own language
+    expect(screen.getByRole('button', { name: 'I have a saved copy' }).getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('button', { name: 'Ho una copia salvata' }).getAttribute('lang')).toBe('it');
+    fireEvent.click(screen.getByRole('button', { name: 'I have a saved copy' }));
     const file = new File(['{"app":"via-libera"}'], 'via-libera-2027-03-03.json', { type: 'application/json' });
     fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [file] } });
     const dialog = await screen.findByRole('dialog', { hidden: true });
@@ -220,6 +230,18 @@ describe('Welcome', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Restore', hidden: true }));
     await waitFor(() => expect(location.hash).toBe('#/today'));
     for (const [patch] of h.api.prefs.set.mock.calls) expect(patch).toEqual({});
+  });
+
+  it('the Italian link opens the dialog in Italian', async () => {
+    h.api.backup.preview.mockResolvedValue({ answers: 60, lastAnswerTs: null, problems: [] });
+    render(<Welcome />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ho una copia salvata' }));
+    fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [new File(['{}'], 'copia.json')] } });
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    expect(dialog.getAttribute('lang')).toBe('it');
+    expect(within(dialog).getByRole('heading', { hidden: true }).textContent).toBe('Ripristina da una copia');
+    await within(dialog).findByText('Questa copia contiene 60 risposte.');
+    expect(within(dialog).getByRole('button', { name: 'Ripristina', hidden: true })).toBeTruthy();
   });
 
   it('refuses a file that is not a copy, and changes nothing', async () => {
@@ -286,6 +308,22 @@ describe('Setup', () => {
     await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith(expect.objectContaining({ examDate: `${next}-04-30` })));
   });
 
+  it('offers 20 minutes, and "Pick a date" leaves focus on the radio', async () => {
+    render(<Setup />);
+    fireEvent.click(screen.getByLabelText('20 minutes'));
+    const pick = screen.getByLabelText('Pick a date') as HTMLInputElement;
+    pick.focus();
+    fireEvent.click(pick);
+    expect(screen.getByRole('group', { name: 'Exam date' })).toBeTruthy();
+    expect(document.activeElement).toBe(pick);
+    // the day, month and year lists follow the radio, so Tab reaches them next
+    const day = within(screen.getByRole('group', { name: 'Exam date' })).getByRole('combobox', { name: 'Day' });
+    expect(pick.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('No date yet'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith({ examDate: null, minutes: 20, setupDone: true }));
+  });
+
   it('adds whole months and clamps to a shorter month', () => {
     expect(monthsAhead(1, new Date(2027, 0, 31, 12))).toBe('2027-02-28');
     expect(monthsAhead(3, new Date(2026, 11, 20, 12))).toBe('2027-03-20');
@@ -302,17 +340,24 @@ describe('Check', () => {
     expect(screen.getByText(/60 statements, about 15 to 25 minutes/)).toBeTruthy();
     expect(screen.getByText(/at the exam a blank answer counts as an error/)).toBeTruthy();
     const begin = screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement;
-    expect(begin.disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
-    await act(async () => ready());
+    // aria-disabled, not disabled: the button stays focusable and names the line beside it
     expect(begin.disabled).toBe(false);
+    expect(begin.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
+    expect(begin.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
+    fireEvent.click(begin);
+    expect(h.api.startSession).not.toHaveBeenCalled();
+    await act(async () => ready());
+    expect(begin.getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+    // the intro links back to the date and minutes
+    expect(screen.getByRole('link', { name: 'Back to date and minutes' }).getAttribute('href')).toBe('#/setup');
   });
 
   it('records an answer with no verdict, then moves on and focuses the new statement', async () => {
     h.api.startSession.mockResolvedValue(checkSession());
     render(<Check />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Begin' }).getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
     const first = await screen.findByText('Frase numero 1');
     expect(first.getAttribute('lang')).toBe('it');
@@ -329,7 +374,7 @@ describe('Check', () => {
   it('"Change my last answer" goes back one step, once', async () => {
     h.api.startSession.mockResolvedValue(checkSession());
     render(<Check />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Begin' }).getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
     await screen.findByText('Frase numero 1');
     expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
@@ -338,6 +383,7 @@ describe('Check', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change my last answer' }));
     await screen.findByText('Frase numero 1');
     expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('You are changing your answer to statement 1.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
     expect(h.api.answer).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0, choice: 'V' }));
@@ -352,6 +398,15 @@ describe('Check', () => {
     expect(screen.queryByRole('button', { name: 'Begin' })).toBeNull();
     expect(screen.getByText('Frase numero 13')).toBeTruthy();
     expect(screen.getAllByText('13 of 60').length).toBeGreaterThan(0); // the count names the statement on screen
+  });
+
+  it('keeps "Change my last answer" after a resume, for the answer given before the break', async () => {
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 12 }, () => 'F')));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change my last answer' }));
+    await screen.findByText('Frase numero 12');
+    expect(screen.getByText('You are changing your answer to statement 12.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('offers "See my result now" only from 25 answers', async () => {
@@ -429,6 +484,37 @@ describe('Result', () => {
     expect(h.requestPersistOnce).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: "See today's plan" }));
     expect(location.hash).toBe('#/today');
+  });
+
+  it('gives the h1 focus, the check\'s own count, and one calm line on where the plan starts', async () => {
+    noteCheckScore({ wrong: 21, total: 60 });
+    render(<Result />);
+    expect(await screen.findByText('In the check: 21 errors out of 60.')).toBeTruthy();
+    expect(screen.getByText('That is where you start. The plan works on your weak topics first.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    sessionStorage.clear();
+    cleanup();
+    render(<Result />);
+    await screen.findByText('That is where you start. The plan works on your weak topics first.');
+    expect(screen.queryByText(/In the check:/)).toBeNull();
+  });
+
+  it('labels the first day\'s goal "First estimate", gives the reason in one line, and no earliest day before a passed mock (U-03, U-04)', async () => {
+    h.getCheckResult.mockResolvedValue(
+      result({ firstEstimate: true, earliest: false, reasonKey: 'studyDays', goal: { kind: 'noDate', from: '2027-04-14', to: '2027-04-14' } }),
+    );
+    render(<Result />);
+    expect(await screen.findByText('First estimate')).toBeTruthy();
+    expect(screen.getByText(`At 30 minutes a day, a date from ${fmtDate('2027-04-14', 'en')} on looks reachable today. This narrows as you study.`)).toBeTruthy();
+    expect(screen.getByText('Fewer than 5 days of study so far, so this is still a wide guess.')).toBeTruthy();
+    cleanup();
+    // with a date: the one state line carries the tag; no reason, no line
+    h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, reasonKey: null, goal: { kind: 'tight', date: '2027-03-01' } }));
+    render(<Result />);
+    const state = (await screen.findByText('Tight')).closest('[data-goal-state]')!;
+    expect(state.getAttribute('data-goal-state')).toBe('tight');
+    expect(within(state as HTMLElement).getByText('First estimate')).toBeTruthy();
+    expect(document.querySelector('[data-goal-reason]')).toBeNull();
   });
 
   it('shows one number when the range is narrow, and "more than 10" above 10', async () => {
@@ -544,7 +630,8 @@ describe('first-run hints', () => {
     expect(await screen.findByText(/The Progress tab shows how close you are to the exam/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
-    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintsSeen: true });
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintStep: 1 });
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintStep: 3, hintsSeen: true });
   });
 
   it('shows nothing before the check or once seen', () => {

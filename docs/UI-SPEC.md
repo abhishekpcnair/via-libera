@@ -90,22 +90,23 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.1 Welcome / language
 - **Purpose**: pick the interface language.
 - **Layout**: road strip, wordmark, one line of promise, two equal large buttons "Italiano" and "English". Each shows its line in its own language. Below, in small text: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
-- Below that, a text link: **"I have a saved copy"** / **"Ho una copia salvata"**. It opens Restore (5.12). A successful restore skips setup and lands on Today.
+- Below that, two text links side by side, one per language: **"I have a saved copy"** (`lang="en"`) and **"Ho una copia salvata"** (`lang="it"`). Each opens Restore (5.12) in its own language; a copy that holds no language keeps that one. A successful restore skips setup and lands on Today.
 - **Primary**: none filled; the two language buttons are equal (the only exception to the one-filled-button rule).
 - **States**: loading = wordmark only. Error (content failed to load) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 
 ### 5.2 Date and minutes
 - **Purpose**: two inputs for the plan. Both have defaults, so the screen can be passed with one click.
-- **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field).
-- **Minutes a day**: 15 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
-- **Primary**: "Start the check" / "Inizia il test". There is no Skip button.
+- **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field). Choosing "Pick a date" leaves focus on the radio, so the arrow keys keep moving through the choices; Tab then reaches the day, month and year lists.
+- **Minutes a day**: 15 · 20 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
+- **Primary**: "Start the check" / "Inizia il test". There is no Skip button. The button is pinned to the bottom of the window while the cards scroll, so it is in view at 390×844; on a phone the cards are compact (16px padding, 8px gaps).
+- **Focus**: keyboard focus on a choice is the 2px `--focus` ring 4px outside the tile, so it never reads as the chosen tile's ink border; a click shows the chosen state alone.
 - **Error**: a past date → "Pick a date in the future." inline.
 
 ### 5.3 Check
 - **Purpose**: measure the starting level. 60 statements, no feedback, no clock.
-- **Intro card first**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Primary: "Begin" / "Comincia". "Begin" is disabled with a plain progress line ("Getting the pictures ready…") until the figures are on the device.
+- **Intro card first**: "60 statements, about 15 to 25 minutes. You can pause. No right or wrong is shown. If you don't know, say so: at the exam a blank answer counts as an error, but here it helps the plan." Primary: "Begin" / "Comincia". Until the figures are on the device, "Begin" is `aria-disabled` (it stays focusable and does nothing) with a plain progress line beside it ("Getting the pictures ready…" / "Preparo le figure…") that the button names as its description. Under the card, an ink text link "Back to date and minutes" / "Torna a data e minuti" goes back to Setup (5.2).
 - **Layout**: session bar "12 of 60" / "12 di 60" with a thin progress line. Figure (if any) above the statement at 1280×800, max 220px high; in the short layout the figure sits left (180px) and the statement right. Statement in serif, `lang="it"`. Then VERO and FALSO side by side (each 50%, 64px high), and "I don't know" / "Non lo so" as an outlined full-width button below (44px). The "I don't know" label follows the interface language; it is not exam wording.
-- **After a tap**: 150ms hold on the pressed state, then the next statement. No verdict, no English. A text link "Change my last answer" / "Cambia l'ultima risposta" goes one step back, once.
+- **After a tap**: 150ms hold on the pressed state, then the next statement. No verdict, no English. A text link "Change my last answer" / "Cambia l'ultima risposta" goes one step back, once. It is also there right after a resume, for the answer given before the break. While the learner is back on that answer, a quiet line says which one: "You are changing your answer to statement 12." / "Stai cambiando la risposta alla domanda 12."
 - **Keys**: V, F, N, only while focus is in the answer group (section 11). No hints on the buttons.
 - **Leaving** (D-03):
   - Before 25 answers: "Stop for now" goes to Today. Today's first step is "Finish the check (12 of 60)".
@@ -117,6 +118,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Purpose**: say where the learner stands and what happens next. All numbers are estimates.
 - **Layout**, top to bottom:
   1. Headline, as a range while the range is wider than 2 errors: "If you took the exam today: about 6 to 9 errors. You pass with 3 at most." / "Oggi faresti circa 6-9 errori. Si passa con al massimo 3." With a narrow range: "about 7 errors" / "circa 7 errori". Above 10: "More than 10 errors. That is normal at the start." / "Più di 10 errori. All'inizio è normale."
+  1a. Under it, the check's own count: "In the check: 21 errors out of 60." / "Nel test: 21 errori su 60." ("I don't know" counts, as a blank does at the exam), then one calm line: "That is where you start. The plan works on your weak topics first." / "Si parte da qui. Il piano lavora prima sui tuoi punti deboli." (SME to confirm the text). Focus goes to the h1 when the result is in.
   2. If the check was ended early: the label "A first guess" / "Una prima stima" and "Finish the check for a better one."
   3. "Likely weak so far" / "Probabili punti deboli": up to three chapters as rows with a bar each ("2 of 5 right"). A chapter is listed only with at least 3 answers and 2 wrong, in the engine's one ranking (D-44). With none: "No clear weak topic yet."
   4. Hours: "A first guess: 14 to 24 hours of study to be ready." No single number and no date before 5 study days.
@@ -141,6 +143,8 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Empty (all done)**: "Done for today. See you tomorrow." with one outlined "Practise more" link. No filled button.
 - **Pace line** (once, after 5 study days, when the learner studies less than planned): "You planned 30 minutes a day and study about 12. At this pace you are ready around 20 April." with the goal options (5.11).
 - **Welcome back** (after 7 or more idle days): "Welcome back. Your plan is updated for today." No count of missed days. It sits 8px above the step count (D-51).
+- **After a mock done today**: one quiet line in the same block: "Mock done today. Its mistakes are saved in Mistakes for review." / "Simulazione fatta oggi. I suoi errori sono salvati in Errori da ripassare." (SME to confirm the text.)
+- **Mock in progress** (U-07): while a mock is running, a plain card under the step count: "Mock in progress, time left 12:34" / "Simulazione in corso, tempo rimasto 12:34" (mm:ss, from the mock's own clock, which runs also while the app is closed) and the filled "Continue the mock" / "Continua la simulazione", which opens the mock. The card holds the one filled button, so the open step's button is outlined meanwhile. The time is not a live region: it is never announced every second. The card goes when the time is up.
 - **Notice slot**: one notice at most. Priority: goal card (5.11) → "New version ready" [Update] → backup card → install card. None on day one or while the hints are open. A dismissed notice stays away at least 7 days. The goal card sits under the step count, above the route, so it is in view on a long day; the other notices sit below the route (D-50). On Today the goal card is compact: 16px padding, 8px gaps, and the state icon and word lead the sentence on its first line. With the card, "Start" stays wholly in view at 1024×640 in both languages (D-51).
   - **Backup card** (`--giallo-w`): "Save a copy of your progress" [Save a copy] [Not now]. First after 3 study days (after the first finished day if the browser may clear storage), then monthly.
   - **Update notice** (Windows app only, D-54, D-59): "A new version is ready." [Update] (outlined) [Not now] (text), in a plain card under the route. It shows when the launch or daily check found a version, never on day one, never while a hint is open and never while the goal card holds the slot. "Not now" hides it for 7 days and leaves the slot empty for this visit. While it installs, the status line under the buttons says "Updating. The app restarts by itself." and both buttons are disabled; if the install fails it says "The update did not finish. Your progress is safe. Try again later." and [Update] works again. The web never shows it.
@@ -203,6 +207,9 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
   | Not reachable | warning triangle, "Not reachable" / "Non raggiungibile" | "At 30 minutes a day you will not be ready by 12 March." / "Con 30 minuti al giorno non sarai pronto entro il 12 marzo." |
 
   Tight is a warning, never a pass: no "reachable", "on track", "fine", "good", "almost", "should", and no on-track icon.
+- **One verdict** (D-67, U-02): Result, Today's card and Progress show the one state the facade gives for the day; no screen works out its own.
+- **First estimate** (U-03): on the first day the state line (or, with no date, the goal sentence) carries the tag "First estimate" / "Prima stima", words on `--giallo-w`. Before a passed mock the no-date sentence has no earliest day: "At 30 minutes a day, a date from 2 April on looks reachable today. This narrows as you study." / "Con 30 minuti al giorno, oggi una data dal 2 aprile in poi sembra raggiungibile. La stima si restringe man mano che studi."
+- **Reason line** (U-04, D-64): one quiet line under the sentence when the facade gives a reason. `studyDays`: "Fewer than 5 days of study so far, so this is still a wide guess." / "Finora meno di 5 giorni di studio: per questo la stima è ancora ampia." `gaps`: "Days without study lower your pace, so the date moves later." / "I giorni senza studio abbassano il tuo ritmo, così la data si sposta più avanti." `margin`: "The date keeps a safety margin, so you do not reach the exam at the limit." / "La data tiene un margine di sicurezza, per non arrivare all'esame al limite." SME to confirm the texts. On the Result and the goal card (Today, Progress).
 - **Goal card** (tight and not reachable, `--giallo-w`), in this order:
   1. The state line and the sentence.
   2. "Study 65 minutes a day" / "Studia 65 minuti al giorno": whenever that total is 120 or less. It changes the minutes. The total passes the on-track test by the date: the top of the hours range with the far-date margin, the same calculation as the state (D-50).
@@ -293,6 +300,10 @@ Three hints on Today, on the first visit after the Result (they wait while the o
 3. Under the Progress tab: "The Progress tab shows how close you are to the exam." / "La scheda Progressi mostra quanto sei vicino all'esame."
 
 They never show again; "Show the hints again" is in Help. No notice is shown while a hint is open.
+
+- **Stored step** (U-08): the number of hints closed is stored after each "Got it" (`prefs.hintStep`), so a reload or a restart resumes at the next hint; the last one also stores that they were seen.
+- **Focus**: "Got it" moves focus to the next hint's "Got it", and after the third to the open stop's Start (or Continue) button; focus is never dropped on the page. The next hint is scrolled into view first.
+- **Phones** (under 720px): the top bar wraps, and a hint floating under the Progress tab would cover the page heading. There hint 3 sits inline under Today's step count, with no arrow, so "Today" stays readable.
 
 ## 9. Wording rules
 

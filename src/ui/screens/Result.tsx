@@ -1,7 +1,8 @@
 // UI-SPEC 5.4 Result: where the learner stands and what happens next. Every number is an estimate (D-04, D-05, D-37).
-// Order: headline (range while hi − lo > 2; "more than 10" above 10), "A first guess" when ended early,
-// the one button (kept in view without scrolling), likely weak chapters, hours, the goal sentence (never a warning
-// card here), then the fixed lines in small type.
+// Order: headline (range while hi − lo > 2; "more than 10" above 10), the check's own count ("12 errors out of 60")
+// and one calm line on where the plan starts, "A first guess" when ended early, the one button (kept in view without
+// scrolling), likely weak chapters, hours, the goal sentence (never a warning card here), then the fixed lines in small
+// type. Focus goes to the h1 when the result arrives.
 import { useEffect, useState } from 'react';
 import { type CheckResultView, getCheckResult, requestPersistOnce } from '../../app/api';
 import { GOAL_PATH, go } from '../../app/router';
@@ -9,7 +10,7 @@ import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
-import { GoalState, type GoalStateKind } from '../shared/GoalState';
+import { FirstEstimateTag, GoalReasonLine, GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
 import { useDelayed } from './useDelayed';
 import styles from './Result.module.css';
@@ -26,11 +27,43 @@ export const RESULT_GUESS_DAYS = 5;
 
 type Load = { state: 'loading' } | { state: 'ready'; r: CheckResultView } | { state: 'error'; detail: string };
 
+// ---------- the check's own count: Check notes it when it ends; kept for the tab, so a reload still shows it ----------
+
+const SCORE_KEY = 'vl.checkScore';
+export interface CheckScore {
+  /** Wrong and "I don't know" answers: at the exam a blank counts as an error. */
+  wrong: number;
+  /** Answers given. */
+  total: number;
+}
+
+export function noteCheckScore(score: CheckScore): void {
+  try {
+    sessionStorage.setItem(SCORE_KEY, JSON.stringify(score));
+  } catch {
+    /* private mode: the line is left out */
+  }
+}
+
+function readCheckScore(): CheckScore | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SCORE_KEY) ?? 'null') as CheckScore | null;
+    return s && typeof s.wrong === 'number' && typeof s.total === 'number' && s.total > 0 ? s : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Result() {
   const { t, fmtDate } = useT();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const skeleton = useDelayed(load.state === 'loading');
+
+  // the h1 has focus from the loading frame; give it again when the result is in, so it is read with the page
+  useEffect(() => {
+    if (load.state === 'ready') document.querySelector<HTMLElement>('main h1')?.focus();
+  }, [load.state]);
 
   useEffect(() => {
     let alive = true;
@@ -91,9 +124,14 @@ export function Result() {
         ? t('first-run.result.range', { lo, hi })
         : t('first-run.result.about', { count: mid });
 
+  // the booking date first (fix-2 copy); the earliest day is a second line, and only after a passed mock (D-67)
+  const earliest =
+    r.goal.kind === 'noDate' && r.earliest !== false && r.goal.from !== r.goal.to
+      ? t('first-run.result.goalNoDateEarliest', { from: unbroken(fmtDate(r.goal.from)) })
+      : null;
   const goal =
     r.goal.kind === 'noDate'
-      ? t('first-run.result.goalNoDate', { minutes: r.minutes, from: unbroken(fmtDate(r.goal.from)), to: unbroken(fmtDate(r.goal.to)) })
+      ? t('first-run.result.goalNoDate', { minutes: r.minutes, to: unbroken(fmtDate(r.goal.to)) })
       : r.goal.kind === 'reachable'
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'
@@ -104,6 +142,7 @@ export function Result() {
     r.goal.kind === 'reachable' ? 'onTrack' : r.goal.kind === 'tight' ? 'tight' : r.goal.kind === 'hard' ? 'behind' : null;
 
   const guess = r.studyDays < RESULT_GUESS_DAYS;
+  const score = readCheckScore();
 
   return (
     <Page title="screen.result">
@@ -116,6 +155,8 @@ export function Result() {
         <p id="result-headline" className={styles.headline}>
           {headline}
         </p>
+        {score && <p className={styles.score}>{t('first-run.result.checkScore', { count: score.wrong, total: score.total })}</p>}
+        <p className={styles.start}>{t('first-run.result.start')}</p>
         {/* the one action sits straight under the headline, in view at 1024×640 (UI-SPEC 5.4 short layout) */}
         <div>
           <Button variant="filled" onClick={() => go('/today')}>
@@ -147,8 +188,19 @@ export function Result() {
         <Card aria-labelledby="result-hours">
           <h2 id="result-hours">{t('first-run.result.hoursTitle')}</h2>
           <p>{t(guess ? 'first-run.result.hoursGuess' : 'first-run.result.hours', { lo: r.hours.lo, hi: r.hours.hi })}</p>
-          {goalState && <GoalState kind={goalState} />}
+          {/* the one verdict (D-67); "First estimate" on the first day (U-03), with or without a state line */}
+          {goalState ? (
+            <GoalState kind={goalState} firstEstimate={r.firstEstimate} />
+          ) : (
+            r.firstEstimate && (
+              <p>
+                <FirstEstimateTag />
+              </p>
+            )
+          )}
           <p>{goal}</p>
+          {earliest && <p className={styles.muted}>{earliest}</p>}
+          <GoalReasonLine reason={r.reasonKey} />
           {/* tight or not reachable: no card here (UI-SPEC 5.4), but one text link to the options on Progress (D-51) */}
           {(r.goal.kind === 'tight' || r.goal.kind === 'hard') && (
             <p>

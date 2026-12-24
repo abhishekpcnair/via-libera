@@ -22,6 +22,14 @@
   display: block;
 }
 
+.mockOpen {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  font-variant-numeric: tabular-nums;
+}
+
 .pace {
   margin: 0;
   font-size: var(--fs-body);
