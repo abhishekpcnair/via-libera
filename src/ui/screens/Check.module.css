@@ -37,8 +37,26 @@
 }
 
 .preparing {
+  margin: 0;
   font-size: var(--fs-meta);
   color: var(--ink-2);
+}
+
+/* "Change my last answer" in use: which statement is being changed */
+.changing {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* back to Setup: navigation, so ink and underlined (UI-SPEC 2, D-52) */
+.setupLink {
+  margin-top: var(--s-4);
+  font-size: var(--fs-meta);
+}
+
+.setupLink a {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 .skeleton {

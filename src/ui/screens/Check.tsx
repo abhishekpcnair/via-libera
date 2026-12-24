@@ -1,9 +1,9 @@
 // UI-SPEC 5.3 Check: an intro card, then 60 statements with no feedback and no clock (D-03, D-06, D-31, D-35).
 // - "Begin" waits for the figures to be on the device, with a plain progress line.
 // - A tap holds the pressed state for 150ms, then the next statement; focus moves to the new statement.
-// - "Change my last answer" goes one step back, once.
+// - "Change my last answer" goes one step back, once, also right after a resume; a line says which answer is changed.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
-// - An open check resumes at the next unanswered statement, without the intro.
+// - An open check resumes at the next unanswered statement, without the intro. The intro links back to Setup.
 // - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Choice, type SessionView, api, figuresReady, getOpenSession, replaceCheckItem } from '../../app/api';
@@ -34,6 +34,13 @@ const firstOpen = (answers: (Choice | null)[], from = 0): number => {
   return -1;
 };
 
+/** On resume, the last answer is the answered statement just before the one shown (else the latest answered). */
+export const lastAnswered = (answers: (Choice | null)[], at: number): number | null => {
+  for (let i = at - 1; i >= 0; i--) if (answers[i] !== null) return i;
+  for (let i = answers.length - 1; i > at; i--) if (answers[i] !== null) return i;
+  return null;
+};
+
 export function Check() {
   const { t } = useT();
   const [phase, setPhase] = useState<Phase>(() => {
@@ -43,7 +50,8 @@ export function Check() {
   const [figsReady, setFigsReady] = useState(false);
   const [index, setIndex] = useState(() => (phase.name === 'run' ? Math.max(0, firstOpen(phase.s.answers)) : 0));
   const [held, setHeld] = useState<Choice | null>(null);
-  const [last, setLast] = useState<number | null>(null);
+  // a resumed check keeps "Change my last answer" for the answer given before the break
+  const [last, setLast] = useState<number | null>(() => (phase.name === 'run' ? lastAnswered(phase.s.answers, index) : null));
   const [backUsed, setBackUsed] = useState(false);
   const [big, setBig] = useState<string | null>(null);
   const shownAt = useRef(0);
@@ -166,18 +174,29 @@ export function Check() {
               <p>{t('first-run.check.intro1')}</p>
               <p>{t('first-run.check.intro2')}</p>
               <p>{t('first-run.check.intro3')}</p>
+              {/* "Begin" stays focusable while the figures arrive (aria-disabled, not disabled), with the line beside it */}
               <div className={styles.begin}>
-                <Button variant="filled" onClick={() => void begin()} disabled={!figsReady || phase.name === 'starting'}>
+                <Button
+                  variant="filled"
+                  onClick={() => figsReady && void begin()}
+                  aria-disabled={!figsReady || undefined}
+                  aria-describedby={figsReady ? undefined : 'check-preparing'}
+                  disabled={phase.name === 'starting'}
+                >
                   {t('first-run.check.begin')}
                 </Button>
                 {!figsReady && (
-                  <p className={styles.preparing} role="status">
+                  <p id="check-preparing" className={styles.preparing} role="status">
                     {t('first-run.check.preparing')}
                   </p>
                 )}
               </div>
             </Card>
           )}
+          {/* the way back to the date and minutes, an ink navigation link (blue means help only) */}
+          <p className={styles.setupLink}>
+            <a href="#/setup">{t('first-run.check.backToSetup')}</a>
+          </p>
         </Page>
       </>
     );
@@ -194,6 +213,8 @@ export function Check() {
   const answered = run.answers.filter((a) => a !== null).length;
   const chosen = held ?? run.answers[index] ?? null;
   const canBack = last !== null && !backUsed && last !== index && !held;
+  // back on the last answer: say which one is being changed
+  const changing = backUsed && last === index && !held;
 
   return (
     <>
@@ -226,6 +247,7 @@ export function Check() {
                   {t('answer.changeLast')}
                 </Button>
               )}
+              {changing && <p className={styles.changing}>{t('first-run.check.changing', { n: index + 1 })}</p>}
             </div>
           </div>
         )}

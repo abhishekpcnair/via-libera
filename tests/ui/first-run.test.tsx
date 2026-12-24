@@ -318,17 +318,24 @@ describe('Check', () => {
     expect(screen.getByText(/60 statements, about 15 to 25 minutes/)).toBeTruthy();
     expect(screen.getByText(/at the exam a blank answer counts as an error/)).toBeTruthy();
     const begin = screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement;
-    expect(begin.disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
-    await act(async () => ready());
+    // aria-disabled, not disabled: the button stays focusable and names the line beside it
     expect(begin.disabled).toBe(false);
+    expect(begin.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
+    expect(begin.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
+    fireEvent.click(begin);
+    expect(h.api.startSession).not.toHaveBeenCalled();
+    await act(async () => ready());
+    expect(begin.getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+    // the intro links back to the date and minutes
+    expect(screen.getByRole('link', { name: 'Back to date and minutes' }).getAttribute('href')).toBe('#/setup');
   });
 
   it('records an answer with no verdict, then moves on and focuses the new statement', async () => {
     h.api.startSession.mockResolvedValue(checkSession());
     render(<Check />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Begin' }).getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
     const first = await screen.findByText('Frase numero 1');
     expect(first.getAttribute('lang')).toBe('it');
@@ -345,7 +352,7 @@ describe('Check', () => {
   it('"Change my last answer" goes back one step, once', async () => {
     h.api.startSession.mockResolvedValue(checkSession());
     render(<Check />);
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Begin' }).getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Begin' }));
     await screen.findByText('Frase numero 1');
     expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
@@ -354,6 +361,7 @@ describe('Check', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change my last answer' }));
     await screen.findByText('Frase numero 1');
     expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('You are changing your answer to statement 1.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Change my last answer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
     expect(h.api.answer).toHaveBeenLastCalledWith(expect.objectContaining({ index: 0, choice: 'V' }));
@@ -368,6 +376,15 @@ describe('Check', () => {
     expect(screen.queryByRole('button', { name: 'Begin' })).toBeNull();
     expect(screen.getByText('Frase numero 13')).toBeTruthy();
     expect(screen.getAllByText('13 of 60').length).toBeGreaterThan(0); // the count names the statement on screen
+  });
+
+  it('keeps "Change my last answer" after a resume, for the answer given before the break', async () => {
+    h.getOpenSession.mockReturnValue(checkSession(Array.from({ length: 12 }, () => 'F')));
+    render(<Check />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change my last answer' }));
+    await screen.findByText('Frase numero 12');
+    expect(screen.getByText('You are changing your answer to statement 12.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'FALSO' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('offers "See my result now" only from 25 answers', async () => {
