@@ -193,3 +193,106 @@ describe('"Book the exam" rule text (U-12)', () => {
     expect(bookTheExam({ mid: R.eMax + 0.01, hi: R.eHiMax }, run(0))).toBe(false);
   });
 });
+
+/** The verdict as an order: on track, tight, not reachable (worse is higher). */
+const rankOf = (k: string): number => ({ onTrack: 0, reachable: 0, tight: 1, behind: 2, hard: 2 })[k] ?? -1;
+
+/** A mock with `errors` wrong answers, the rest right. */
+async function doMock(m: ApiModule, errors: number): Promise<void> {
+  const s = await m.api.startSession({ kind: 'mock' });
+  for (let i = 0; i < s.items.length; i++) {
+    tick(15000);
+    await m.api.answer({ sessionId: s.id, index: i, choice: choiceFor(s.items[i]!.qid, i >= errors), ms: 15000 }).saved;
+  }
+  await m.api.finishSession(s.id, 'handIn');
+}
+
+describe('one goal verdict on Result and Progress (U-02, U-03)', () => {
+  for (const left of [20, 45, 90]) {
+    it(`Result, then practice 3 of 10, then a failed mock: the same or a worse state the same day (exam in ${left} days)`, async () => {
+      now = T0;
+      const m = await freshApi(T0, 'en');
+      await m.api.prefs.set({ examDate: new Date(T0 + left * DAY).toISOString().slice(0, 10) });
+      await doCheck(m, 3);
+      const r0 = await m.getCheckResult();
+      const g0 = await m.getGoalStatus();
+      // the same verdict on both screens
+      expect(rankOf(r0.goal.kind)).toBe(rankOf(g0.kind));
+      expect(r0.firstEstimate).toBe(true);
+      expect(g0.firstEstimate).toBe(true);
+      await doPractice(m, (i) => i < 3);
+      const g1 = await m.getGoalStatus();
+      expect(rankOf(g1.kind)).toBeGreaterThanOrEqual(rankOf(g0.kind));
+      await doMock(m, 12);
+      const g2 = await m.getGoalStatus();
+      const r2 = await m.getCheckResult();
+      expect(rankOf(g2.kind)).toBeGreaterThanOrEqual(rankOf(g1.kind));
+      expect(rankOf(r2.goal.kind)).toBe(rankOf(g2.kind));
+      // the held estimate: the error band does not move within the day either
+      expect(r2.errors).toEqual(r0.errors);
+      expect(r2.hours).toEqual(r0.hours);
+    }, 120_000);
+  }
+
+  it('no date: no earliest day before a mock has passed; a failed mock never moves the window earlier the next day', async () => {
+    now = T0;
+    const m = await freshApi(T0, 'en');
+    await doCheck(m, 3);
+    const r = await m.getCheckResult();
+    expect(r.goal.kind).toBe('noDate');
+    expect(r.earliest).toBe(false);
+    if (r.goal.kind === 'noDate') expect(r.goal.from).toBe(r.goal.to);
+    const g0 = await m.getGoalStatus();
+    expect(g0.earliest).toBe(false);
+    expect(g0.lo).toBe(g0.hi);
+    await doMock(m, 15);
+    at(T0 + DAY);
+    const g1 = await m.getGoalStatus();
+    expect(g1.firstEstimate).toBe(false);
+    expect(g1.hi! >= g0.hi!).toBe(true);
+  }, 120_000);
+
+  it('a passed mock shows the earliest day again', async () => {
+    now = T0;
+    const m = await freshApi(T0, 'en');
+    await doCheck(m, 3);
+    await doMock(m, 1);
+    at(T0 + DAY);
+    const g = await m.getGoalStatus();
+    expect(g.earliest).toBe(true);
+  }, 120_000);
+});
+
+describe('weak topics: one ranking for Result and Progress (U-11)', () => {
+  it('isWeak: at least 3 answers, 2 wrong and a third of them wrong', async () => {
+    now = T0;
+    const m = await freshApi(T0, 'en');
+    expect(m.isWeak({ right: 1, total: 3 })).toBe(true);
+    expect(m.isWeak({ right: 2, total: 3 })).toBe(false);
+    expect(m.isWeak({ right: 4, total: 6 })).toBe(true);
+    expect(m.isWeak({ right: 6, total: 8 })).toBe(false); // 2 of 8 wrong is under a third
+    expect(m.isWeak({ right: 0, total: 2 })).toBe(false);
+  });
+
+  it('rankTopics: the wrong share first; Progress lists the Result topics in the same order', async () => {
+    now = T0;
+    const m = await freshApi(T0, 'en');
+    const rows = [
+      { chapter: 1, right: 5, total: 10 },
+      { chapter: 2, right: 1, total: 4 },
+      { chapter: 3, right: 0, total: 0 },
+      { chapter: 4, right: 9, total: 10 },
+    ];
+    expect(m.rankTopics(rows).map((x) => x.chapter)).toEqual([2, 1, 4, 3]);
+    await doCheck(m, 2);
+    const r = await m.getCheckResult();
+    const p = await m.api.getProgress();
+    const order = p.topics.map((x) => x.chapter);
+    const weak = r.weak.map((w) => w.chapter);
+    expect(weak.length).toBeGreaterThan(0);
+    for (const w of r.weak) expect((w.total - w.right) / w.total).toBeGreaterThanOrEqual(1 / 3 - 1e-9);
+    // the Result's weak topics keep their relative order in Progress
+    const pos = weak.map((c) => order.indexOf(c));
+    expect(pos.slice().sort((a, b) => a - b)).toEqual(pos);
+  }, 60_000);
+});
