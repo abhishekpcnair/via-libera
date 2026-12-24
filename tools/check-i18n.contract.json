@@ -50,6 +50,8 @@
     "settings.help.faqBook": "Help: FAQ question",
     "settings.help.faqBookBody": "Help: FAQ answer",
     "settings.help.faqExam": "Help: FAQ question",
-    "settings.help.faqExamBody": "Help: FAQ answer (SME to confirm the attempt rules before release)"
+    "settings.help.faqExamBody": "Help: FAQ answer (SME to confirm the attempt rules before release)",
+    "settings.backup.clearWarn": "Settings backup: second line of the intro",
+    "settings.backup.saved": "Settings backup: saved message on a phone or when the folder is not known (instead of savedDownloads)"
   }
 }
