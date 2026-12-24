@@ -9,6 +9,7 @@ Inputs: `docs/PLAN.md`, `docs/DECISIONS.md` (D-01 to D-62), `docs/TEST-PLAN.md` 
 | Version | Verdict | Main reason |
 |---|---|---|
 | **v0.6.0** | **GO** | `v0.6.0-rc.9` (run 51556408268) is green in every job: engine gates, web build and `@smoke`, the Windows installer, `windows-smoke` on the installed app, and the update rehearsal on the local endpoint. Its draft Release carried the installer, its `.sig`, `latest.json`, `ViaLibera-setup.exe` and `SHA256SUMS`, and was published as a pre-release. |
+| **v0.6.1** | **GO** (added 24/12/2026, after the `v0.6.0` run) | `v0.6.0` run 51565801126 is green in every job and published as `latest`; no defect found on it. `v0.6.1` changes only its release notes and the version (D-63), so the run proves the 0.6.0 updater on an unchanged app. |
 
 - Tester veto: **0 open blockers** for `v0.6.0`.
 - The `v0.6.0` release commit may change only the three version fields (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, D-61 m2). Anything else needs a new rc.
@@ -59,6 +60,27 @@ The local checks on this commit are typecheck, lint, `tsc -p tests/windows`, `ch
 | DEF-51 | minor | closed by D-62 | The test could not reach the installed app over CDP on the runner (WebView2 158). The fix is runner only, so the shipped app is unchanged. |
 | DEF-52 | minor | closed by D-62 | `Dialog.ps1` could not drive the current common dialogs. |
 | DEF-53 | minor | closed by D-62 | The rehearsal's local server did not outlive its step. |
+| DEF-54 | minor | open | `install.spec.ts` against the live URL failed once in 3 runs and passed on retry. A network-timing flake, not a fault of the site: the manifest, icons and service worker were served in the other runs. |
+
+## The `v0.6.0` tag run (51565801126)
+
+| Job or check | Result |
+|---|---|
+| Release plan | rehearsal true (`0.6.0` to `0.6.1`), proof false: no published 0.6 release before it (D-59) |
+| Engine gates (full run, `--strict`), web build and `@smoke` (700 passed, 11 skipped; smoke 12 of 12) | Pass |
+| Windows installer (draft Release) | Pass: `Via.Libera_0.6.0_x64-setup.exe`, 3,540,271 bytes, `asInvoker` |
+| `windows-smoke`: W2.1 to W2.9, W2.5 5 of 5, D-08 reinstall | Pass (HKCU `DisplayVersion` and ProductVersion `0.6.0`, per user) |
+| Update rehearsal `0.6.0` to `0.6.1` (local endpoint) | Pass |
+| Publish: assets, `SHA256SUMS` checked back, undraft as `latest`, stable link | Pass. `releases/latest/download/ViaLibera-setup.exe` answers 200 with 3,540,271 bytes (checked again by hand) |
+| Pages deploy | Pass |
+| Update proof | Skipped, as planned: it runs on `v0.6.1` |
+
+Release assets: `Via.Libera_0.6.0_x64-setup.exe`, its `.sig`, `latest.json` (version `0.6.0`), `ViaLibera-setup.exe` (same SHA-256 `662fa003…968523`) and `SHA256SUMS`.
+
+### Live web after `v0.6.0`
+
+- `https://abhishekpcnair.github.io/via-libera/` answers 200, and its bundle carries `0.6.0`.
+- `@smoke` against the live URL (`PW_BASE_URL`, WSL, `PW_LOCAL=1`), three runs: 6 of 7, 7 of 7, 7 of 7. The failure was `install.spec.ts` (manifest, icons, service worker) in the first run, at 2.6 minutes; it passed alone at once and in both later runs (DEF-54).
 
 ## Still owed (not blockers)
 

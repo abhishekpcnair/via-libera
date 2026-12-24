@@ -835,6 +835,13 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: la prossima esecuzione rc supera i passi che questi errori hanno fermato.
 - **Perché**: i numeri rc servono a trovare questi errori senza spendere un numero di versione pubblico (D-59).
 
+### D-63 `v0.6.1` è la patch della prova di aggiornamento: solo note di rilascio e versione
+- **Problema**: `v0.6.0` è pubblicata (esecuzione 51565801126, tutti i job verdi, `releases/latest`). La milestone v0.6 richiede la prova di aggiornamento reale (W4b, D-54, D-59) sulla prima patch dopo di essa. Su `v0.6.0` non è stato trovato nessun difetto dell'app: i job Windows sono passati, Pages serve la 0.6.0 e `@smoke` sull'URL pubblico è passato 7 su 7 in 2 esecuzioni su 3 (in una `install.spec.ts` è fallito una volta ed è passato al nuovo tentativo, DEF-54).
+- **Pareri**: PO (rilasciare subito la patch della prova, senza modifiche all'app che possano nascondere un difetto dell'aggiornamento), Tester (veto; la patch va costruita con lo stesso `release.yml` della `v0.6.0`, così un `update-proof` verde prova l'aggiornamento rilasciato e non uno nuovo), SME (nessuna modifica ai contenuti, niente da decidere).
+- **Decisione**: `v0.6.1` contiene solo la sua sezione di `docs/RELEASE-NOTES.md` e i tre campi di versione. Nessuna modifica a codice, contenuti, workflow o test. Se `update-proof` fallisce, la correzione va avanti come `v0.6.2` (D-54); il piano prova di nuovo dalla `0.6.0` finché è l'unica 0.6 pubblicata.
+- **Accettazione**: il job `update-proof` dell'esecuzione `v0.6.1` è verde e `docs/test-reports/wave-5-po.md` riporta id dell'esecuzione, hash e conteggi.
+- **Perché**: il rilascio reale più piccolo; una prova su un'app invariata isola l'aggiornamento.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|

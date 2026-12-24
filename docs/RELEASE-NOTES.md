@@ -2,6 +2,18 @@
 
 Newest first. Each tag's Release page links here. Italian lines follow each English list.
 
+## v0.6.1
+
+- No change to the app. This release exists to check, on GitHub's Windows runner, that the Windows app 0.6.0 updates
+  itself to a new version and keeps every answer. If you have 0.6.0, it offers "Update" within a day, or at once from
+  Settings, then About, then "Check for updates".
+
+In italiano:
+
+- Nessuna modifica all'app. Questo rilascio serve a verificare, sul runner Windows di GitHub, che l'app per Windows 0.6.0
+  si aggiorni da sola a una nuova versione e tenga tutte le risposte. Se hai la 0.6.0, propone «Aggiorna» entro un giorno,
+  oppure subito da Impostazioni, poi Informazioni, poi «Cerca aggiornamenti».
+
 ## v0.6.0 (Windows app)
 
 - **Windows app.** Via Libera now also comes as a Windows app: the same app as the web version, in its own window, free.

@@ -885,6 +885,13 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: the next rc run passes the steps these broke; the Tester reads the rest of TEST-PLAN section 2 on it.
 - **Why**: the rc numbers exist to find these without spending a public version number (D-59).
 
+### D-63 `v0.6.1` is the update-proof patch: release notes and version only
+- **Issue**: `v0.6.0` is published (run 51565801126, every job green, `releases/latest`). The v0.6 milestone needs the real update proof (W4b, D-54, D-59) on the first patch after it. No defect in the app has been found on `v0.6.0`: the Windows jobs passed, Pages serves 0.6.0, and `@smoke` against the live URL passed 7 of 7 in 2 of 3 runs (one run failed `install.spec.ts` once and passed on its retry, DEF-54).
+- **Views**: PO (ship the proof patch now, with nothing that could hide an updater fault behind an app change), Tester (veto; the patch must be built by the same `release.yml` as `v0.6.0`, so a green `update-proof` proves the shipped updater, not a new one), SME (no content change, nothing to rule).
+- **Decision**: `v0.6.1` carries only its section of `docs/RELEASE-NOTES.md` and the three version fields. No code, content, workflow or test change. If `update-proof` fails, the fix goes forward as `v0.6.2` (D-54); the plan then proves again from `0.6.0` while it is the only published 0.6 release.
+- **Acceptance**: the `v0.6.1` run's `update-proof` job is green, and `docs/test-reports/wave-5-po.md` records its run id, hashes and counts.
+- **Why**: the smallest real release; a proof on an unchanged app isolates the updater.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
