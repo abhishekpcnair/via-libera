@@ -1,4 +1,5 @@
 // WCAG 1.4.10 Reflow: at 320 CSS px wide no screen of the app shell scrolls sideways, in English and in Italian.
+// The top bar keeps its tabs on one row and shows the gear's word (UI-SPEC 3).
 // Progress is checked with a handed-in mock, so its chart and the screen-reader table of the chart are on the page.
 import { expect, test, type Page } from '@playwright/test';
 import { firstRun, tab, toMock, watchErrors } from './flows';
@@ -11,6 +12,20 @@ async function overflow(page: Page): Promise<number> {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return document.documentElement.scrollWidth - document.documentElement.clientWidth;
   });
+}
+
+/** Under 720px: the four tabs on one row, each at least 44px wide, and the gear's word in view at the right edge. */
+async function narrowBar(page: Page, settings: string): Promise<void> {
+  const bar = page.getByRole('banner');
+  const tabs = await bar.getByRole('navigation').getByRole('link').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+  expect(tabs).toHaveLength(4);
+  expect(new Set(tabs.map((b) => Math.round(b.top))).size).toBe(1);
+  for (const b of tabs) expect(b.width).toBeGreaterThanOrEqual(44);
+  const gear = bar.getByRole('link', { name: settings, exact: true });
+  await expect(gear.getByText(settings, { exact: true })).toBeVisible();
+  const g = (await gear.boundingBox())!;
+  expect(g.width).toBeGreaterThanOrEqual(44);
+  expect(320 - (g.x + g.width)).toBeLessThanOrEqual(16);
 }
 
 async function noSideScroll(page: Page, lang: string): Promise<void> {
@@ -36,10 +51,12 @@ test('320px wide: no screen scrolls sideways, Progress with a mock included, EN 
 
   await page.setViewportSize({ width: 320, height: 640 });
   await noSideScroll(page, 'EN');
+  await narrowBar(page, 'Settings');
 
   await page.goto('./#/settings');
   await page.getByRole('radio', { name: /Italiano/ }).check();
   await expect(page.locator('main h1')).toHaveText('Impostazioni');
   await noSideScroll(page, 'IT');
+  await narrowBar(page, 'Impostazioni');
   noErrors();
 });

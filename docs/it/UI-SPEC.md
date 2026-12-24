@@ -61,6 +61,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ## 3. Navigazione
 
 - Barra superiore sotto la striscia di strada, 56px: logotipo a sinistra, poi **Today · Practice · Mistakes · Progress**, ingranaggio a destra. IT: **Oggi · Esercizi · Errori · Progressi**, ingranaggio = Impostazioni.
+- Sotto i 720px la barra ha due righe: il logotipo a sinistra e l'ingranaggio con la sua parola ("Settings" / "Impostazioni") sul bordo destro, poi le quattro schede su una riga tutta loro, distribuite sulla larghezza. Ogni scheda e l'ingranaggio sono larghi almeno `--tap`. Con i testi più grandi una scheda che non ci sta va a capo su una seconda riga invece di far scorrere la pagina di lato (WCAG 1.4.10). Da 720px l'ingranaggio è solo l'icona, con la stessa parola come nome.
 - Scheda di navigazione corrente: testo `--ink` e sottolineatura da 2px. Nessuna icona sulle schede di navigazione.
 - Errori ha due sotto-schede: **Mistakes | Words** (Errori | Parole).
 - Le Impostazioni contengono Aiuto e informazioni (Help & About).
@@ -76,7 +77,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - Colonna da 720px, centrata, su `--ground`. Schede su `--panel` con `--line` e `--r-3`.
 - **1280×800**: 48px di margine superiore sotto la barra, 24px tra le schede, domande a `--fs-q`.
 - **Layout basso (altezza ≤ 700px, es. 1024×640)**: 24px di margine superiore, 16px tra le schede, domande a `--fs-q-short`, titoli di pagina a 24px, striscia di strada a 4px. È il caso normale nell'app Windows (finestra 1100×680), quindi va progettato per primo.
-- **Layout stretto (larghezza < 720px)**: una colonna fluida con margini laterali da 16px, la figura sopra la domanda, le schede di navigazione vanno a capo su una seconda riga. Nessun componente nuovo. Utilizzabile, non rifinito (D-11). Sotto i 600px la schermata di benvenuto aggiunge una riga: "Via Libera is made for a computer screen. It also works here."
+- **Layout stretto (larghezza < 720px)**: una colonna fluida con margini laterali da 16px, la figura sopra la domanda, la barra superiore come nella sezione 3. Nessun componente nuovo. Utilizzabile, non rifinito (D-11). Sotto i 600px la schermata di benvenuto aggiunge una riga: "Via Libera is made for a computer screen. It also works here."
 - **Regola di adattamento**: prima della risposta, la domanda, la figura e i pulsanti di risposta stanno nella pagina senza scorrimento a 1280×800 e 1024×640, con tutte e 3 le dimensioni del testo. Se non ci stanno, prima si riduce la figura (minimo **180px**), poi scorre l'area della domanda; i pulsanti restano fissi. Dopo la risposta la pagina può scorrere e "Next" resta fisso.
 - Gli elementi fissi (barra di sessione, pulsanti di risposta, griglia di pallini, Next) restano fissi solo se la finestra è alta almeno 560px. Sotto quella soglia, e con zoom al 200%, la pagina scorre normalmente e niente viene tagliato o coperto.
 - **Figure**: ogni figura si apre ingrandita con un clic o Invio (Lightbox; Esc chiude). Consentito nel test iniziale, negli esercizi e nella simulazione.

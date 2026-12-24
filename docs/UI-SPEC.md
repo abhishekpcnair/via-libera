@@ -61,6 +61,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ## 3. Navigation
 
 - Top bar under the road strip, 56px: wordmark left, then **Today · Practice · Mistakes · Progress**, gear right. IT: **Oggi · Esercizi · Errori · Progressi**, gear = Impostazioni.
+- Under 720px the bar has two rows: the wordmark left and the gear with its word ("Settings" / "Impostazioni") at the right edge, then the four tabs on one row of their own, spread over the width. Every tab and the gear are at least `--tap` wide. At the larger text sizes a tab that no longer fits wraps to a second row instead of pushing the page sideways (WCAG 1.4.10). From 720px the gear is the icon alone, with the same word as its name.
 - Current tab: `--ink` text and a 2px underline. No icons on tabs. On Settings, Help and About the gear is marked the same way (`aria-current`); Help and About start with a "Back to Settings" link (D-47).
 - Mistakes has two sub-tabs: **Mistakes | Words** (Errori | Parole).
 - Settings holds Help & About (Aiuto e informazioni).
@@ -76,7 +77,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - Column 720px, centred, on `--ground`. Cards on `--panel` with `--line` and `--r-3`.
 - **1280×800**: 48px top padding under the bar, 24px between cards, statements at `--fs-q`.
 - **Short layout (height ≤ 700px, e.g. 1024×640)**: 24px top padding, 16px between cards, statements at `--fs-q-short`, page titles at 24px, the road strip at 4px. This is the normal case in the Windows app (window 1100×680), so it is designed first. Today's open step has 16px padding here, so its "Start" stays in view under the goal card (D-51).
-- **Narrow layout (width < 720px)**: one fluid column with 16px gutters, the figure above the statement, tabs wrap to a second row. No new components. Usable, not tuned (D-11). Under 600px Welcome adds one line: "Via Libera is made for a computer screen. It also works here."
+- **Narrow layout (width < 720px)**: one fluid column with 16px gutters, the figure above the statement, the top bar as in section 3. No new components. Usable, not tuned (D-11). Under 600px Welcome adds one line: "Via Libera is made for a computer screen. It also works here."
 - **Fit rule**: before the answer, the statement, the figure and the answer buttons fit with no page scrolling at 1280×800 and 1024×640 at all 3 text sizes. If they cannot fit, the figure shrinks first (minimum **180px**), then the statement area scrolls; the buttons stay pinned. After the answer the page may scroll and "Next" stays pinned.
 - Pinning (session bar, answer buttons, dot grid, Next) applies only when the viewport is at least 560px high. Below that, and at 200% zoom, the page scrolls normally and nothing is clipped or covered.
 - **Figures**: every figure opens enlarged on click or Enter (one shared Lightbox, about 80% of the window; Esc closes only the top layer). Allowed in the check, practice and the mock. In the short layout the figure column is 182px (180px image in a 1px frame), scaled whole, never cropped, and keeps its size and place after the answer (D-43, D-45).
