@@ -545,6 +545,22 @@ describe('Today', () => {
     expect(screen.queryByText('Ready to use without internet.')).toBeNull();
   });
 
+  it('offline line: a failed install says it comes later, never "Ready" (D-65)', async () => {
+    vi.useFakeTimers();
+    let done: (v: string) => void = () => undefined;
+    m.figuresReady.mockReturnValue(new Promise<string>((r) => (done = r)));
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await act(async () => {
+      vi.advanceTimersByTime(310);
+    });
+    expect(screen.getByText('Getting ready to work without internet…')).toBeTruthy();
+    await act(async () => done('failed'));
+    expect(screen.getByText('Use without internet will be ready later, after you open the app again.')).toBeTruthy();
+    expect(screen.queryByText('Ready to use without internet.')).toBeNull();
+    expect(screen.queryByText('Getting ready to work without internet…')).toBeNull();
+  });
+
   it('says nothing about offline when the cache is ready at once', async () => {
     m.getToday.mockResolvedValue(todayView([step({})]));
     render(<Today />);

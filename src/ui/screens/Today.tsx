@@ -66,9 +66,12 @@ function stepAction(t: Translator['t'], s: TodayStep): string {
   return s.answered > 0 ? t('common.continue') : t('common.start');
 }
 
-/** "Getting ready to work without internet…" while the offline cache fills, then "Ready…" once. Nothing if it is quick. */
-function useOfflineLine(): 'pending' | 'ready' | null {
-  const [line, setLine] = useState<'pending' | 'ready' | null>(null);
+/**
+ * "Getting ready to work without internet…" while the offline cache fills, then "Ready…" once. Nothing if it is quick.
+ * A failed install says offline use comes later (D-65); never "Ready" when it is not.
+ */
+function useOfflineLine(): 'pending' | 'ready' | 'later' | null {
+  const [line, setLine] = useState<'pending' | 'ready' | 'later' | null>(null);
   useEffect(() => {
     let alive = true;
     let waiting = false;
@@ -77,9 +80,13 @@ function useOfflineLine(): 'pending' | 'ready' | null {
       if (alive) setLine('pending');
     }, 300);
     figuresReady().then(
-      () => {
+      (outcome) => {
         clearTimeout(timer);
         if (!alive || !waiting) return;
+        if (outcome === 'failed') {
+          setLine('later');
+          return;
+        }
         let shown = false;
         try {
           shown = localStorage.getItem(OFFLINE_SHOWN_KEY) === '1';
@@ -309,7 +316,7 @@ export function Today() {
   const goalFirst = showNotice && extras.notice === 'goal';
   const offlineLine = offline && (
     <p className={styles.quiet} role="status">
-      {offline === 'pending' ? t('daily.offline.pending') : t('daily.offline.ready')}
+      {t(offline === 'pending' ? 'daily.offline.pending' : offline === 'later' ? 'daily.offline.later' : 'daily.offline.ready')}
     </p>
   );
   const welcome = (

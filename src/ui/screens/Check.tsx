@@ -1,12 +1,13 @@
-// UI-SPEC 5.3 Check: an intro card, then 60 statements with no feedback and no clock (D-03, D-06, D-31, D-35).
-// - "Begin" waits for the figures to be on the device, with a plain progress line.
+// UI-SPEC 5.3 Check: an intro card, then 60 statements with no feedback and no clock (D-03, D-06, D-31, D-35, D-65).
+// - "Begin" never waits for the offline cache: the figures load from the network until it is full. Under it a bar
+//   shows how many files are saved for use without internet, and a plain line if saving is slow or has failed.
 // - A tap holds the pressed state for 150ms, then the next statement; focus moves to the new statement.
 // - "Change my last answer" goes one step back, once.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
 // - An open check resumes at the next unanswered statement, without the intro.
 // - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Choice, type SessionView, api, figuresReady, getOpenSession, replaceCheckItem } from '../../app/api';
+import { type Choice, type SessionView, api, getOpenSession, replaceCheckItem } from '../../app/api';
 import { RoadStrip } from '../../app/AppShell';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
@@ -16,6 +17,7 @@ import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Lightbox } from '../shared/Lightbox';
+import { OfflineProgress } from '../shared/OfflineProgress';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
 import { useDelayed } from './useDelayed';
@@ -40,7 +42,6 @@ export function Check() {
     const open = getOpenSession('check');
     return open ? { name: 'run', s: open } : { name: 'intro' };
   });
-  const [figsReady, setFigsReady] = useState(false);
   const [index, setIndex] = useState(() => (phase.name === 'run' ? Math.max(0, firstOpen(phase.s.answers)) : 0));
   const [held, setHeld] = useState<Choice | null>(null);
   const [last, setLast] = useState<number | null>(null);
@@ -52,10 +53,7 @@ export function Check() {
   const showSkeleton = useDelayed(phase.name === 'starting' || phase.name === 'finishing');
 
   useEffect(() => {
-    let alive = true;
-    void figuresReady().then(() => alive && setFigsReady(true));
     return () => {
-      alive = false;
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
@@ -167,14 +165,10 @@ export function Check() {
               <p>{t('first-run.check.intro2')}</p>
               <p>{t('first-run.check.intro3')}</p>
               <div className={styles.begin}>
-                <Button variant="filled" onClick={() => void begin()} disabled={!figsReady || phase.name === 'starting'}>
+                <Button variant="filled" onClick={() => void begin()} disabled={phase.name === 'starting'}>
                   {t('first-run.check.begin')}
                 </Button>
-                {!figsReady && (
-                  <p className={styles.preparing} role="status">
-                    {t('first-run.check.preparing')}
-                  </p>
-                )}
+                <OfflineProgress />
               </div>
             </Card>
           )}

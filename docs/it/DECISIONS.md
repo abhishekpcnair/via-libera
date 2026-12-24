@@ -852,6 +852,20 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: il job `update-proof` dell'esecuzione `v0.6.2` è verde; `wave-5-po.md` ne riporta le prove.
 - **Perché**: correzione in avanti (D-54); la modifica più piccola che fa partire il job previsto.
 
+### D-65 Prima visita da telefono: "Comincia" non aspetta mai la copia offline
+- **Problema**: uno studente da telefono restava fermo su "Preparo le figure…" e ha chiesto una barra di caricamento (Reddit, 24/12/2026). D-31 teneva "Comincia" disattivato finché il service worker non controllava la pagina. Workbox riempie la precache (458 file, 5,0 MB, 414 figure) una richiesta alla volta, quindi l'attesa è di circa 458 andate e ritorno più i byte. Misure su telefoni emulati (`docs/test-reports/figures-phone.md`): 111 s a 150 ms per richiesta, ancora 239 file su 458 dopo 137 s su una rete lenta, e i 70 s del DEF-44 su un desktop. Una sola richiesta fallita rende inutile tutta l'installazione: da lì non succedeva più nulla, la riga fissa restava fino al limite di 2 minuti, e poi Oggi diceva "Ora funziona anche senza internet." quando non era vero.
+- **Pareri**: FE e BE (causa e misure), UX (una vera barra con i numeri, non una rotellina), SME (le frasi in italiano), Tester (e2e da telefono con rete normale, lenta e con un errore), PO.
+- **Decisione**:
+  - "Comincia" è attivo subito; il limite di 2 minuti non c'è più. Finché il worker non subentra, il test iniziale carica le figure dalla rete. Una figura che non si carica viene ancora sostituita con un'altra domanda, senza eventi (D-31).
+  - Sotto "Comincia", mentre l'app si salva per l'uso senza internet: una barra con un valore preciso (`role=progressbar`, `aria-valuenow` e `aria-valuemax`, testo del valore "n file su N") e lo stesso numero in testo. Il numero sono i file in Cache Storage rispetto ai file nel manifest di sw.js. File e non figure: i file dei contenuti arrivano per primi e su una rete lenta richiedono quasi un minuto, quindi un conteggio delle figure resterebbe a 0. Senza totale mostra il numero raggiunto. La barra cambia solo larghezza (nessun movimento con il movimento ridotto). Una riga di stato dice "Puoi già cominciare: le figure si caricano da internet."
+  - Nessun file nuovo per 15 s: "Il salvataggio è lento o si è fermato. Puoi cominciare lo stesso: le figure si caricano da internet."
+  - L'installazione diventa inutile (o il worker sparisce senza uno attivo): l'attesa finisce subito. La barra sparisce e una riga dice che non è stato possibile salvare l'app, che si può cominciare lo stesso e che senza internet funzionerà più avanti, dopo aver riaperto l'app. Il browser riprova alla visita successiva e tiene i file già salvati.
+  - Oggi: "Ti prepariamo a usarla anche senza internet…" durante il salvataggio; "Ora funziona anche senza internet." solo quando è vero; dopo un'installazione non riuscita "Senza internet funzionerà più avanti, dopo che avrai riaperto l'app."
+  - Il percorso offline aspetta ancora un worker che controlla la pagina prima di andare offline.
+- **Accettazione**: passano `src/platform/offline.test.ts`, i test di unità di Test iniziale e Oggi e `tests/e2e/figures-load.spec.ts` (emulazione di Pixel 5 e iPhone 13 in Chromium: rete normale, lenta, una figura che fallisce), insieme a tutti i controlli esistenti.
+- **Perché**: la copia offline non blocca mai uno studente, e la barra fa capire se l'app sta caricando o è ferma. La stima iniziale senza distorsioni di D-31 resta grazie alla sostituzione, che agisce solo su un caricamento fallito.
+- **Dopo (BE)**: la precache è sequenziale; poche richieste in parallelo ridurrebbero di molte volte il riempimento alla prima visita. Un nuovo tentativo nella stessa visita dopo un'installazione non riuscita.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|

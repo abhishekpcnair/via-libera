@@ -42,7 +42,7 @@ const h = vi.hoisted(() => {
       backup: { preview: vi.fn(), restore: vi.fn() },
     },
     getOpenSession: vi.fn(),
-    figuresReady: vi.fn(),
+    offline: { status: { kind: 'none' } as Record<string, unknown> },
     replaceCheckItem: vi.fn(),
     getCheckResult: vi.fn(),
     requestPersistOnce: vi.fn(),
@@ -62,7 +62,7 @@ vi.mock('../../src/app/api', () => {
     api: h.api,
     BackupError,
     getOpenSession: h.getOpenSession,
-    figuresReady: h.figuresReady,
+    useOfflineStatus: () => h.offline.status,
     replaceCheckItem: h.replaceCheckItem,
     getCheckResult: h.getCheckResult,
     requestPersistOnce: h.requestPersistOnce,
@@ -134,7 +134,7 @@ beforeEach(() => {
   Object.assign(h.prefs, DEFAULT_PREFS);
   vi.clearAllMocks();
   h.getOpenSession.mockReturnValue(null);
-  h.figuresReady.mockResolvedValue(undefined);
+  h.offline.status = { kind: 'none' };
   h.api.answer.mockImplementation(okAnswer);
   h.api.finishSession.mockResolvedValue({ id: 'check-1', kind: 'check', answered: 60, correct: 40, errors: 20, passed: null, wrong: [] });
   h.getCheckResult.mockResolvedValue(result());
@@ -295,18 +295,55 @@ describe('Setup', () => {
 // ---------- Check ----------
 
 describe('Check', () => {
-  it('shows the intro first; Begin waits for the figures', async () => {
-    let ready: () => void = () => {};
-    h.figuresReady.mockReturnValue(new Promise<void>((r) => (ready = r)));
+  it('shows the intro first; Begin does not wait for the offline cache (D-65)', () => {
+    h.offline.status = { kind: 'saving', done: 120, total: 458, stalled: false };
     render(<Check />);
     expect(screen.getByText(/60 statements, about 15 to 25 minutes/)).toBeTruthy();
     expect(screen.getByText(/at the exam a blank answer counts as an error/)).toBeTruthy();
     const begin = screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement;
-    expect(begin.disabled).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe('Getting the pictures ready…');
-    await act(async () => ready());
     expect(begin.disabled).toBe(false);
+    const bar = screen.getByRole('progressbar', { name: 'Files saved for use without internet' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('120');
+    expect(bar.getAttribute('aria-valuemax')).toBe('458');
+    expect(bar.getAttribute('aria-valuetext')).toBe('120 of 458 files');
+    expect(screen.getByText('Saving the app for use without internet: 120 of 458 files.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('You can begin now: the figures load from the internet.');
+  });
+
+  it('offline progress: slow or stopped, failed, unknown total, ready, and Italian', () => {
+    h.offline.status = { kind: 'saving', done: 30, total: 458, stalled: true };
+    const { rerender } = render(<Check />);
+    expect(screen.getByRole('status').textContent).toBe('Saving is slow or has stopped. You can begin anyway: the figures load from the internet.');
+    expect((screen.getByRole('button', { name: 'Begin' }) as HTMLButtonElement).disabled).toBe(false);
+
+    h.offline.status = { kind: 'failed' };
+    rerender(<Check />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/^The app could not be saved for use without internet\. You can begin anyway/);
+    expect(screen.getByRole('status').textContent).toMatch(/ready later, after you open the app again\.$/);
+
+    h.offline.status = { kind: 'saving', done: 7, total: 0, stalled: false };
+    rerender(<Check />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+    expect(screen.getByText('Saving the app for use without internet: 7 files so far.')).toBeTruthy();
+
+    h.offline.status = { kind: 'ready' };
+    rerender(<Check />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+
+    act(() => setLang('it'));
+    h.offline.status = { kind: 'saving', done: 120, total: 458, stalled: false };
+    rerender(<Check />);
+    expect(screen.getByRole('progressbar', { name: "File salvati per l'uso senza internet" }).getAttribute('aria-valuetext')).toBe('120 file su 458');
+    expect(screen.getByText("Salvo l'app per usarla senza internet: 120 file su 458.")).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Puoi già cominciare: le figure si caricano da internet.');
+    h.offline.status = { kind: 'failed' };
+    rerender(<Check />);
+    expect(screen.getByRole('status').textContent).toBe(
+      "Non è stato possibile salvare l'app per usarla senza internet. Puoi cominciare lo stesso: le figure si caricano da internet. Senza internet funzionerà più avanti, dopo che avrai riaperto l'app.",
+    );
   });
 
   it('records an answer with no verdict, then moves on and focuses the new statement', async () => {
