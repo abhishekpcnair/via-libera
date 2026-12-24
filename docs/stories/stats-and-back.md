@@ -56,9 +56,9 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 - Big line: "About {mid} errors in a mock" / "Circa {mid} errori in una simulazione".
 - Under it: "Most likely between {lo} and {hi}. You pass with 3 or fewer." / "Molto probabilmente tra {lo} e {hi}. Si passa con 3 errori o meno."
-- Pass chance, in words, never as a headline and never as a percentage: "Out of 10 mocks today, you would pass about {n} (between {nLo} and {nHi})." / "Su 10 simulazioni oggi, ne supereresti circa {n} (tra {nLo} e {nHi})." n = round(10 × pass). When nLo = nHi, the bracket is left out.
+- Pass chance, in words, never as a headline and never as a percentage: "Out of 10 mocks today, you would pass about {n} (between {nLo} and {nHi})." / "Su 10 simulazioni oggi, ne supereresti circa {n} (tra {nLo} e {nHi})." n = round(10 × pass), and n, nLo and nHi are kept within 1 to 9 (D-71). At the top (n = nHi = 9): "you would pass 9 or more (at least {nLo})" / "ne supereresti 9 o più (almeno {nLo})"; at the bottom (n = nLo = 1): "1 or fewer (at most {nHi})" / "1 o meno (al massimo {nHi})". When nLo = nHi, the bracket is left out.
 - "One mock can still land outside this range: which statements come up is partly luck." / "Una singola simulazione può comunque uscire da questo intervallo: conta anche la fortuna nelle domande estratte."
-- Same numbers as Progress and Today: the held value of the day (D-67). Line: "Worked out at your first visit today, as on Progress. It changes tomorrow." / "Calcolato alla prima apertura di oggi, come in Progressi. Cambia domani."
+- Same numbers as Progress and Today: the held value of the day (D-67). Line: "Worked out at your first visit today, as on Progress. It changes tomorrow." / "Calcolato alla prima apertura di oggi, come in Progressi. Cambia domani." Not shown until `w6/fix-1` (D-67) is merged and Stats reads the held E (D-71).
 - With `firstEstimate` (D-67) the card carries the "First estimate" / "Prima stima" tag and: "It rests on {n} answers, so the range is wide." / "Si basa su {n} risposte, quindi l'intervallo è ampio."
 - **Chart** "Your expected errors, day by day" / "I tuoi errori previsti, giorno per giorno": x = study days (up to the last 60), y = errors 0 to 30, scaled to the data with at least 0 to 10. A line for the expected errors (from the engine's day series), a shaded band for the range (from the daily snapshot, S10), a dashed line at 3 labelled "Pass mark: 3" / "Soglia: 3", and each handed-in mock as a square at its errors. Legend in text, not colour alone: line, band, square.
 - The band exists only from the day the snapshot started: "The range is shown from {date}, when the app started keeping it." / "L'intervallo è mostrato dal {date}, da quando l'app ha iniziato a conservarlo." The line goes back to the first study day.
@@ -118,8 +118,8 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 - Chart: expected (x) against actual (y), 0 to 10, a dashed diagonal "Where a right guess sits" / "Dove cade una stima giusta", one dot per group, dot size by answers, and the numbers as labels. Table always available.
 - Verdict line, from the answer-weighted mean gap (actual − expected) over the shown groups:
   - |gap| ≤ 0.5 in 10: "Its guesses match your answers well." / "Le sue stime corrispondono bene alle tue risposte."
-  - gap < −0.5: "It has been too hopeful: you got fewer right than it expected. It corrects itself as you answer." / "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Si corregge man mano che rispondi."
-  - gap > 0.5: "It has been too careful: you got more right than it expected. It corrects itself as you answer." / "È stata troppo prudente: ne hai fatte giuste più del previsto. Si corregge man mano che rispondi."
+  - gap < −0.5: "It has been too hopeful: you got fewer right than it expected. Read the estimate above as a little better than you are, and trust your mocks more." / "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Considera la stima qui sopra un po' migliore di te e fidati di più delle simulazioni." (D-71)
+  - gap > 0.5: "It has been too careful: you got more right than it expected. The estimate above may be a little low." / "È stata troppo prudente: ne hai fatte giuste più del previsto. La stima qui sopra potrebbe essere un po' bassa." (D-71)
 - Gate: 300 answers in practice, reviews and mocks (the check and "I don't know" are left out). Before that: "This appears after about 300 answers in practice and mocks. You have {n} so far." / "Compare dopo circa 300 risposte tra esercizi e simulazioni. Finora ne hai {n}." with a plain progress bar (`role="progressbar"`, value n of 300).
 - Each guess is the one made before that answer, from the answers before it only, so the card cannot flatter the app (S10).
 
@@ -215,7 +215,7 @@ All via `t()`, EN and IT in `src/i18n/en.json` and `it.json`, `check-i18n --stri
 
 **S2**
 - [ ] The expected errors, range and pass words equal the held values Progress and Today show the same day (facade test with the D-67 seed: Progress, then 10 practice answers, then Stats: same numbers).
-- [ ] Pass chance appears only as "about n of 10 mocks", never as a percentage or a headline; n = round(10 × pass).
+- [ ] Pass chance appears only as "about n of 10 mocks", never as a percentage or a headline; n = round(10 × pass), shown within 1 to 9 ("9 or more", "1 or fewer"), never "10 of 10" or "0 of 10" (D-71).
 - [ ] The chart has the pass line at 3, the mock squares, the text legend, and the band only from `bandSince`, with the line saying so.
 - [ ] "First estimate" tag on the first day with answers.
 

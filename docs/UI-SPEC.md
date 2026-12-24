@@ -253,6 +253,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **Primary**: none, except "Finish the check" on the empty state (under 25 check answers).
 - **States**: listed in the story, section 6.
 - **As built** (D-70): the range of the day is the Result's range; the chart band starts at the first `statsDaily` day; guess groups are the guess rounded out of 10; the topic list opens each chapter's rules in a closed disclosure; the in-page list is a row of text buttons that move focus to each card heading.
+- **Review fixes** (D-71): the pass count is shown within 1 to 9 ("9 or more", "1 or fewer"); the guess verdicts warn instead of promising a correction; the line "Worked out at your first visit today" waits for the D-67 merge.
 
 ## 6. Key strings
 

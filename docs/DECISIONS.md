@@ -950,10 +950,19 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **Per rule**: chance right at the mean of the rule's items, skill only (item memory left out), floored at 0.5 as in E; the range uses the spread of the overall, chapter and rule skill together.
   - **Guess groups**: by the guess rounded out of 10 (not cut down), so a group's name and its mean guess agree.
   - **Mistakes card**: the line on how a mistake closes is left out: the Mistakes screen has no such text yet (SME owns the wording, D-56).
-  - **Merge with `w6/fix-1` (D-67)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge.
+  - **Merge with `w6/fix-1` (D-67)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge. Until then it is not shown (D-71).
   - **Not in this branch**: the Back links (D-69) are built on `w7/back`.
 - **Checks**: gate tables of `tests/calibration/gates.test.ts` identical to `w6/engine` (the new outputs are additive); `getStats()` 43 to 68 ms at 20,000 answers inside vitest (the Tester's run on the reference machine is still owed).
 - **Acceptance**: SME (the rule and guess-group choices, the missing close line), BE (the `api.ts` blocks), Tester (budget run).
+
+### D-71 Stats review round 1 fixes (amends D-68, D-70; number may need renumbering at merge)
+- **Issue**: the w7-r1 SME and Tester reviews of `w7/stats` (`docs/reviews/w7-r1-sme.md`, `docs/reviews/w7-r1-qa.md`) found three wording blockers and untested screen states.
+- **Decision**:
+  - **"Worked out at your first visit today"** (`stats.exam.held`) is dropped from this branch: `statsSource().E` reads `derived().goal.E`, which moves with each answer, so the line is not true yet. It comes back at the `w6/fix-1` (D-67) merge, with the switch to `goalVerdict().E`, `GoalHold.E` keeping `pwLo/pwHi/passLo/passHi`, and a test that the Exam card and topic ranges hold for the day and change the next day. The Tester confirms on the merged build.
+  - **Pass count within 1 to 9**: `passOf10` keeps n, lo and hi within 1 to 9, so the page never says "about 10 of 10" (a certainty) or "about 0" (hopeless). At the top it says "9 or more" / "9 o più", at the bottom "1 or fewer" / "1 o meno". Amends the D-68 checklist rule n = round(10 × pass).
+  - **Guess verdicts**: "It corrects itself as you answer" is replaced, because a steady bias in the guesses is not removed by more answers. Hopeful: "Read the estimate above as a little better than you are, and trust your mocks more." Careful: "The estimate above may be a little low." (SME wording, IT in the story.)
+  - **Screen state tests**: `tests/ui/statsScreen.test.tsx` renders each Stats state from a stubbed `getStats()` view (first estimate, "range shown from", the gate and its bar, no group with 30 answers, the three verdicts, no mocks, no study days, no open mistakes, not sure yet and too few answers, the clamped pass lines, error with Try again, skeleton, not ready), in EN and once in IT.
+- **Acceptance**: SME (the new wording), Tester (the state tests; the held line on the merged build).
 
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
