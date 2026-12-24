@@ -18,6 +18,12 @@ import {
   TARGET_E,
   addDay,
   bookTheExam,
+  bookFacts,
+  BOOK_E_HI,
+  BOOK_MAX_ERRORS,
+  repeatedRules,
+  countedPerDay,
+  MOCKS_PER_DAY,
   chapterRanks,
   createEngine,
   dayOf,
@@ -28,10 +34,16 @@ import {
   TUNE,
   hash32,
   meanSeconds,
-  farMargin,
+  secondsFor,
+  minutesToAdd,
   planGoal,
   seededRng,
+  type ERange,
+  type GoalReason,
+  type GoalStatus as GoalStatusEngine,
+  type HoursRange,
   seenOf,
+  subSkill,
   studyDays as engineStudyDays,
 } from '../model/engine';
 import { type EventRow, type PrefsDoc, type SessionRow, type Store, type TestRow, openStore } from '../store/db';
@@ -48,8 +60,10 @@ import {
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
 import { APP_VERSION, isWindowsApp } from '../platform/windows';
 import { appBookingMocks, mockFacts } from './booking';
+export { BOOK_RULE_TEXT, type BookRuleText } from './booking';
 import { currentRoute } from './router';
 import { dayOneBlocks } from './dayOne';
+import { CALIBRATION_KEEP, errorsRange, snapshotPatch } from '../model/stats';
 
 export type { BackupSummary, ImportReport } from '../store/backup';
 export { BackupError } from '../store/backup';
@@ -77,10 +91,13 @@ export interface Prefs {
   setupDone: boolean;
   checkState: CheckState;
   hintsSeen: boolean;
+  /** U-08: first-run hints closed so far ("Ho capito" / "Got it"), 0 to HINT_STEPS; stored after each one, so a
+   *  reload resumes at the next hint. Always set by the facade (0 when never stored). */
+  hintStep?: number;
 }
 
 /** One reason sentence per code (i18n key `reason.<code>`). */
-export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading' | 'errors';
+export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading' | 'errors' | 'repeat';
 
 export interface StatementView {
   qid: string;
@@ -89,6 +106,9 @@ export interface StatementView {
   /** Figure number, or null. Use figureSources() for the URLs. */
   figure: number | null;
   chapter: number;
+  /** The rule (subtopic) label from the bank, in Italian (render with lang="it"); null or missing: name the chapter
+   *  (ruling #8). */
+  sub?: string | null;
 }
 
 export type StepKind = 'practice' | 'due' | 'mock' | 'rules' | 'check';
@@ -202,10 +222,24 @@ export interface SessionSummary {
   errors: number;
   passed: boolean | null;
   wrong: { item: StatementView; choice: Choice | null; answerTrue: boolean }[];
+  /** Practice and mock (U-09): statements of this session now open in Mistakes (answered wrong or "Non lo so"); set
+   *  by finishSession, so the end summary can say "N saved to Mistakes". Blanks in a mock are not saved. */
+  mistakesSaved?: number;
+}
+
+/** A rule (subtopic) by name (ruling #8): the bank's Italian subtopic label, and its topic in the interface language. */
+export interface RuleName {
+  key: string;
+  /** the subtopic label (Italian, render with lang="it"); null when the bank has none, then use the topic */
+  name: string | null;
+  chapter: number;
+  topic: string;
 }
 
 export interface ProgressView {
-  stops: { id: string; state: 'done' | 'now' | 'later'; progress: number }[];
+  stops: { id: string; state: 'done' | 'now' | 'later'; progress: number; checks: MileCheck[] }[];
+  /** Rules missed in 2 of the last 5 mocks (ruling #9): advice on "Book the exam", not a condition. */
+  repeated: RuleName[];
   /** Weakest first. */
   topics: { chapter: number; name: string; right: number; total: number; weight: number }[];
   /** Handed-in mocks only, oldest first. */
@@ -294,7 +328,10 @@ const DEFAULT_PREFS: Prefs = {
   setupDone: false,
   checkState: 'none',
   hintsSeen: false,
+  hintStep: 0,
 };
+/** U-08: the first-run tour has this many hints (UI-SPEC section 8). */
+export const HINT_STEPS = 3;
 
 // ---------- figures ----------
 
@@ -436,6 +473,7 @@ function readPrefs(doc: PrefsDoc): Prefs {
   if (typeof doc.setupDone === 'boolean') p.setupDone = doc.setupDone;
   if (doc.checkState === 'none' || doc.checkState === 'partial' || doc.checkState === 'done') p.checkState = doc.checkState;
   if (typeof doc.hintsSeen === 'boolean') p.hintsSeen = doc.hintsSeen;
+  if (typeof doc.hintStep === 'number' && Number.isFinite(doc.hintStep)) p.hintStep = Math.max(0, Math.min(HINT_STEPS, Math.floor(doc.hintStep)));
   return p;
 }
 
@@ -514,13 +552,25 @@ const dayAt = (ts: number = Date.now()): string => dayOf(ts, { tzOffsetMin: -new
 const daysBetween = (a: string, b: string): number => (b >= a ? daysFrom(a, b) : -daysFrom(b, a));
 
 let stCache: { evs: EventRow[]; tz: number; st: EngineState } | null = null;
+/** Stats (D-72): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
+ *  it made in all. */
+let preds: { p: number; ok: boolean }[] = [];
+let predN = 0;
 
 /** Engine state: replay of the whole answer log (D-21), recomputed only when the log changes. */
 function engState(): EngineState {
   const e = need(eng);
   const tz = clock().tzOffsetMin;
   if (stCache && stCache.evs === events && stCache.tz === tz) return stCache.st;
-  const st = e.replay(events as unknown as Ev[], { tzOffsetMin: tz });
+  const ring: { p: number; ok: boolean }[] = [];
+  let n = 0;
+  const st = e.replay(events as unknown as Ev[], { tzOffsetMin: tz }, (ev, p) => {
+    n++;
+    ring.push({ p, ok: !!ev.ok });
+    if (ring.length > 2 * CALIBRATION_KEEP) ring.splice(0, ring.length - CALIBRATION_KEEP);
+  });
+  preds = ring.slice(-CALIBRATION_KEEP);
+  predN = n;
   stCache = { evs: events, tz, st };
   return st;
 }
@@ -529,7 +579,38 @@ interface Mile {
   id: string;
   done: boolean;
   progress: number;
+  /** the conditions of the stop with the learner's own numbers (ruling #24) */
+  checks: MileCheck[];
 }
+
+/** One condition of a milestone (ruling #24): what the learner has against what the stop needs. `atMost`: the
+ *  number must not go above `need` (errors, open mistakes); else it must reach it. Decimals are rounded to 1. */
+export interface MileCheck {
+  key: MileCheckKey;
+  have: number;
+  need: number;
+  ok: boolean;
+  atMost?: true;
+}
+export type MileCheckKey =
+  | 'checkAnswers'
+  | 'trapAnswers'
+  | 'trapRate'
+  | 'mockAnswers'
+  | 'mockChanges'
+  | 'topicsOk'
+  | 'openMistakes'
+  | 'expected'
+  | 'mocksTaken'
+  | 'mocksGood'
+  | 'mocksMean'
+  | 'mocksTime'
+  | 'bookGood'
+  | 'bookDays'
+  | 'bookFresh'
+  | 'bookWorst'
+  | 'bookExpected'
+  | 'bookExpectedHi';
 
 interface Derived {
   key: string;
@@ -541,13 +622,18 @@ interface Derived {
 }
 let derivedCache: Derived | null = null;
 
-/** Mocks that count (handed in, not left), oldest first. */
-function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
+/** Mocks handed in (not left), oldest first: the chart's list. */
+function handedInMocks(): { id: string; day: string; errors: number; secs?: number }[] {
   const abandoned = new Set(sessions.filter((s) => s.abandoned).map((s) => s.id));
   return tests
     .filter((t) => !abandoned.has(t.id))
-    .map((t) => ({ id: t.id, day: typeof t.date === 'number' ? dayAt(t.date) : String(t.date), errors: t.errors, secs: t.secs }))
-    .sort((a, b) => a.day.localeCompare(b.day));
+    .map((t) => ({ id: t.id, day: typeof t.date === 'number' ? dayAt(t.date) : String(t.date), at: typeof t.date === 'number' ? t.date : 0, errors: t.errors, secs: t.secs }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at)
+    .map(({ at: _at, ...m }) => m);
+}
+/** Mocks that count toward M4 and M5: handed in, and at most MOCKS_PER_DAY a day (ruling #10), oldest first. */
+function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
+  return countedPerDay(handedInMocks());
 }
 
 const REVIEW_MODES = new Set(['r', 's', 'k']);
@@ -591,7 +677,8 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   }
   const trapRate = tn ? tw / tn : 0;
   const plainRate = pn ? pwr / pn : null;
-  const rOk = tn >= 60 && plainRate !== null && trapRate <= 1.3 * Math.max(plainRate, 0.03);
+  const trapCap = 1.3 * Math.max(plainRate ?? 0, 0.03);
+  const rOk = tn >= 60 && plainRate !== null && trapRate <= trapCap;
   const dOk = examN >= 60 && (hurt / examN) * 30 <= 1;
   // M2 All topics: 20 answers and P(wrong) at most 7% (quota-2 chapters) or 10% in every chapter
   const okC = perCh.filter((n, c) => n >= 20 && (E.pw[c] ?? 1) <= (eb.quota[c] === 2 ? 0.07 : 0.1)).length;
@@ -608,26 +695,59 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   // M5 Book the exam (D-05, D-55): the gated bookTheExam itself, over the same booking mocks the simulator uses
   // (abandoned mocks left out, n = statements drawn). Its progress bar is unchanged.
   const good3 = last3.filter((t) => t.errors <= 2).length;
-  const eOk = E.mid <= TARGET_E && E.hi <= 3.0;
-  const m5 = bookTheExam(E, appBookingMocks(tests, sessions, dayAt));
+  const eOk = E.mid <= TARGET_E && E.hi <= BOOK_E_HI;
+  const booking = appBookingMocks(tests, sessions, dayAt);
+  const bf = bookFacts(booking);
+  const m5 = bookTheExam(E, booking);
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const atLeast = (key: MileCheckKey, have: number, need: number): MileCheck => ({ key, have, need, ok: have >= need });
+  const atMost = (key: MileCheckKey, have: number, need: number, ok = have <= need): MileCheck => ({ key, have, need, ok, atMost: true });
+  const timedOk = last5.filter((t) => t.secs === undefined || t.secs <= EXAM_SECS - 180).length;
   return [
-    { id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N) },
-    { id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)) },
-    { id: 'M2', done: okC === eb.chapters, progress: clamp01(okC / eb.chapters) },
+    {
+      id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N),
+      checks: [prefs.checkState === 'done' ? { key: 'checkAnswers', have: Math.max(checkN, CHECK_MIN_RESULT), need: CHECK_MIN_RESULT, ok: true } : atLeast('checkAnswers', checkN, CHECK_MIN_RESULT)],
+    },
+    {
+      id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)),
+      checks: [
+        atLeast('trapAnswers', tn, 60),
+        atMost('trapRate', Math.round(trapRate * 100), Math.round(trapCap * 100), plainRate !== null && trapRate <= trapCap),
+        atLeast('mockAnswers', examN, 60),
+        atMost('mockChanges', r1(examN ? (hurt / examN) * 30 : 0), 1, examN > 0 && (hurt / examN) * 30 <= 1),
+      ],
+    },
+    { id: 'M2', done: okC === eb.chapters, progress: clamp01(okC / eb.chapters), checks: [atLeast('topicsOk', okC, eb.chapters)] },
     {
       id: 'M3',
       done: m3,
       progress: clamp01(0.5 * Math.min(1, 10 / Math.max(10, open)) + 0.5 * Math.min(1, Math.max(0, (6 - E.mid) / (6 - 2.5)))),
+      checks: [atMost('openMistakes', open, 10), atMost('expected', r1(E.mid), 2.5, E.mid <= 2.5)],
     },
     {
       id: 'M4',
       done: m4,
       progress: clamp01(last5.length ? (good5 / 4) * 0.6 + (mean5 !== null ? Math.min(1, 2 / Math.max(2, mean5)) * 0.4 : 0) : 0),
+      checks: [
+        atLeast('mocksTaken', last5.length, 5),
+        atLeast('mocksGood', good5, 4),
+        atMost('mocksMean', r1(mean5 ?? 0), 2, mean5 !== null && mean5 <= 2),
+        atLeast('mocksTime', timedOk, 5),
+      ],
     },
     {
       id: 'M5',
       done: m5,
       progress: clamp01(0.4 * (good3 / 3) + 0.6 * (eOk ? 1 : Math.max(0, (6 - E.mid) / (6 - TARGET_E)))),
+      // the booking rule's own numbers (D-05, ruling #9), over the same booking list as bookTheExam
+      checks: [
+        atLeast('bookGood', bf.good3, 3),
+        atLeast('bookDays', bf.days3, 3),
+        atLeast('bookFresh', bf.last3 ? bf.fresh3 : 0, 3),
+        atMost('bookWorst', bf.worst5, BOOK_MAX_ERRORS, bf.last3 > 0 && bf.worst5 <= BOOK_MAX_ERRORS),
+        atMost('bookExpected', r1(E.mid), TARGET_E, E.mid <= TARGET_E),
+        atMost('bookExpectedHi', r1(E.hi), BOOK_E_HI, E.hi <= BOOK_E_HI),
+      ],
     },
   ];
 }
@@ -644,7 +764,26 @@ function derived(): Derived {
   let open = 0;
   for (const it of st.items.values()) if (it.tracked && !it.closed) open++;
   derivedCache = { key, st, goal, open, miles: milestones(st, goal.E, open) };
+  // once the check has begun the day's snapshot is the held E, written by goalVerdict (D-78)
+  if (prefs.checkState === 'none') keepSnapshot(day, st, goal.E, open);
   return derivedCache;
+}
+
+/** Stats (D-72): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
+let snapDay = '';
+function keepSnapshot(day: string, st: EngineState, E: { mid: number; pw: number[]; pass: number }, open: number): void {
+  if (snapDay === day || !store || st.n === 0) return;
+  const r = errorsRange(E.mid, errorDist(E.pw, need(eng).eb.quota));
+  const patch = snapshotPatch(prefsDoc.statsDaily, day, { mid: Math.round(E.mid * 10) / 10, lo: r.lo, hi: r.hi, pass: Math.round(E.pass * 100) / 100, open });
+  snapDay = day;
+  if (!patch) return;
+  // a failed write only loses the day's band point, never an answer
+  void store.savePrefs({ statsDaily: patch }).then(
+    (doc) => {
+      prefsDoc = { ...prefsDoc, statsDaily: doc.statsDaily };
+    },
+    () => undefined,
+  );
 }
 
 /** Days between mocks at the learner's stage (D-20): 7 until M2, 3 after M2, 2 from M4. */
@@ -655,13 +794,20 @@ function mockGap(miles: Mile[]): number {
 
 function stmt(qi: number): StatementView {
   const q = B.q[qi];
-  return { qid: q[5], text: q[1], figure: q[3] ? Number(q[3]) : null, chapter: q[0] };
+  return { qid: q[5], text: q[1], figure: q[3] ? Number(q[3]) : null, chapter: q[0], sub: ruleName(`${q[0]}:${q[4]}`).name };
 }
 const qiOf = (qid: string): number => {
   const qi = B.byQid[qid];
   if (qi === undefined) throw new Error(`unknown statement ${qid}`);
   return qi;
 };
+
+/** A subtopic key ("chapter:subtopic") by name (ruling #8); the topic is the fallback. */
+function ruleName(key: string): RuleName {
+  const [c = 0, sIx = -1] = key.split(':').map(Number);
+  const name = B?.chapters?.[c]?.subs?.[sIx];
+  return { key, name: typeof name === 'string' && name.trim() ? name : null, chapter: c, topic: topicName(c) };
+}
 
 function topicName(ch: number): string {
   const c = B?.chapters?.[ch];
@@ -671,7 +817,7 @@ function topicName(ch: number): string {
   return String(c.name);
 }
 
-const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading', 'errors']);
+const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading', 'errors', 'repeat']);
 
 /**
  * A session belongs to a plan step only when the step id matches and it holds the step's own statements. Step ids
@@ -728,17 +874,25 @@ async function currentPlan(): Promise<StoredPlan> {
   // day one: the check's minutes count against the day, and no full mock on the day the check is done
   const checkMin = checkMinutesToday(day);
   const minutes = Math.max(5, prefs.minutes - checkMin);
-  const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(derived().miles);
+  const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(heldMiles());
   // the readings shown today stay out of today's plan; the mock draw counts them as seen (D-56)
   const shown = shownToday();
-  const plan = e.plan(st, { minutes, checkState: prefs.checkState, mockGap: gap, seen: shownAt, available: shown.size ? (q) => !shown.has(q) : undefined }, c);
+  // ruling #7: the rules missed in 2 of the last 5 mocks. Their block (and the rules step before it) waits while the
+  // chapter of the first of them was revised in the 3 days before today; revised today, both stay
+  const rep = repeatPlan(day, await chaptersWithRules());
+  const plan = e.plan(
+    st,
+    { minutes, checkState: prefs.checkState, mockGap: gap, seen: shownAt, available: shown.size ? (q) => !shown.has(q) : undefined, repeatSubs: rep.subs, repeatBlock: rep.block },
+    c,
+  );
   const { rank: ranks } = chapterRanks(e.eb, st, c);
   // the check is its own step on Today (see getToday), so the engine's check block is left out here
   const fresh: StoredBlock[] = plan.blocks
     .filter((b) => b.id !== 'check' && b.items.length > 0)
     .map((b) => {
       const code = b.reasonKey.replace(/^reason\./, '') as ReasonCode;
-      const rank = b.chapter !== undefined ? ranks[b.chapter] : undefined;
+      // the repeated-rules block is not a topic block: it keeps its place, after the mock (ruling #7)
+      const rank = b.chapter !== undefined && b.id !== REPEAT_ID ? ranks[b.chapter] : undefined;
       // a weak-topic block names its rank (1-3) and its exam weight, the same ranking Result uses (UI-SPEC 6)
       const shared = (code === 'share' || code === 'shareTop') && rank !== undefined && rank <= 3;
       const reason: ReasonCode = shared ? (rank === 1 ? 'shareTop' : 'shareRank') : REASONS.has(code) ? code : b.reason;
@@ -754,11 +908,62 @@ async function currentPlan(): Promise<StoredPlan> {
         ...(rank !== undefined ? { rank } : {}),
       };
     });
+  // the rules step (D-33) right before the repeated-rules block, when its chapter has rule notes (ruling #7)
+  const at = fresh.findIndex((b) => b.id === REPEAT_ID);
+  if (at >= 0 && rep.rulesCh !== null) fresh.splice(at, 0, { id: RULES_ID, mode: RULES_ID, ch: rep.rulesCh, exam: false, qids: [], modes: [], reason: 'rules', minutes: rep.rulesMin });
   const ordered = checkMin > 0 ? dayOneBlocks(fresh, weakInCheck().map((w) => w.chapter), (ch) => topicBlock(ch, fresh)) : byRank(fresh);
   const blocks = sameDay ? mergeBlocks(old.blocks, ordered, day) : dedupeTopics(ordered);
   const p: StoredPlan = { day, engine: ENGINE_VERSION, seed: plan.seed, blocks, secs: meanSeconds(e.eb, st) };
   await savePlan(p);
   return p;
+}
+
+/** Plan step ids of ruling #7: the rules reading (Today kind 'rules') and the block on the repeated rules. */
+const RULES_ID = 'rules';
+const REPEAT_ID = 'repeat';
+/** Days after a revision of a chapter in which its repeated-rules step and block are not planned again (ruling #7). */
+export const REVISED_SKIP_DAYS = 3;
+
+/** The day each chapter's rules were last read to the end (Revision "Done"), from the settings document. */
+function revisedDays(): Record<string, string> {
+  const v = prefsDoc.revised;
+  return v && typeof v === 'object' ? (v as Record<string, string>) : {};
+}
+
+/** U-06: a step's minutes from its statements at the learner's current practice pace (the engine's per-statement
+ *  seconds, the same for practice, review and repeated-rule blocks), so every step is estimated the same way and the
+ *  day's total (TodayView.minutesLeft) is the sum of the steps shown. A whole number, at least 1. */
+function stepMinutes(qids: string[]): number {
+  const e = need(eng);
+  const st = engState();
+  let secs = 0;
+  for (const q of qids) {
+    const i = e.eb.idx.get(q);
+    secs += i === undefined ? meanSeconds(e.eb, st) : secondsFor(e.eb, st, i);
+  }
+  return Math.max(1, Math.round(secs / 60));
+}
+
+/** Ruling #7 for today's plan: the subtopics missed in 2 of the last 5 counted mocks, whether they get their block,
+ *  and the chapter (with rule notes) whose rules step goes before it. */
+function repeatPlan(day: string, withRules: Set<number>): { subs: string[]; block: boolean; rulesCh: number | null; rulesMin: number } {
+  const subs = repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined));
+  if (!subs.length) return { subs, block: false, rulesCh: null, rulesMin: 0 };
+  const ch = +subs[0]!.split(':')[0]!;
+  const last = revisedDays()[String(ch)];
+  const ago = last ? daysBetween(last, day) : Number.POSITIVE_INFINITY;
+  const block = !(ago >= 1 && ago <= REVISED_SKIP_DAYS);
+  const notes = (pack()?.notes?.rules ?? []).filter((r) => r.ch?.includes(ch)).length;
+  return { subs, block, rulesCh: block && withRules.has(ch) ? ch : null, rulesMin: Math.max(1, Math.min(5, notes)) };
+}
+
+/** The repeated rules as one string, to see whether a mock changed them. */
+const repeatKey = (): string => repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined)).join(',');
+
+/** Revision "Done" (D-33): the chapter's rules were read today. Ticks today's rules step and holds the repeated-rules
+ *  step and block of that chapter for the next REVISED_SKIP_DAYS days (ruling #7). */
+export async function markRevised(chapter: number): Promise<void> {
+  await kvSet('revised', { ...revisedDays(), [String(chapter)]: dayAt() });
 }
 
 /**
@@ -789,10 +994,16 @@ function topicBlock(ch: number, others: StoredBlock[]): StoredBlock | null {
   return { id: `t${ch}`, mode: b.mode, ch, exam: false, qids: b.items.slice(), modes: b.items.map(() => b.mode), reason: 'share', minutes: b.minutes };
 }
 
-/** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. */
-function dedupeTopics(blocks: StoredBlock[], seen = new Set<number>(), mock = false): StoredBlock[] {
+/** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. The rules step and
+ *  the repeated-rules block are exempt (ruling #7): they are about rules, not the topic. */
+function dedupeTopics(blocks: StoredBlock[], seen = new Set<number>(), mock = false, has = new Set<string>()): StoredBlock[] {
   const out: StoredBlock[] = [];
   for (const b of blocks) {
+    if (b.id === RULES_ID || b.id === REPEAT_ID) {
+      if (!has.has(b.id)) out.push(b);
+      has.add(b.id);
+      continue;
+    }
     if (b.exam) {
       if (mock) continue;
       mock = true;
@@ -815,7 +1026,10 @@ function mergeBlocks(prev: StoredBlock[], fresh: StoredBlock[], day: string): St
   const kept = prev.filter((b) => today.some((s) => ownsStep(s, b)) || liveRows.some((r) => ownsStep(r, b)));
   const ids = new Set(prev.map((b) => b.id));
   const seen = new Set<number>(kept.flatMap((b) => (b.ch !== null && !b.exam ? [b.ch] : [])));
-  const rest = dedupeTopics(fresh, seen, kept.some((b) => b.exam)).map((b) => {
+  // a repeated-rules block done today is not planned twice; the rules step keeps its id (it has no session)
+  const has = new Set(kept.flatMap((b) => (b.id === REPEAT_ID || b.id.startsWith(REPEAT_ID + '-') ? [REPEAT_ID] : [])));
+  const rest = dedupeTopics(fresh, seen, kept.some((b) => b.exam), has).map((b) => {
+    if (b.id === RULES_ID) return b;
     let id = b.id;
     for (let n = 2; ids.has(id); n++) id = `${b.id}-${n}`;
     ids.add(id);
@@ -1071,6 +1285,19 @@ function mockEvents(l: Live): EventRow[] {
   });
 }
 
+/** U-09: distinct statements answered wrong (or "Non lo so") in a session that are open mistakes now. */
+function mistakesSavedOf(qids: string[], answers: (Choice | null)[]): number {
+  const st = engState();
+  const seen = new Set<string>();
+  qids.forEach((qid, i) => {
+    const c = answers[i];
+    if (!c || (c !== 'N' && ok(qid, c))) return;
+    const it = st.items.get(qid);
+    if (it && it.tracked && !it.closed) seen.add(qid);
+  });
+  return seen.size;
+}
+
 function summary(l: Live): SessionSummary {
   const r = l.row;
   let correct = 0;
@@ -1153,7 +1380,7 @@ export const api: Api = {
     if (prefs.checkState === 'partial' || check) {
       steps.push({
         id: 'check', kind: 'check', reason: 'check', topic: null, chapter: null, weight: null,
-        size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * 20) / 60)),
+        size: CHECK_N, minutes: Math.max(1, Math.round(((CHECK_N - checkAnswered) * meanSeconds(need(eng).eb, engState())) / 60)),
         state: 'later', answered: checkAnswered, msLeft: null,
       });
     }
@@ -1161,14 +1388,14 @@ export const api: Api = {
       const open = findOpen((l) => l.row.stepId === b.id);
       steps.push({
         id: b.id,
-        kind: b.exam ? 'mock' : b.mode === 'r' ? 'due' : 'practice',
+        kind: b.exam ? 'mock' : b.mode === RULES_ID ? 'rules' : b.mode === 'r' ? 'due' : 'practice',
         reason: b.reason,
         topic: b.ch !== null ? topicName(b.ch) : null,
         chapter: b.ch,
         weight: b.ch !== null ? (B.quota[b.ch] ?? null) : null,
         size: b.exam ? MOCK_N : b.qids.length,
-        minutes: b.exam ? 20 : Math.max(1, Math.round(b.minutes)),
-        state: doneToday.some((s) => ownsStep(s, b)) ? 'done' : 'later',
+        minutes: b.exam ? 20 : b.mode === RULES_ID ? Math.max(1, Math.round(b.minutes)) : stepMinutes(b.qids),
+        state: (b.mode === RULES_ID ? revisedDays()[String(b.ch)] === today : doneToday.some((s) => ownsStep(s, b))) ? 'done' : 'later',
         answered: open ? open.answers.filter((x) => x !== null).length : 0,
         msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,
       });
@@ -1307,13 +1534,17 @@ export const api: Api = {
     const sum = summary(l);
     syncMemory(l);
     await persist(l);
+    if (l.row.kind !== 'check') sum.mistakesSaved = mistakesSavedOf(l.row.qids, l.answers);
     if (l.row.kind === 'mock' && how !== 'leave') {
       const t: TestRow = {
         id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000),
         ...mockFactsOf(l),
       };
+      const before = repeatKey();
       await need(store).saveTest(t);
       tests = tests.filter((x) => x.id !== id).concat([t]);
+      // ruling #7: a rule now missed in 2 of the last 5 mocks gets its rules step and block today, after this mock
+      if (repeatKey() !== before) await invalidatePlan();
     }
     if (l.row.kind === 'check') {
       await api.prefs.set({ checkState: 'done' });
@@ -1326,13 +1557,16 @@ export const api: Api = {
 
   async getProgress() {
     const d = derived();
+    // the stops read the held E of the day, as Stats and Result do (D-78)
+    const miles = heldMiles();
     // the road reads in order: stops are ticked only up to "You are here". A later stop already reached on its own
     // stays open until the ones before it are done (w4-r1 review: "Mistakes under control" ticked before "Trap words")
-    const cur = d.miles.findIndex((y) => !y.done);
-    const stops = d.miles.map((x, i) => ({
+    const cur = miles.findIndex((y) => !y.done);
+    const stops = miles.map((x, i) => ({
       id: x.id,
       state: cur === -1 || i < cur ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const),
       progress: x.progress,
+      checks: x.checks,
     }));
     const per = B.chapters.map(() => ({ right: 0, total: 0 }));
     for (const e of events) {
@@ -1344,11 +1578,14 @@ export const api: Api = {
       c.total++;
       if (e.ok) c.right++;
     }
-    const topics = per
-      .map((c: { right: number; total: number }, chapter: number) => ({ chapter, name: topicName(chapter), ...c, weight: Math.round(B.quota[chapter]) }))
-      .sort((a: { right: number; total: number }, b: { right: number; total: number }) => a.right / (a.total || 1) - b.right / (b.total || 1));
-    const mocks = countedMocks().map(({ id, day, errors }) => ({ id, day, errors }));
-    return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length };
+    // U-11: the same ranking as Result's "Likely weak so far"
+    const topics = rankTopics<ProgressView['topics'][number]>(
+      per.map((c: { right: number; total: number }, chapter: number): ProgressView['topics'][number] => ({ chapter, name: topicName(chapter), ...c, weight: Math.round(B.quota[chapter]) })),
+      chapterRanks(need(eng).eb, d.st, clock()).rank,
+    );
+    const mocks = handedInMocks().map(({ id, day, errors }) => ({ id, day, errors }));
+    const repeated = repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined)).map(ruleName);
+    return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length, repeated };
   },
 
   async getMistakes() {
@@ -1417,7 +1654,11 @@ export const api: Api = {
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
-      if (patch.lang) await loadPack(patch.lang);
+      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-73)
+      if (patch.lang) {
+        bump();
+        await loadPack(patch.lang);
+      }
       // only a value that really changed rebuilds the day: a restore writes the same check state again (D-40, D-44)
       if (prefs.minutes !== old.minutes || prefs.examDate !== old.examDate || prefs.checkState !== old.checkState) await invalidatePlan();
       bump();
@@ -1450,6 +1691,9 @@ export const api: Api = {
       const report = await importBackup(s, text);
       [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
       prefs = readPrefs(prefsDoc);
+      // the merged answers give a new verdict now, not tomorrow (U-03 holds the goal within a day of one history)
+      goalHoldMem = null;
+      prefsDoc = await s.savePrefs({ goalHold: null });
       live.clear();
       restoreLive(sessions, events);
       const c = clock();
@@ -1485,6 +1729,8 @@ export interface MockDebriefItem {
   answerTrue: boolean;
   /** The explanation in the interface language; null when missing. */
   why: string | null;
+  /** The statement's topic in the interface language: the row's fallback when the bank has no rule name (ruling #8). */
+  topic: string;
 }
 
 export interface MockDebriefView {
@@ -1495,10 +1741,37 @@ export interface MockDebriefView {
   passed: boolean;
   /** Wrong and blank statements, in exam order. */
   wrong: MockDebriefItem[];
-  /** The topic with most errors in this mock, or null with no errors. */
+  /** The topic with most errors in this mock: only when it has 2 errors or more and strictly more than any other
+   *  topic (U-05); else null. */
   weakest: { chapter: number; name: string; errors: number } | null;
+  /** The errors are spread: no single topic stands out (U-05). False with no errors. Always set by the facade. */
+  spread?: boolean;
+  /** The rules (subtopics) missed in this mock, most errors first, then exam weight; at most 3 (ruling #8). */
+  weakRules: (RuleName & { errors: number })[];
   /** Answers changed before hand-in, and how many of them went from right to wrong (D-55); 0 for older mocks. */
   changed: { n: number; rightToWrong: number };
+  /** False for a third mock on one day: scored, but not counted toward M4 and M5 (ruling #10). */
+  counted: boolean;
+  /** Mocks a day that count (MOCKS_PER_DAY). */
+  perDay: number;
+  /** U-09: "Mock-ready" (M4) is not reached yet, so the debrief reads as practice for the form, not a verdict.
+   *  Always set by the facade. */
+  early?: boolean;
+  /** U-09: wrong statements of this mock now open in Mistakes. Always set by the facade. */
+  mistakesSaved?: number;
+}
+
+/** U-05: the topic with most errors, only when it has at least WEAKEST_MIN errors and strictly more than every other
+ *  topic. Otherwise no topic is named and, when there are errors, they are `spread`. */
+export const WEAKEST_MIN = 2;
+export function weakestOf(per: Map<number, number>): { weakest: MockDebriefView['weakest']; spread: boolean } {
+  const rows = [...per.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const top = rows[0];
+  if (!top) return { weakest: null, spread: false };
+  // one error is neither a weak topic nor spread: no line, the rule line names its rule (D-78)
+  if (rows.length === 1 && top[1] === 1) return { weakest: null, spread: false };
+  if (top[1] < WEAKEST_MIN || (rows[1] && rows[1][1] === top[1])) return { weakest: null, spread: true };
+  return { weakest: { chapter: top[0], name: topicName(top[0]), errors: top[1] }, spread: false };
 }
 
 /**
@@ -1521,7 +1794,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (c) answered++;
     if (c && c !== 'N' && ok(qid, c)) return;
     const qi = qiOf(qid);
-    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null });
+    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null, topic: topicName(B.q[qi][0]) });
   });
   const log = Array.isArray((r as Live['row']).mockLog) ? ((r as Live['row']).mockLog as (MockMark | null)[]) : [];
   const changed = { n: 0, rightToWrong: 0 };
@@ -1533,12 +1806,24 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
   });
   const per = new Map<number, number>();
   for (const w of wrong) per.set(w.item.chapter, (per.get(w.item.chapter) ?? 0) + 1);
-  let weakest: MockDebriefView['weakest'] = null;
-  for (const [chapter, n] of per) {
-    if (!weakest || n > weakest.errors || (n === weakest.errors && (B.quota[chapter] ?? 0) > (B.quota[weakest.chapter] ?? 0)))
-      weakest = { chapter, name: topicName(chapter), errors: n };
+  const { weakest, spread } = weakestOf(per);
+  const counted = !tests.some((t) => t.id === r.id) || countedMocks().some((m) => m.id === r.id);
+  const bySub = new Map<string, number>();
+  for (const w of wrong) {
+    const q = B.q[qiOf(w.item.qid)];
+    const k = `${q[0]}:${q[4]}`;
+    bySub.set(k, (bySub.get(k) ?? 0) + 1);
   }
-  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed };
+  const weakRules = [...bySub.entries()]
+    .map(([k, errors], n) => ({ ...ruleName(k), errors, n }))
+    .sort((a, b) => b.errors - a.errors || (B.quota[b.chapter] ?? 0) - (B.quota[a.chapter] ?? 0) || a.n - b.n)
+    .slice(0, 3)
+    .map(({ n: _n, ...x }) => x);
+  const early = !derived().miles.find((m) => m.id === 'M4')?.done;
+  const mistakesSaved = mistakesSavedOf(r.qids, r.qids.map((_, i) => given[i] ?? null));
+  return {
+    id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, spread, weakRules, changed, counted, perDay: MOCKS_PER_DAY, early, mistakesSaved,
+  };
 }
 
 /** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57);
@@ -1670,11 +1955,13 @@ export async function resetAll(): Promise<void> {
   live.clear();
   prefsDoc = { id: 'me' };
   prefs = { ...DEFAULT_PREFS };
+  goalHoldMem = null;
   events = [];
   tests = [];
   sessions = [];
   stCache = null;
   derivedCache = null;
+  snapDay = '';
   try {
     localStorage.removeItem('vl.theme');
     localStorage.removeItem('vl.size');
@@ -1739,6 +2026,13 @@ export interface CheckResultView {
   /** Study days so far; before 5 the hours line is "a first guess" (D-05). */
   studyDays: number;
   minutes: number;
+  /** U-03: the goal of the first day: label it "first estimate". Always set by the facade. */
+  firstEstimate?: boolean;
+  /** U-03: false until a mock has passed: the no-date window has no earliest day (`from` equals `to`, "ready by about
+   *  {to}"). Always set by the facade. */
+  earliest?: boolean;
+  /** U-04: the one-line reason (see GoalStatus.reasonKey). Always set by the facade. */
+  reasonKey?: GoalReason | null;
   /** Goal sentence: no date → the ready window (YYYY-MM-DD); with a date → on track, tight or not reachable (D-49). */
   goal:
     | { kind: 'noDate'; from: string; to: string }
@@ -1750,6 +2044,25 @@ export interface CheckResultView {
 
 const CHECK_WEAK_MIN = 3;
 const CHECK_WEAK_WRONG = 2;
+/** U-11 (PO proposal, SME/UX to rule, D-71): a topic counts as weak only when at least this share of its answers is
+ *  wrong. */
+export const WEAK_SHARE = 1 / 3;
+
+/**
+ * U-11: the one ranking of topics, weakest first, for Result ("Likely weak so far") and Progress ("weakest first"): the
+ * share answered wrong, highest first; then the engine's chapter rank (its share of expected errors); then the exam
+ * weight. Topics with no answers go last.
+ */
+export function rankTopics<T extends { chapter: number; right: number; total: number }>(rows: T[], ranks: Record<number, number> = {}): T[] {
+  const wrongShare = (x: T) => (x.total ? (x.total - x.right) / x.total : -1);
+  return rows
+    .map((x, k) => ({ x, k }))
+    .sort((a, b) => wrongShare(b.x) - wrongShare(a.x) || (ranks[a.x.chapter] ?? 99) - (ranks[b.x.chapter] ?? 99) || (B.quota[b.x.chapter] ?? 0) - (B.quota[a.x.chapter] ?? 0) || a.k - b.k)
+    .map(({ x }) => x);
+}
+/** U-11: weak on the evidence so far: enough answers, at least 2 wrong and at least WEAK_SHARE of them wrong. */
+export const isWeak = (c: { right: number; total: number }): boolean =>
+  c.total >= CHECK_WEAK_MIN && c.total - c.right >= CHECK_WEAK_WRONG && (c.total - c.right) / c.total >= WEAK_SHARE - 1e-9;
 
 /** The smallest error count whose cumulative probability reaches q. */
 function quantile(d: number[], q: number): number {
@@ -1790,11 +2103,10 @@ function weakInCheck(): { chapter: number; right: number; total: number }[] {
     per.set(ch, c);
   }
   const { rank: ranks } = chapterRanks(need(eng).eb, engState(), clock());
-  return [...per.entries()]
-    .filter(([, c]) => c.total >= CHECK_WEAK_MIN && c.total - c.right >= CHECK_WEAK_WRONG)
-    .sort(([ca, a], [cb, b]) => (ranks[ca] ?? 99) - (ranks[cb] ?? 99) || a.right / a.total - b.right / b.total)
-    .slice(0, 3)
-    .map(([chapter, c]) => ({ chapter, ...c }));
+  return rankTopics(
+    [...per.entries()].filter(([, c]) => isWeak(c)).map(([chapter, c]) => ({ chapter, ...c })),
+    ranks,
+  ).slice(0, 3);
 }
 
 /** The first Result (UI-SPEC 5.4), from the latest check and the current model. */
@@ -1805,7 +2117,9 @@ export async function getCheckResult(): Promise<CheckResultView> {
 
   // E and the error band from the engine (D-04): mid = E rounded; lo/hi = 10th/90th percentile of the error count
   const d = derived();
-  const { E, hours: h, status } = d.goal;
+  // U-02, U-03: the verdict, E, hours and status are the ones Progress reads (goalVerdict), held for the day
+  const v = goalVerdict();
+  const { E, hours: h, status } = v;
   const dist = errorDist(E.pw, need(eng).eb.quota);
   const errors = { mid: Math.round(E.mid), lo: quantile(dist, 0.1), hi: quantile(dist, 0.9) };
   errors.lo = Math.min(errors.lo, errors.mid);
@@ -1815,7 +2129,7 @@ export async function getCheckResult(): Promise<CheckResultView> {
   hours.hi = Math.max(hours.hi, hours.lo + 1);
   const goal: CheckResultView['goal'] =
     status.kind === 'noDate'
-      ? { kind: 'noDate', from: status.lo, to: status.hi }
+      ? { kind: 'noDate', from: v.earliest ? status.lo : status.hi, to: status.hi }
       : status.kind === 'past'
         ? { kind: 'past' }
         : status.kind === 'onTrack'
@@ -1836,6 +2150,9 @@ export async function getCheckResult(): Promise<CheckResultView> {
     studyDays: engineStudyDays(d.st.days).length,
     minutes: prefs.minutes,
     goal,
+    firstEstimate: v.firstEstimate,
+    earliest: v.earliest,
+    reasonKey: status.kind === 'noDate' || status.kind === 'unreachable' ? (status.reason ?? null) : null,
   };
 }
 
@@ -1898,6 +2215,143 @@ export async function hideWhy(qid: string): Promise<void> {
   bump();
 }
 
+// ---------- one goal verdict (U-02, U-03, D-71) ----------
+
+/** The hours and E behind the goal, held for the day (U-03): computed at the first read of a day (and again when the
+ *  check state changes), then the same for every read that day, so answering more, or worse, never moves the verdict
+ *  within a day. After a failed mock the new day's hours are never below the held ones, so a failed mock never moves a
+ *  date earlier. */
+interface GoalHold {
+  key: string;
+  day: string;
+  hours: HoursRange;
+  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-74). */
+  E: ERange;
+  /** Stats' rule rows, held with E (D-78): rule key → [p, lo, hi] from subSkill. Older holds lack it. */
+  subs?: HeldSubs;
+}
+type HeldSubs = Record<string, [number, number, number]>;
+
+/** Every rule's chance right and range (subSkill), rounded, as Stats shows them under each topic (D-72, D-78). */
+function subsNow(st: EngineState): HeldSubs {
+  const eb = need(eng).eb;
+  const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+  const out: HeldSubs = {};
+  for (const key of eb.bySub.keys()) {
+    const k = subSkill(st.a, eb, key, st.opts);
+    out[key] = [r4(k.p), r4(k.lo), r4(k.hi)];
+  }
+  return out;
+}
+
+/** A copy of E that shares no arrays with the engine's, so a held value never moves with a later read. */
+function copyE(e: ERange): ERange {
+  const c: ERange = { ...e, pw: e.pw.slice() };
+  if (e.pwLo) c.pwLo = e.pwLo.slice();
+  if (e.pwHi) c.pwHi = e.pwHi.slice();
+  return c;
+}
+let goalHoldMem: GoalHold | null = null;
+
+function readHold(): GoalHold | null {
+  const h = (goalHoldMem ?? prefsDoc.goalHold) as GoalHold | null | undefined;
+  return h && typeof h === 'object' && typeof h.key === 'string' && h.hours && h.E && Array.isArray(h.E.pw) && typeof h.E.pass === 'number' ? h : null;
+}
+
+/** A handed-in mock with more than MOCK_MAX_ERRORS errors on or after `day`. */
+function failedMockSince(day: string): boolean {
+  return handedInMocks().some((m) => m.day >= day && m.errors > MOCK_MAX_ERRORS);
+}
+/** At least one handed-in mock passed (3 errors or fewer). */
+function anyMockPassed(): boolean {
+  return handedInMocks().some((m) => m.errors <= MOCK_MAX_ERRORS);
+}
+
+export interface GoalVerdict {
+  status: GoalStatusEngine;
+  hours: HoursRange;
+  E: ERange;
+  /** The rule values held with E (D-78); null before the check, when Stats reads them live. */
+  subs: HeldSubs | null;
+  effective: number;
+  paceLow: number;
+  /** U-03: the first day the learner answers (the day of the check): label the goal "first estimate". */
+  firstEstimate: boolean;
+  /** U-03: no mock passed yet: the no-date window gives its end only ("ready by about …"), never an earliest day that
+   *  could come before a date later shown as tight. */
+  earliest: boolean;
+}
+
+/**
+ * The one goal verdict (U-02): Result, Progress, Today and the goal card all read this, with the same inputs (the held
+ * hours and E of the day, the effective minutes and the settings). The check day and mocks count toward study days the
+ * same way everywhere (engineStudyDays over the engine's days).
+ */
+function goalVerdict(): GoalVerdict {
+  const d = derived();
+  const live = d.goal;
+  const c = clock();
+  const today = dayOf(c.now, c);
+  let hours = live.hours;
+  let E = copyE(live.E);
+  let subs: HeldSubs | null = null;
+  if (prefs.checkState !== 'none') {
+    const key = `${today}|${prefs.checkState}`;
+    const old = readHold();
+    if (old && old.key === key) {
+      hours = old.hours;
+      E = copyE(old.E);
+      // a hold stored before D-78 has no rule values: they are held from this read on
+      if (!old.subs || typeof old.subs !== 'object') {
+        goalHoldMem = { ...old, subs: subsNow(d.st) };
+        if (store) void store.savePrefs({ goalHold: goalHoldMem }).catch(() => undefined);
+      } else if (goalHoldMem !== old) goalHoldMem = old;
+      subs = (goalHoldMem as GoalHold).subs as HeldSubs;
+    } else {
+      subs = subsNow(d.st);
+      if (old && old.day < today && failedMockSince(old.day)) {
+        hours = { lo: Math.max(hours.lo, old.hours.lo), mid: Math.max(hours.mid, old.hours.mid), hi: Math.max(hours.hi, old.hours.hi), firstGuess: hours.firstGuess };
+        if (old.E.mid > E.mid) {
+          E = copyE(old.E);
+          if (old.subs && typeof old.subs === 'object') subs = old.subs;
+        }
+      }
+      goalHoldMem = { key, day: today, hours, E, subs };
+      const row = goalHoldMem;
+      // stored so a reload the same day reads the same verdict; a failed write only loses the hold, never the answers
+      if (store)
+        void store.savePrefs({ goalHold: row }).then(
+          () => {
+            if (goalHoldMem === row) prefsDoc = { ...prefsDoc, goalHold: row };
+          },
+          () => undefined,
+        );
+    }
+  }
+  // the day's snapshot is the E shown today, held or (before the check) live (D-72, D-78)
+  if (prefs.checkState !== 'none') keepSnapshot(today, d.st, E, d.open);
+  const status = planGoal({ today, examDate: prefs.examDate, minutes: prefs.minutes, effective: live.effective, paceLow: live.paceLow, hours });
+  const active = Object.keys(d.st.days);
+  return {
+    status, hours, E, subs, effective: live.effective, paceLow: live.paceLow,
+    firstEstimate: active.length > 0 && active.every((x) => x >= today),
+    earliest: anyMockPassed(),
+  };
+}
+
+/** The milestones over the held E of the day (D-78): Progress' stops, their numbers and "Book the exam" read the same
+ *  E as Result, Today and Stats, so a bad block never moves them within a day. Before the check: the live ones. */
+let heldMilesCache: { key: string; d: Derived; E: ERange; miles: Mile[] } | null = null;
+function heldMiles(): Mile[] {
+  const d = derived();
+  if (prefs.checkState === 'none') return d.miles;
+  const v = goalVerdict();
+  const key = `${d.key}|${v.E.mid}|${v.E.hi}`;
+  if (heldMilesCache && heldMilesCache.key === key && heldMilesCache.d === d) return heldMilesCache.miles;
+  heldMilesCache = { key, d, E: v.E, miles: milestones(d.st, v.E, d.open) };
+  return heldMilesCache.miles;
+}
+
 // ---------- review screens: Mistakes, Words, Progress (added for UI-SPEC 5.9 / 5.10 / 5.11) ----------
 
 /** Goal status for Progress (and the goal warning card). Dates are YYYY-MM-DD. */
@@ -1924,6 +2378,13 @@ export interface GoalStatus {
   studied: number | null;
   /** tight / behind, and "Keep my plan" chosen under 7 days ago with the gap not grown by 10 minutes a day or more. */
   kept: boolean;
+  /** U-03: the goal of the first day (the check day): label it "first estimate". Always set by the facade. */
+  firstEstimate?: boolean;
+  /** U-03: false until a mock has passed: the window gives its end only (lo is set to hi). Always set by the facade. */
+  earliest?: boolean;
+  /** U-04: why the date is not on track, or the window ends late, for a one-line reason; null when the hours alone
+   *  explain it. Always set by the facade. */
+  reasonKey?: GoalReason | null;
 }
 
 interface GoalKept {
@@ -1934,7 +2395,7 @@ interface GoalKept {
 /** The goal from the engine (TECH-DESIGN-BE 4.6, D-05, D-09), in the screens' terms. */
 function reviewGoal(): GoalStatus & { gap: number } {
   const d = derived();
-  const g = d.goal;
+  const g = goalVerdict();
   const c = clock();
   const today = dayOf(c.now, c);
   const base = {
@@ -1950,29 +2411,36 @@ function reviewGoal(): GoalStatus & { gap: number } {
     startsToday: false,
     kept: false,
     gap: 0,
+    firstEstimate: g.firstEstimate,
+    earliest: g.earliest,
+    reasonKey: null as GoalReason | null,
   };
   // D-09: after 5 study days the effective minutes (lower of the setting and the 14-day mean) drive the goal
   if (engineStudyDays(d.st.days).length >= 5 && g.effective < prefs.minutes) base.studied = Math.max(1, Math.round(g.effective));
   // "Book the exam" reached (D-05)
-  if (d.miles.find((x) => x.id === 'M5')?.done) return { ...base, kind: 'ready' };
+  if (heldMiles().find((x) => x.id === 'M5')?.done) return { ...base, kind: 'ready' };
   // the ready window at the current pace, as with no date
-  const win = planGoal({ today, examDate: null, minutes: prefs.minutes, effective: g.effective, hours: g.hours });
+  const win = planGoal({ today, examDate: null, minutes: prefs.minutes, effective: g.effective, paceLow: g.paceLow, hours: g.hours });
   if (win.kind === 'noDate') {
-    base.lo = win.lo;
+    // U-03: no earliest day before a mock has passed: the window gives its end only
+    base.lo = g.earliest ? win.lo : win.hi;
     base.hi = win.hi;
-    base.startsToday = win.lo <= today;
+    base.startsToday = base.lo <= today;
+    if (!prefs.examDate) base.reasonKey = win.reason ?? null;
   }
   if (!prefs.examDate) return base;
   const left = daysBetween(today, prefs.examDate);
   if (left <= 0 || g.status.kind === 'past') return { ...base, kind: 'past' };
   const st = g.status;
   if (st.kind !== 'unreachable') return { ...base, kind: 'onTrack' };
-  // one calculation for the card and the gap: the on-track test of planGoal (top of the range, far-date margin)
-  const needed = Math.ceil((g.hours.hi * 60 * farMargin(left)) / left / 5) * 5;
+  // one calculation for the card and the gap (U-02): the on-track test of planGoal (top of the range, far-date margin,
+  // the lower bound of the pace), as goals.minutesToAdd
+  const needed = st.effective + (minutesToAdd({ today, examDate: prefs.examDate, minutes: prefs.minutes, effective: g.effective, paceLow: g.paceLow, hours: g.hours }, left) ?? 0);
   const gap = Math.max(0, needed - prefs.minutes);
   const kept = prefsDoc.goalKept as GoalKept | undefined;
   return {
     ...base,
+    reasonKey: st.reason ?? null,
     kind: st.state === 'tight' ? 'tight' : 'behind',
     needMinutes: st.addMinutes !== undefined ? st.effective + st.addMinutes : null,
     moveTo: st.moveTo,
@@ -2147,6 +2615,21 @@ export function getTimedOutMock(): { id: string; day: string } | null {
   return best ? { id: best.id, day: best.day } : null;
 }
 
+/**
+ * U-07: the mock that is running now, for the "Mock in progress" card on Today and Esercizi: seconds left on its clock
+ * and when it started (ms since epoch). The clock keeps running while the app is closed (the exam rule), so the time
+ * left is counted from the deadline, not from the time spent in the app. Null with no open mock, or when its time is
+ * up (the Mock screen then hands it in or reports the timeout).
+ */
+export function mockInProgress(now: number = Date.now()): { id: string; remainingSec: number; startedAt: number } | null {
+  const l = findOpen((x) => x.row.kind === 'mock');
+  if (!l) return null;
+  const deadline = l.row.deadline ?? l.row.start + MOCK_MS;
+  const remainingSec = Math.ceil((deadline - now) / 1000);
+  if (remainingSec <= 0) return null;
+  return { id: l.row.id, remainingSec: Math.min(remainingSec, MOCK_MS / 1000), startedAt: l.row.start };
+}
+
 // ---------- the platform seam (S0, D-53): what src/platform/updater.ts needs from the app ----------
 
 /** Resolves once the app has loaded its store. Never rejects; it stays pending if init() fails. */
@@ -2163,6 +2646,14 @@ export function kvGet(key: string): unknown {
 export async function kvSet(key: string, value: unknown): Promise<void> {
   prefsDoc = await need(store).savePrefs({ [key]: value });
   bump();
+}
+
+/** U-08: store the first-run hint index after a hint is closed (0 to HINT_STEPS); at HINT_STEPS hintsSeen is set too.
+ *  `0` restarts the tour ("Show the hints again"). Returns the stored index. */
+export async function saveHintStep(n: number): Promise<number> {
+  const k = Number.isFinite(n) ? Math.max(0, Math.min(HINT_STEPS, Math.floor(n))) : 0;
+  await api.prefs.set(k >= HINT_STEPS ? { hintStep: k, hintsSeen: true } : k === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: k });
+  return k;
 }
 
 /** The local day (YYYY-MM-DD) the app counts in, and whole days from a to b. */
@@ -2236,10 +2727,17 @@ async function storageMayBeCleared(): Promise<boolean> {
   }
 }
 
-/** Days since the last study day before `today` (0 when there is none). */
+/** The last day before `today` with any answer, or null (U-10). Any answer counts, not only a study day of a minute
+ *  or more: a learner who answered quickly is not idle, and one whose earlier days were all short (a fast check, a
+ *  few answers) still gets "Welcome back" after a long break. */
+function lastActiveBefore(today: string): string | null {
+  let last: string | null = null;
+  for (const d of Object.keys(engState().days)) if (d < today && (!last || d > last)) last = d;
+  return last;
+}
+/** Days since the last day with answers before `today` (0 when there is none). */
 function idleBefore(today: string): number {
-  const before = engineStudyDays(engState().days).filter((d) => d < today);
-  const last = before[before.length - 1];
+  const last = lastActiveBefore(today);
   return last ? daysBetween(last, today) : 0;
 }
 
@@ -2249,8 +2747,8 @@ export async function getTodayExtras(): Promise<TodayExtras> {
   const days = engineStudyDays(engState().days);
   const studyDays = days.length;
   const before = days.filter((d) => d < today);
-  const last = before[before.length - 1];
-  const welcomeBack = !!last && daysBetween(last, today) >= IDLE_WELCOME_DAYS;
+  // U-10: idle days are days with no answer at all, the same test as the plan's order after a break
+  const welcomeBack = idleBefore(today) >= IDLE_WELCOME_DAYS;
   const goal = await getGoalStatus();
   const doc = noticeDoc();
 
@@ -2290,4 +2788,34 @@ export async function dismissTodayNotice(kind: TodayNotice): Promise<void> {
 /** Record that a copy was saved today (the backup card then comes back monthly). Settings may call it too. */
 export async function markBackupSaved(): Promise<void> {
   await saveNoticeDoc({ lastBackup: dayAt() });
+}
+
+// ---------- Stats (D-72): what src/app/stats.ts reads; no other screen uses it ----------
+
+/** The facade state behind the Stats page, read-only: the engine state and bank, E of the day, the answer log, the
+ *  mocks and the engine's guesses before each answer. E is the held value of the day (D-71), the same one Result,
+ *  Progress and Today read, with its pass and per-chapter ranges (D-74). */
+export function statsSource() {
+  const d = derived();
+  const e = need(eng);
+  const v = goalVerdict();
+  return {
+    eb: e.eb,
+    st: d.st,
+    E: v.E,
+    /** The rule values held with E (D-78); null before the check (live). */
+    subs: v.subs,
+    open: d.open,
+    events: events as readonly EventRow[],
+    mocks: handedInMocks(),
+    counted: countedMocks().map((m) => ({ ...m, missedSubs: (tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined) ?? [] })),
+    snapshots: prefsDoc.statsDaily,
+    preds: preds as readonly { p: number; ok: boolean }[],
+    predN,
+    prefs,
+    day: dayAt(),
+    dayAt,
+    ruleName,
+    topicName,
+  };
 }

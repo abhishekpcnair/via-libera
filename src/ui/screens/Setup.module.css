@@ -40,7 +40,21 @@
 }
 
 .minutes {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* the one button stays in view: it sticks to the bottom of the window when the cards are taller than the window */
+.submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--s-3) 0;
+  background: var(--ground);
+}
+
+/* a control that takes focus is scrolled clear of the sticky bar, so its focus ring is never under it (WCAG 2.4.11) */
+:global(html):has(.submit) {
+  scroll-padding-bottom: calc(var(--tap) + 2 * var(--s-3) + var(--s-2));
 }
 
 /* short layout: both cards and the button fit in 640px with the date lists open */
@@ -91,15 +105,17 @@
   accent-color: var(--ink);
 }
 
-/* four in a row: tighter, so the chosen (bold) one stays on one line at the largest text */
+/* five in a row: tighter, so the chosen (bold) one stays on one line at the largest text */
 .minutes .option {
   gap: var(--s-2);
   padding: var(--s-2);
 }
 
-.option:focus-within {
+/* keyboard focus: a ring outside the tile with a clear gap, so it never reads as the chosen tile's inner ink border.
+   Only for keyboard focus (:focus-visible), so a click shows the chosen state alone */
+.option:has(.radio:focus-visible) {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
 .radio:focus-visible {
@@ -121,7 +137,27 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* two in a row: three would break "30 minuti" over two lines at 390px */
   .minutes {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  /* a phone: compact cards, so both questions and the button fit in 844px with less scrolling */
+  .group {
+    padding: var(--s-4);
+    gap: var(--s-3);
+  }
+
+  .options {
+    gap: var(--s-2);
+  }
+}
+
+/* "Back" in first run (D-73): navigation, not help, so ink and underlined like "Back to Settings" (D-47, D-52) */
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: underline;
 }

@@ -36,6 +36,7 @@ const m = vi.hoisted(() => ({
   startMockReview: vi.fn(),
   getWordHelp: vi.fn(),
   setWordSaved: vi.fn(),
+  mockInProgress: vi.fn(),
 }));
 
 vi.mock('../../src/app/api', () => ({
@@ -46,6 +47,7 @@ vi.mock('../../src/app/api', () => ({
     startSession: m.startSession,
     answer: m.answer,
     finishSession: m.finishSession,
+    getProgress: () => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 }),
     prefs: { get: m.prefsGet, set: m.prefsSet },
   },
   ISSUES_URL: 'https://github.com/example/via-libera/issues',
@@ -69,6 +71,15 @@ vi.mock('../../src/app/api', () => ({
   startErrorReview: vi.fn(),
   getWordHelp: m.getWordHelp,
   setWordSaved: m.setWordSaved,
+  mockInProgress: m.mockInProgress,
+  HINT_STEPS: 3,
+  // the facade's U-08 helper over the mocked prefs: the object prefsGet returns is updated, as the real store is
+  saveHintStep: async (n: number) => {
+    const patch = n >= 3 ? { hintStep: n, hintsSeen: true } : n === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: n };
+    Object.assign(m.prefsGet() as object, patch);
+    await m.prefsSet(patch);
+    return n;
+  },
   wordUnits: (text: string) =>
     text.split(/(\s+)/).map((t) => ({ t, key: /\p{L}/u.test(t) ? t.toLowerCase() : null, mark: t === 'sempre' })),
 }));
@@ -163,6 +174,7 @@ beforeEach(() => {
   m.markBackupSaved.mockResolvedValue(undefined);
   m.keepGoalPlan.mockResolvedValue(undefined);
   m.figuresReady.mockResolvedValue(undefined);
+  m.mockInProgress.mockReturnValue(null);
   sessionStorage.clear();
   localStorage.clear();
   resetHintsForTest();
@@ -192,7 +204,7 @@ describe('Today', () => {
     expect(items).toHaveLength(3);
     expect(items[1]?.getAttribute('aria-current')).toBe('step');
     expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'Practice: Right of way (Precedenza e incroci)' })).toBeTruthy();
-    expect(screen.getByText('This costs you the most errors. About 2 questions in the exam.')).toBeTruthy();
+    expect(screen.getByText('This costs you the most errors. The exam has about 2 statements on this topic.')).toBeTruthy();
     expect(screen.getByText('10 statements, about 4 minutes')).toBeTruthy();
     expect(within(items[0] as HTMLElement).getByText('Done')).toBeTruthy();
     expect(within(items[2] as HTMLElement).getByText('Later')).toBeTruthy();
@@ -303,7 +315,94 @@ describe('Today', () => {
     expect(screen.getByText('The Progress tab shows how close you are to the exam.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
-    expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
+    expect(m.prefsSet).toHaveBeenCalledWith({ hintStep: 3, hintsSeen: true });
+  });
+
+  it('"Got it" moves focus to the next hint, then to the open stop\'s Start; the index is stored each time (U-08)', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 0 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(
+      <>
+        <Today />
+        <FirstRunHint at="progress" />
+      </>,
+    );
+    await flush();
+    const frame = () => act(async () => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(m.prefsSet).toHaveBeenCalledWith({ hintStep: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start' }));
+  });
+
+  it('a stored hint index resumes the tour at the next hint after a reload (U-08)', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 1 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    expect(screen.queryByText('This is your next step. Do the steps in order.')).toBeNull();
+    expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
+  });
+
+  it('on a phone the third hint sits inline on Today, not under the tab, so it does not cover the heading', async () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width: 719px'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 2 });
+      m.getToday.mockResolvedValue(todayView([step({})]));
+      render(
+        <>
+          <Today />
+          <div data-testid="tab">
+            <FirstRunHint at="progress" />
+          </div>
+        </>,
+      );
+      await flush();
+      expect(screen.getAllByText('The Progress tab shows how close you are to the exam.')).toHaveLength(1);
+      expect(within(screen.getByTestId('tab')).queryByRole('complementary')).toBeNull();
+      expect(screen.getByRole('main').contains(screen.getByRole('complementary', { name: 'Hint' }))).toBe(true);
+    } finally {
+      window.matchMedia = mm;
+    }
+  });
+
+  it('a mock in progress: a card with the time left and "Continue the mock"; the step\'s button is outlined (U-07)', async () => {
+    m.mockInProgress.mockReturnValue({ id: 'm1', remainingSec: 754, startedAt: 1 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    const card = screen.getByTestId('mock-open');
+    expect(card.textContent).toContain('Mock in progress, time left 12:34');
+    fireEvent.click(within(card).getByRole('button', { name: 'Continue the mock' }));
+    expect(location.hash).toBe('#/mock');
+    expect(screen.getByRole('button', { name: 'Start' }).className).not.toMatch(/filled/);
+  });
+
+  it('the goal card on Today gives the one-line reason under its sentence (U-04)', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(
+      extras({ notice: 'goal', goal: goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 60, moveTo: '2027-04-02', reasonKey: 'gaps' }) }),
+    );
+    render(<Today />);
+    await flush();
+    const card = screen.getByTestId('notice-goal');
+    expect(within(card).getByText('There were days without study: the estimate uses the pace you really keep.')).toBeTruthy();
+    expect(card.querySelectorAll('[data-goal-state]')).toHaveLength(1);
+  });
+
+  it('after a mock done today: one quiet line about its mistakes', async () => {
+    m.getToday.mockResolvedValue(todayView([step({ id: 'mk', kind: 'mock', reason: 'mock', topic: null, size: 30, state: 'done' }), step({ id: 's2' })]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Mock done today. Its mistakes are saved in Mistakes for review.')).toBeTruthy();
   });
 
   it('holds the hints while the check has not reached a Result, and says why the check comes first (D-47)', async () => {
@@ -353,7 +452,7 @@ describe('Today', () => {
     m.getToday.mockResolvedValue(todayView([step({})], { checkToday: true }));
     render(<Today />);
     await flush();
-    expect(screen.getByText('The check counts toward today.')).toBeTruthy();
+    expect(screen.getByText('You already studied today with the check: these steps are extra.')).toBeTruthy();
   });
 
   it('speaks natural Italian', async () => {
@@ -400,7 +499,7 @@ describe('Today', () => {
     fireEvent.click(within(card).getByRole('button', { name: /^Ask to move your exam to about/ }));
     await flush();
     expect(m.prefsSet).toHaveBeenCalledWith({ examDate: '2027-04-02' });
-    expect(within(card).getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    expect(within(card).getByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.')).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'Keep my plan' }));
     await flush();
     expect(m.keepGoalPlan).toHaveBeenCalledTimes(1);
@@ -424,7 +523,7 @@ describe('Today', () => {
         within(card).getByText(
           lang === 'en'
             ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`,
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti.`,
         ),
       ).toBeTruthy();
       expect(card.textContent).not.toMatch(/will not be ready|non sarai pronto/);
@@ -662,7 +761,7 @@ describe('Session (practice)', () => {
     await flush();
     const card = document.querySelector('[data-same-rule]') as HTMLElement;
     expect(card).toBeTruthy();
-    expect(within(card).getByText('True, on the same rule')).toBeTruthy();
+    expect(within(card).getByText('Another statement on the same rule')).toBeTruthy();
     expect(within(card).getByText('Con il giallo ci si deve fermare.').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('VERO').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('On amber you must stop.').getAttribute('lang')).toBe('en');
@@ -732,12 +831,36 @@ describe('Session (practice)', () => {
     await flush();
     expect(m.finishSession).toHaveBeenCalledWith('p1', 'done');
     expect(screen.getByText('3 done, 2 correct')).toBeTruthy();
+    // where the wrong one went (G1 U-09): a line and a link, not a second button
+    expect(screen.getByTestId('end-saved').textContent).toBe('Your mistake is in Mistakes: you review it over the next few days. Open Mistakes');
+    expect(screen.getByRole('link', { name: 'Open Mistakes' }).getAttribute('href')).toBe('#/mistakes');
     const back = screen.getByRole('button', { name: 'Back to today' });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(document.activeElement).toBe(back);
     expect(sessionStorage.getItem('vl.session')).toBeNull();
     fireEvent.click(back);
     expect(location.hash).toBe('#/today');
+  });
+
+  it('the session bar gives the reason on the first statement, then only the topic (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ reason: 'share', topic: 'Right of way (Precedenza)', weight: 3 }));
+    m.answer.mockReturnValue(answerResult(true, true));
+    render(<Session />);
+    await flush();
+    const bar = () => document.querySelector('[data-session-bar] p')?.textContent ?? '';
+    expect(bar()).toMatch(/^1 of 3Right of way: /);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await flush();
+    expect(bar()).toBe('2 of 3Right of way');
+  });
+
+  it('a words review names itself in the session bar (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ stepId: 'review-words', reason: null }));
+    render(<Session />);
+    await flush();
+    expect(document.querySelector('[data-session-bar] p')?.textContent).toBe('1 of 3Word review');
   });
 
   it('Next goes to the next statement and moves focus to it', async () => {
@@ -784,8 +907,8 @@ describe('Session (practice)', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
-    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the version of the explanations, the language and the app version.')).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub' }));
+    expect(within(sheet).getByText('The GitHub page already holds the question number, the version of the explanations, the language and the app version. Nothing is sent until you post it yourself.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Report the mistake (needs a free GitHub account)' }));
     expect(m.openExternal).toHaveBeenCalledTimes(1);
     const url = String(m.openExternal.mock.calls[0]?.[0]);
     expect(url.startsWith('https://github.com/example/via-libera/issues/new?')).toBe(true);
@@ -820,7 +943,9 @@ describe('Session: words, sheets and Esc', () => {
     expect(screen.getByRole('button', { name: 'sempre' }).hasAttribute('data-mark')).toBe(true);
     expect(screen.getByRole('button', { name: 'casco' }).hasAttribute('data-mark')).toBe(false);
     // the whole statement is one tab stop; the arrows move inside it
-    const words = ['Il', 'casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
+    // a function word ("Il") is plain text: nothing to keep (w6 G4); every other word is tappable
+    expect(screen.queryByRole('button', { name: 'Il' })).toBeNull();
+    const words = ['casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
     expect(words.filter((w) => w.tabIndex === 0)).toHaveLength(1);
     fireEvent.keyDown(words[0]!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(words[1]);
@@ -859,6 +984,30 @@ describe('Session: words, sheets and Esc', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it('the word sheet opens on the word, scrolled to the top, and announces add and remove (w6 G4)', async () => {
+    m.getWordHelp.mockResolvedValue({ word: 'casco', meaning: 'helmet', trap: null, saved: false });
+    m.setWordSaved.mockResolvedValue(undefined);
+    render(<LiveRegion />);
+    await start();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'casco' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'casco' });
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'casco' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add to my words' }));
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe('“casco” added to your words.'));
+  });
+
+  it('V and F answer while focus is on the statement text (D-b)', async () => {
+    await start();
+    const text = screen.getByText('Il casco va sempre allacciato');
+    text.focus();
+    fireEvent.keyDown(text, { key: 'f' });
+    await flush();
+    expect(m.answer).toHaveBeenCalledWith(expect.objectContaining({ choice: 'F' }));
+  });
+
   it('Esc with the lightbox or the report sheet open does not open Pause', async () => {
     await start();
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge the figure' }));
@@ -872,6 +1021,10 @@ describe('Session: words, sheets and Esc', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1);
     open().forEach((d) => (d as HTMLDialogElement).close());
+    // the Esc that has just closed a dialog does not go on to open Pause (w6 G4)
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(open()).toHaveLength(0);
+    await act(() => new Promise((r) => setTimeout(r, 450)));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1); // nothing open: Esc is Pause
     expect(open()[0]?.getAttribute('aria-labelledby')).toBe('session-sheet-title');
@@ -888,9 +1041,12 @@ function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
     answered: 30,
     errors: 1,
     passed: true,
-    wrong: [{ item, choice: 'F', answerTrue: true, why: null }],
+    wrong: [{ item, choice: 'F', answerTrue: true, why: null, topic: 'Right of way (Precedenza e incroci)' }],
     weakest: { chapter: 4, name: 'Right of way (Precedenza e incroci)', errors: 1 },
+    weakRules: [],
     changed: { n: 0, rightToWrong: 0 },
+    counted: true,
+    perDay: 2,
     ...over,
   };
 }

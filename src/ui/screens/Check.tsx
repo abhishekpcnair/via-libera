@@ -2,9 +2,10 @@
 // - "Begin" never waits for the offline cache: the figures load from the network until it is full. Under it a bar
 //   shows how many files are saved for use without internet, and a plain line if saving is slow or has failed.
 // - A tap holds the pressed state for 150ms, then the next statement; focus moves to the new statement.
-// - "Change my last answer" goes one step back, once.
+// - "Change my last answer" goes one step back, once, also right after a resume; a line says which answer is changed.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
 // - An open check resumes at the next unanswered statement, without the intro.
+// - Before "Begin" only, "Back" opens Setup with the stored values (D-73); once begun the check is open and it is gone.
 // - A figure that fails to load: the statement is swapped for another one; nothing is recorded. The answers wait
 //   until the figure has loaded (at most FIG_WAIT_MS), so no answer is given to a figure that never showed.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +14,7 @@ import { RoadStrip } from '../../app/AppShell';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -21,6 +22,7 @@ import { Lightbox } from '../shared/Lightbox';
 import { OfflineProgress } from '../shared/OfflineProgress';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
+import { noteCheckScore } from './Result';
 import { useDelayed } from './useDelayed';
 import styles from './Check.module.css';
 
@@ -39,6 +41,13 @@ const firstOpen = (answers: (Choice | null)[], from = 0): number => {
   return -1;
 };
 
+/** On resume, the last answer is the answered statement just before the one shown (else the latest answered). */
+export const lastAnswered = (answers: (Choice | null)[], at: number): number | null => {
+  for (let i = at - 1; i >= 0; i--) if (answers[i] !== null) return i;
+  for (let i = answers.length - 1; i > at; i--) if (answers[i] !== null) return i;
+  return null;
+};
+
 export function Check() {
   const { t } = useT();
   const [phase, setPhase] = useState<Phase>(() => {
@@ -47,7 +56,8 @@ export function Check() {
   });
   const [index, setIndex] = useState(() => (phase.name === 'run' ? Math.max(0, firstOpen(phase.s.answers)) : 0));
   const [held, setHeld] = useState<Choice | null>(null);
-  const [last, setLast] = useState<number | null>(null);
+  // a resumed check keeps "Change my last answer" for the answer given before the break
+  const [last, setLast] = useState<number | null>(() => (phase.name === 'run' ? lastAnswered(phase.s.answers, index) : null));
   const [backUsed, setBackUsed] = useState(false);
   const [big, setBig] = useState<string | null>(null);
   const shownAt = useRef(0);
@@ -97,7 +107,9 @@ export function Check() {
   const finish = async (s: SessionView) => {
     setPhase({ name: 'finishing' });
     try {
-      await api.finishSession(s.id, 'done');
+      const sum = await api.finishSession(s.id, 'done');
+      // the Result says the check's own count ("12 errors out of 60"); "I don't know" counts, as a blank at the exam
+      noteCheckScore({ wrong: Math.max(0, sum.answered - sum.correct), total: sum.answered });
       go('/result');
     } catch (e) {
       fail(e, true);
@@ -172,6 +184,13 @@ export function Check() {
       <>
         <RoadStrip />
         <Page title="screen.check">
+          {phase.name === 'intro' && api.prefs.get().checkState === 'none' && (
+            <p>
+              <a className={styles.back} href="#/setup">
+                {t('nav.back')}
+              </a>
+            </p>
+          )}
           {showSkeleton ? (
             <div className={styles.skeleton} aria-hidden="true" />
           ) : (
@@ -203,6 +222,8 @@ export function Check() {
   const answered = run.answers.filter((a) => a !== null).length;
   const chosen = held ?? run.answers[index] ?? null;
   const canBack = last !== null && !backUsed && last !== index && !held;
+  // back on the last answer: say which one is being changed
+  const changing = backUsed && last === index && !held;
 
   return (
     <>
@@ -216,7 +237,17 @@ export function Check() {
       />
       <Page title="screen.check" session>
         {item && (
-          <div className={styles.stage}>
+          <div
+            className={styles.stage}
+            onKeyDown={(e) => {
+              // V / F / N on the statement text, where focus lands on each new statement (D-70), as in Practice and Mock
+              if (held !== null || e.target !== statementRef.current) return;
+              const c = answerKey(e, 'check', api.prefs.get().keys);
+              if (!c) return;
+              e.preventDefault();
+              onAnswer(c);
+            }}
+          >
             <p className="sr-only" aria-live="off">
               {t('session.progress', { n: index + 1, total: run.items.length })}
             </p>
@@ -236,6 +267,7 @@ export function Check() {
                   {t('answer.changeLast')}
                 </Button>
               )}
+              {changing && <p className={styles.changing}>{t('first-run.check.changing', { n: index + 1 })}</p>}
             </div>
           </div>
         )}

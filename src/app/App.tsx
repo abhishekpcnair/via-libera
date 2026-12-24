@@ -1,5 +1,5 @@
 // Root: boot (store, content, window lock), first-run guards (D-03), shell and screen switch.
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/t';
 import { About } from '../ui/screens/About';
 import { Check } from '../ui/screens/Check';
@@ -27,17 +27,21 @@ import { AppShell, RoadStrip } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 import { type RouteName, go, useRoute } from './router';
 
+/** Stats is its own chunk (D-72): read now and then, so it is not in the first load. */
+const Stats = lazy(() => import('../ui/screens/Stats').then((m) => ({ default: m.Stats })));
+
 type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } | { state: 'error'; detail: string };
 
 /** Routes that replace the top bar with the session bar. */
 const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock', 'revision']);
 
-/** Where the first-run rules send the learner, or null when the route is allowed (D-03). */
+/** Where the first-run rules send the learner, or null when the route is allowed (D-03). Until the check starts the
+ *  learner can go back to the language and to Setup (D-73). */
 export function guard(route: RouteName, p: Prefs): RouteName | null {
   if (!p.lang) return route === 'welcome' ? null : 'welcome';
   if (p.checkState === 'none') {
-    if (!p.setupDone) return route === 'setup' || route === 'check' ? null : 'setup';
-    return route === 'check' || route === 'setup' ? null : 'check';
+    if (route === 'welcome' || route === 'setup' || route === 'check') return null;
+    return p.setupDone ? 'check' : 'setup';
   }
   if (route === 'welcome' || route === 'setup') return 'today';
   return null;
@@ -67,6 +71,12 @@ function Screen({ name }: { name: RouteName }) {
       return <Words />;
     case 'progress':
       return <Progress />;
+    case 'stats':
+      return (
+        <Suspense fallback={null}>
+          <Stats />
+        </Suspense>
+      );
     case 'settings':
       return <Settings />;
     case 'about':

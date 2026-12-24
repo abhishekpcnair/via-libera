@@ -1,5 +1,6 @@
 // Typed translations (TECH-DESIGN-FE section 6). en.json is the source of the key type:
-// a missing or misspelt key fails tsc. Plurals: `x_one` / `x_other`, called as t('x', { count }).
+// a missing or misspelt key fails tsc. Plurals: `x_one` / `x_other`, called as t('x', { count }); a word that
+// follows another number in the same string: "{min} {min|minuto|minuti}".
 import { useMemo, useSyncExternalStore } from 'react';
 import en from './en.json';
 import it from './it.json';
@@ -76,9 +77,17 @@ export function itDateWithArticle(article: ItArticle, date: string): string {
   return (/^(8|11)(?![\d°])/.test(date) ? elided : plain) + date;
 }
 
+/** A word form chosen by a named number: "{min|minuto|minuti}" gives "minuto" when params.min is 1, else "minuti". */
+const PLURAL_WORD = /\{(\w+)\|([^{}|]*)\|([^{}|]*)\}/g;
+
 // A placeholder may carry an article for Italian dates: "{date:il}", "{lo:del}", "{hi:dal}" (see itDateWithArticle).
+// A word may follow any number in params: "circa {min} {min|minuto|minuti}" (see PLURAL_WORD).
 function fill(s: string, params: Params | undefined, l: Lang): string {
   if (!params) return s;
+  s = s.replace(PLURAL_WORD, (m, name: string, one: string, other: string) => {
+    const v = params[name];
+    return typeof v === 'number' ? (plural(l, v) === 'one' ? one : other) : m;
+  });
   return s.replace(/\{(\w+)(?::(il|del|dal))?\}/g, (m, name: string, article: ItArticle | undefined) => {
     const v = params[name];
     if (v === undefined) return m;

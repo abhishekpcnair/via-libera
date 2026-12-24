@@ -38,7 +38,7 @@ vi.mock('../../src/app/api', () => ({
 vi.mock('../../src/ui/screens/Session', () => ({ showSession: h.showSession }));
 
 import { fmtDate, setLang } from '../../src/i18n/t';
-import { Mistakes, MISTAKES_PAGE } from '../../src/ui/screens/Mistakes';
+import { Mistakes, MISTAKES_PAGE, TOPIC_ROWS } from '../../src/ui/screens/Mistakes';
 import { Progress } from '../../src/ui/screens/Progress';
 import { Words } from '../../src/ui/screens/Words';
 
@@ -78,13 +78,20 @@ const goal = (over: Partial<GoalStatus> = {}): GoalStatus => ({
 
 const progress = (over: Partial<ProgressView> = {}): ProgressView => ({
   stops: [
-    { id: 'M0', state: 'done', progress: 1 },
-    { id: 'M1', state: 'now', progress: 0.4 },
-    { id: 'M2', state: 'later', progress: 0.2 },
-    { id: 'M3', state: 'later', progress: 0 },
-    { id: 'M4', state: 'later', progress: 0 },
-    { id: 'M5', state: 'later', progress: 0 },
+    { id: 'M0', state: 'done', progress: 1, checks: [] },
+    {
+      id: 'M1', state: 'now', progress: 0.4,
+      checks: [
+        { key: 'trapAnswers', have: 24, need: 60, ok: false },
+        { key: 'trapRate', have: 12, need: 13, ok: true, atMost: true },
+      ],
+    },
+    { id: 'M2', state: 'later', progress: 0.2, checks: [] },
+    { id: 'M3', state: 'later', progress: 0, checks: [] },
+    { id: 'M4', state: 'later', progress: 0, checks: [] },
+    { id: 'M5', state: 'later', progress: 0, checks: [] },
   ],
+  repeated: [],
   topics: [
     { chapter: 9, name: 'Lights (Luci)', right: 0, total: 0, weight: 1 },
     { chapter: 4, name: 'Right of way (Precedenza e incroci)', right: 6, total: 10, weight: 2 },
@@ -128,6 +135,25 @@ describe('Mistakes', () => {
     expect(document.querySelectorAll('button[class*="filled"]')).toHaveLength(1);
   });
 
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getMistakes.mockResolvedValue(mistakes());
+    render(<Mistakes />);
+    await screen.findByText('Right of way', { exact: false });
+    const heads = [...document.querySelectorAll('h2')].map((e) => e.querySelector('[lang="it"]')?.textContent);
+    expect(heads).toEqual(['Precedenza e incroci', 'Segnali']);
+  });
+
+  it('names the rule on a row when the bank has one, in Italian (ruling #8)', async () => {
+    h.getMistakes.mockResolvedValue(
+      mistakes({ groups: [{ chapter: 4, name: 'Right of way (Precedenza e incroci)', rows: [row('q1', 4, { item: { qid: 'q1', text: 'Frase q1', figure: null, chapter: 4, sub: 'Incrocio con semaforo' } }), row('q2', 4)] }] }),
+    );
+    render(<Mistakes />);
+    const name = await screen.findByText('Incrocio con semaforo');
+    expect(name.getAttribute('lang')).toBe('it');
+    expect(name.parentElement!.textContent).toBe('Rule: Incrocio con semaforo');
+    expect(screen.getAllByText('Rule:')).toHaveLength(1);
+  });
+
   it('reserves the thumbnail box before the figure loads, so rows do not shift (DEF-24)', async () => {
     const withFig = row('q9', 4, { dueToday: true });
     h.getMistakes.mockResolvedValue(
@@ -162,7 +188,7 @@ describe('Mistakes', () => {
   it('says nothing is due and still offers the open mistakes as practice when no mistake is due', async () => {
     h.getMistakes.mockResolvedValue(mistakes({ dueToday: 0 }));
     render(<Mistakes />);
-    expect(await screen.findByText('Nothing is due today. You can still practise them.')).toBeTruthy();
+    expect(await screen.findByText('No mistakes to review today: they come back when it is time. If you like, review them now.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Practise due mistakes/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Practise these mistakes (3)' })).toBeTruthy();
   });
@@ -172,7 +198,7 @@ describe('Mistakes', () => {
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
     render(<Mistakes />);
     expect(await screen.findByText('22 mistakes')).toBeTruthy();
-    expect(screen.queryByText(/to review/)).toBeNull();
+    expect(screen.queryByText(/^\d+ to review today$/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Practise 20 of these mistakes' })).toBeTruthy();
   });
 
@@ -218,11 +244,55 @@ describe('Mistakes', () => {
     expect(sk.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
   });
 
+  it('a topic shows 3 rows, then "Show all N in this topic" opens and folds it again', async () => {
+    const rows = Array.from({ length: 7 }, (_, i) => row(`t${i}`, 4));
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows }] });
+    render(<Mistakes />);
+    await screen.findByText('Frase t0');
+    const listed = () => screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase')).length;
+    expect(listed()).toBe(TOPIC_ROWS);
+    const all = screen.getByRole('button', { name: 'Show all 7 in this topic' });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(all);
+    expect(listed()).toBe(7);
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fewer);
+    expect(listed()).toBe(TOPIC_ROWS);
+  });
+
+  it('every row opens to the whole statement, the official answer, the Why and the meaning', async () => {
+    const r = { ...row('q1', 4), answerTrue: false, why: 'Perché il segnale vieta la svolta.', meaning: 'The sign allows the turn.' };
+    h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [r, row('q2', 4)] }] });
+    render(<Mistakes />);
+    const open = (await screen.findAllByRole('button', { name: 'Show the answer and why' }))[0]!;
+    // every row has the control, not only the rows whose text is cut
+    expect(screen.getAllByRole('button', { name: 'Show the answer and why' })).toHaveLength(2);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('The answer is FALSO.')).toBeNull();
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('The answer is FALSO.')).toBeTruthy();
+    expect(screen.getByText('Perché il segnale vieta la svolta.')).toBeTruthy();
+    expect(screen.getByText('The sign allows the turn.')).toBeTruthy();
+  });
+
+  it('explains "New to you" once, and the figure button is told apart by its statement', async () => {
+    const f = row('q9', 4, { isNew: true });
+    h.getMistakes.mockResolvedValue(mistakes({ groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [{ ...f, item: { ...f.item, figure: 12 } }] }] }));
+    render(<Mistakes />);
+    expect(await screen.findByText("New to you: you chose I don't know in the check.")).toBeTruthy();
+    const thumb = screen.getByRole('button', { name: 'Enlarge the figure' });
+    expect(document.getElementById(thumb.getAttribute('aria-describedby')!)?.textContent).toBe('Frase q9');
+    expect(thumb.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+
   it('pages lists over 200 rows', async () => {
     const rows = Array.from({ length: MISTAKES_PAGE + 5 }, (_, i) => row(`r${i}`, 4));
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
     render(<Mistakes />);
     await screen.findByText('Frase r0');
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${MISTAKES_PAGE + 5} in this topic` }));
     expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.startsWith('Frase'))).toHaveLength(MISTAKES_PAGE);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText(`Frase r${MISTAKES_PAGE + 4}`)).toBeTruthy();
@@ -310,7 +380,7 @@ describe('Words', () => {
   it('empty state', async () => {
     h.getWords.mockResolvedValue([]);
     render(<Words />);
-    expect(await screen.findByText('Tap a word after answering to keep it here.')).toBeTruthy();
+    expect(await screen.findByText('After you answer, click or tap an underlined word to save it here.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Review words' })).toBeNull();
   });
 
@@ -326,18 +396,45 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     render(<Progress />);
     const region = await screen.findByRole('region', { name: 'Your road to the exam' });
-    const stops = within(region).getAllByRole('listitem');
+    const stops = within(within(region).getAllByRole('list')[0]!).getAllByRole('listitem');
     expect(stops.map((s) => s.textContent)).toEqual([
       'CheckReached',
       'Trap wordsYou are here',
       'All topicsStill ahead',
       'Mistakes under controlStill ahead',
       'Mock-readyStill ahead',
-      'Book the examStill ahead',
+      'Book the examStill aheadBook the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
-    expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
+    expect(within(region).getByText(/^Next: learn to spot trap words such as mai \(never\), sempre \(always\), solo \(only\)/)).toBeTruthy();
     expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
+  });
+
+  it('the current stop: a bar with its value and each condition with its own numbers (ruling #24)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const bar = await screen.findByRole('progressbar', { name: 'How far along: Trap words' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('40');
+    const checks = within(screen.getByTestId('stop-checks')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(checks).toEqual(['Answers on statements with trap words: 24 of 60 (not yet)', 'Errors on trap words: 12 in 100 answers (at most 13) (done)']);
+    expect(screen.queryByTestId('book-advice')).toBeNull();
+  });
+
+  it('on "Book the exam": a rule missed in 2 of the last 5 mocks is advice, named in Italian (ruling #9)', async () => {
+    h.getProgress.mockResolvedValue(
+      progress({
+        stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({
+          id, state: id === 'M5' ? ('now' as const) : ('done' as const), progress: id === 'M5' ? 0.7 : 1,
+          checks: id === 'M5' ? [{ key: 'bookFresh' as const, have: 2, need: 3, ok: false }] : [],
+        })),
+        repeated: [{ key: '4:2', name: 'Incrocio con semaforo', chapter: 4, topic: 'Right of way (Precedenza e incroci)' }, { key: '9:0', name: null, chapter: 9, topic: 'Lights (Luci)' }],
+      }),
+    );
+    render(<Progress />);
+    const advice = await screen.findByTestId('book-advice');
+    expect(advice.textContent).toBe('Advice before you book: you missed these rules in 2 of your last 5 mocks: Incrocio con semaforo, Lights (Luci).');
+    expect(within(advice).getByText('Incrocio con semaforo').getAttribute('lang')).toBe('it');
+    expect(screen.getByText('Of your last 3 mocks, mostly new statements: 2 of 3')).toBeTruthy();
   });
 
   it('topics: the judged ones weakest first, then one group under "Too few answers yet" (D-47)', async () => {
@@ -367,7 +464,7 @@ describe('Progress', () => {
 
   it('shows the fixed "aim for 2" line once Book the exam is reached', async () => {
     h.getProgress.mockResolvedValue(
-      progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1 })) }),
+      progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1, checks: [] })) }),
     );
     h.getGoalStatus.mockResolvedValue(goal({ kind: 'ready' }));
     render(<Progress />);
@@ -386,9 +483,10 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(goal({ firstGuess: true }));
     render(<Progress />);
+    // the booking date first, then the earliest day (w6/fix-2 copy)
     expect(
       await screen.findByText(
-        `At 30 minutes a day: ${fmtDate('2027-03-10')} at the earliest. Today a date from ${fmtDate('2027-04-02')} on looks reachable. This narrows as you study.`,
+        `An exam date from ${fmtDate('2027-04-02')} on looks reachable at 30 minutes a day. This narrows as you study. ${fmtDate('2027-03-10')} at the earliest.`,
       ),
     ).toBeTruthy();
     cleanup();
@@ -417,7 +515,7 @@ describe('Progress', () => {
       const text =
         lang === 'en'
           ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-          : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`;
+          : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti.`;
       expect(await screen.findByText(text)).toBeTruthy();
       // never the not-reachable sentence, never an on-track word
       expect(document.body.textContent).not.toMatch(lang === 'en' ? /will not be ready|reachable|on track/i : /non sarai pronto|raggiungibile|in linea/i);
@@ -460,7 +558,7 @@ describe('Progress', () => {
     render(<Progress />);
     expect(await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`)).toBeTruthy();
     expect(screen.getByText('You planned 30 minutes a day and study about 12.')).toBeTruthy();
-    expect(screen.getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    expect(screen.getByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Study 50 minutes a day' }));
     await waitFor(() => expect(h.setPrefs).toHaveBeenCalledWith({ minutes: 50 }));
     fireEvent.click(screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` }));
@@ -553,7 +651,7 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
     render(<Progress />);
-    const helper = await screen.findByText('Your driving school can tell you if this is possible.');
+    const helper = await screen.findByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.');
     const move = screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` });
     const study = screen.getByRole('button', { name: 'Study 50 minutes a day' });
     const group = move.parentElement!;
@@ -608,6 +706,8 @@ describe('Progress', () => {
     expect(screen.getByText('Dashed line: 3 errors, the most you can make and still pass.')).toBeTruthy();
     // the drawing is decorative; the table carries the data
     expect(document.querySelector('figure svg')?.getAttribute('aria-hidden')).toBe('true');
+    // WCAG 1.4.10: a table keeps its content width, so it is clipped inside a block, not by its own class
+    expect(table.parentElement?.className).toBe('sr-only');
   });
 
   it('topic bars: weakest first, unpractised last, "6 of 10 right", weight, rules link only where rules exist', async () => {
@@ -622,6 +722,76 @@ describe('Progress', () => {
     expect(within(items[1]!).queryByRole('button')).toBeNull();
     fireEvent.click(within(items[0]!).getByRole('button'));
     expect(location.hash).toBe('#/revision/4');
+  });
+
+  it('marks the Italian part of an EN topic name with lang="it" (WCAG 3.1.2)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    const marked = [...region.querySelectorAll('[lang="it"]')].map((e) => e.textContent);
+    expect(marked).toEqual(['Precedenza e incroci', 'Segnali', 'Luci']);
+  });
+
+  it('trap words: the next step says where they are met and links to Practice', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const where = await screen.findByTestId('trap-where');
+    expect(screen.getByText(/Today's plan gives you blocks of statements with trap words\.$/)).toBeTruthy();
+    expect(within(where).getByRole('link', { name: 'Go to Practice' }).getAttribute('href')).toBe('#/practice');
+  });
+
+  it('the booking rule shows under the road until "Book the exam" is the current stop', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect((await screen.findByTestId('book-rule')).textContent).toBe(
+      'Book the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
+    );
+    cleanup();
+    const stops = progress().stops.map((x) => ({ ...x, state: x.id === 'M5' ? ('now' as const) : ('done' as const) }));
+    h.getProgress.mockResolvedValue(progress({ stops }));
+    render(<Progress />);
+    await screen.findByText('Your road to the exam');
+    expect(screen.queryByTestId('book-rule')).toBeNull();
+  });
+
+  it('topics say how they are ranked', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    expect(await screen.findByText('At the top: the topics that can cost you the most errors in the exam, from how often you miss them and how many statements each one gets.')).toBeTruthy();
+  });
+
+  it('a first estimate is labelled on the goal card, with the reason (D-71)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    h.getGoalStatus.mockResolvedValue(
+      goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true, firstEstimate: true, reasonKey: 'studyDays' }),
+    );
+    render(<Progress />);
+    const state = (await screen.findAllByText('Not reachable'))[0]!.closest('[data-goal-state]') as HTMLElement;
+    expect(within(state).getByText('First estimate')).toBeTruthy();
+    expect(screen.getByText('You have studied only a few days, so the estimate is still uncertain.')).toBeTruthy();
+    cleanup();
+    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
+    render(<Progress />);
+    await screen.findByText('Your goal');
+    expect(screen.queryByText('First estimate')).toBeNull();
+  });
+
+  it('back from "Rules for this topic", focus returns to the topic row that opened it', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const region = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    fireEvent.click(within(region).getByRole('button'));
+    expect(location.hash).toBe('#/revision/4');
+    cleanup();
+    location.hash = '#/progress';
+    render(<Progress />);
+    const back = await screen.findByRole('region', { name: 'Topics, weakest first' });
+    await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole('button')));
+    // only once: a later visit starts at the heading again
+    cleanup();
+    render(<Progress />);
+    await screen.findByRole('region', { name: 'Topics, weakest first' });
+    expect(document.activeElement?.tagName).toBe('H1');
   });
 
   it('one filled button: Go to today\'s plan', async () => {
@@ -657,7 +827,7 @@ describe('Progress', () => {
     expect(await screen.findByText('Parole trappola')).toBeTruthy();
     expect(screen.getByText('Sei qui')).toBeTruthy();
     expect(screen.getByText('Prenota l\'esame')).toBeTruthy();
-    expect(screen.getByText('Con questo ritmo sarai pronto tra il 10 marzo e il 2 aprile.')).toBeTruthy();
+    expect(screen.getByText("Con questo ritmo l'esame sarà alla tua portata tra il 10 marzo e il 2 aprile.")).toBeTruthy();
     expect(screen.getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
     expect(screen.getByText(/6 giuste su 10 · circa 2 domande all'esame/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vai al piano di oggi' })).toBeTruthy();

@@ -82,6 +82,14 @@
   max-height: 88px;
 }
 
+/* a wide figure is drawn lower than 44px; its "Enlarge" button stays 44px high (UI-SPEC 11) */
+.compact .figBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+}
+
 .compact .missing {
   width: 88px;
   height: 88px;

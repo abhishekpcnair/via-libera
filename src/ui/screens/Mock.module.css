@@ -71,6 +71,18 @@
   }
 }
 
+/* narrow and not tall (under 720px wide, under 800px high): the 3-row grid makes the pinned block too tall to pin
+   over the statement, so the page scrolls as below 560px (w6 G4) */
+@media (max-width: 719px) and (max-height: 799px) {
+  .pinned {
+    position: static;
+  }
+
+  .more::before {
+    display: none;
+  }
+}
+
 .moreCue {
   margin: 0;
   font-size: var(--fs-meta);
@@ -125,11 +137,18 @@
   color: var(--btn-fg);
 }
 
-/* the statement on screen: a square among the round ones, so it never looks like the focus ring */
+/* the statement on screen: a square among the round ones, so it never looks like the focus ring; its number is
+   underlined too, so it differs from an answered dot by more than its shape */
 .current {
   border: 3px solid var(--ink);
   border-radius: var(--r-2);
   font-weight: 600;
+}
+
+.current > span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
 }
 
 /* short layout: the dots give up height before the statement does */
@@ -137,6 +156,68 @@
   .dot {
     max-width: 36px;
   }
+}
+
+/* narrow window: 3 rows of 10 cells, 44px high and as wide as the column allows (25px at 320px). The hit area is the
+   cell itself, so two hit areas never overlap (WCAG 2.5.8) */
+@media (max-width: 719px) {
+  .grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .dot {
+    min-height: var(--tap);
+    max-width: none;
+    aspect-ratio: auto;
+    border-radius: var(--r-2);
+  }
+
+  .dot::after {
+    inset: 0;
+    top: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+  }
+
+  /* square cells: the current one is told apart by its thick border and underlined number */
+  .current {
+    border-radius: var(--r-1);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.key {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-1);
+  background: var(--panel);
+}
+
+.keyFilled {
+  background: var(--btn-bg);
+  border-color: var(--btn-bg);
+}
+
+.keyCurrent {
+  border: 3px solid var(--ink);
 }
 
 .sheet h2 {
@@ -229,6 +310,11 @@
   font-weight: 600;
 }
 
+.row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .row {
   display: flex;
   flex-direction: column;
@@ -238,6 +324,11 @@
   border: 1px solid var(--line);
   border-left: 3px solid var(--rosso);
   border-radius: var(--r-3);
+}
+
+.ruleLine {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
 }
 
 .answerLine {

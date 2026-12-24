@@ -95,6 +95,51 @@
   color: var(--ink-2);
 }
 
+/* the current stop's conditions (ruling #24): a bar, then one line each with a tick or a cross */
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.stopTrack {
+  height: 6px;
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+}
+
+.checkList li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.checkIcon {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+}
+
+.checkOk .checkIcon {
+  color: var(--ink);
+}
+
+.checkTodo {
+  color: var(--ink-2);
+}
+
+.advice {
+  font-size: var(--fs-meta);
+}
+
 /* short layout: the road is horizontal, at least 96px high, and grows with long names or large text */
 @media (max-height: 700px) and (min-width: 720px) {
   .road {
@@ -297,6 +342,11 @@
   background: var(--panel-2);
 }
 
+/* the list clips what lies outside it, so the ring is drawn inside the row and shows on all four sides */
+.topicButton:focus-visible {
+  outline-offset: -3px;
+}
+
 /* name, then the count line under it, the same in every row */
 .topicLine {
   display: flex;
@@ -365,4 +415,51 @@
 .section h2:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* M1: where trap words are practised, with the link there */
+.where {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* how the topics are ranked, under the heading */
+.rank {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* a plain link inside a line of text (inline, so no 44px row) */
+.inline {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+/* the booking rule: under the "Book the exam" stop on the vertical road; under "Go to today's plan" in the short
+   layout, where the road is horizontal */
+.stopRule {
+  flex-basis: 100%;
+  font-size: var(--fs-meta);
+  color: var(--road-ink-2);
+}
+
+/* the marker stays beside the stop name, not in the middle of name and rule */
+.stop:has(.stopRule) .marker {
+  top: calc(var(--s-6) / 2);
+}
+
+.bookRuleShort {
+  display: none;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+@media (max-height: 700px) and (min-width: 720px) {
+  .stopRule {
+    display: none;
+  }
+
+  .bookRuleShort {
+    display: block;
+  }
 }

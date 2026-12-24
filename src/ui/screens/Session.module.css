@@ -99,6 +99,13 @@
   color: var(--ink-2);
 }
 
+/* "Enter: Next" when nothing is pinned and "Next" is below the window */
+.cue {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+
 /* grey block skeleton of the column (after 300ms) */
 .skeleton {
   display: flex;

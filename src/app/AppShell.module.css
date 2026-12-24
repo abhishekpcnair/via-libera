@@ -43,19 +43,6 @@
   margin: 0 auto;
 }
 
-@media (max-width: 719px) {
-  .bar {
-    flex-wrap: wrap;
-    gap: 0 var(--s-4);
-    padding: 0 var(--s-4);
-  }
-
-  .nav {
-    order: 3;
-    flex-basis: 100%;
-  }
-}
-
 .wordmark {
   font-weight: 600;
   font-size: var(--fs-title);
@@ -113,6 +100,16 @@
   color: var(--ink-2);
 }
 
+.gearLabel {
+  /* wide window: the icon alone, the word stays the link's name */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .gear[aria-current='page'],
 .gear:hover {
   color: var(--ink);
@@ -122,4 +119,53 @@
 .gear[aria-current='page'] {
   border-bottom: 2px solid var(--ink);
   border-radius: 0;
+}
+
+/* narrow window (under 720px): the wordmark and a labelled gear on one row, the gear at the right edge; under it the
+   four tabs on one row of their own, spread over the width. At the larger text sizes a tab that no longer fits wraps
+   to a second row rather than pushing the page sideways (WCAG 1.4.10) */
+@media (max-width: 719px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0 var(--s-2);
+    padding: 0 var(--s-4);
+  }
+
+  .nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .tabs {
+    justify-content: space-between;
+    gap: 0 var(--s-2);
+  }
+
+  .tabItem {
+    flex: 0 1 auto;
+  }
+
+  .tab {
+    justify-content: center;
+    min-width: var(--tap);
+    padding: 0;
+    white-space: nowrap;
+  }
+
+  .gear {
+    width: auto;
+    min-width: var(--tap);
+    gap: var(--s-2);
+    padding: 0 var(--s-1);
+    text-decoration: none;
+    font-size: var(--fs-body);
+  }
+
+  .gearLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
 }

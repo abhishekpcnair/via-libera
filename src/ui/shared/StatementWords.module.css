@@ -11,9 +11,15 @@
   outline-offset: 1px;
 }
 
-.word:hover {
+/* every tappable word has a dotted underline after the answer, so it is seen to be tappable (G1) */
+.word {
   text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+}
+
+.word:hover {
+  text-decoration-style: solid;
 }
 
 /* trap words: tint and underline, so colour is not the only cue; no padding, the text must not move */

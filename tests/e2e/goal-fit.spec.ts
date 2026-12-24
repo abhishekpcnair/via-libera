@@ -41,7 +41,10 @@ async function startInView(page: Page): Promise<void> {
   expect(box.y + box.height, `Start ends inside the ${height}px window`).toBeLessThanOrEqual(height);
   // the helper belongs to the move button: it sits under it, not under the minutes button
   const move = card.getByRole('button', { name: /^(Ask to move your exam to about|Chiedi di spostare l'esame verso) / });
-  const helper = card.getByText(/^(Your driving school can tell you if this is possible\.|La tua autoscuola ti dice se è possibile\.)$/);
+  // on Today the move helper may follow the no-minutes line in one paragraph (D-77)
+  const helper = card.getByText(
+    /(Check with your driving school first: your exam application has a deadline and a limited number of attempts\.|Prima chiedi all'autoscuola: la pratica per l'esame ha una scadenza e i tentativi sono limitati\.)$/,
+  );
   const m = (await move.boundingBox())!;
   const hb = (await helper.boundingBox())!;
   expect(hb.y).toBeGreaterThanOrEqual(m.y + m.height);

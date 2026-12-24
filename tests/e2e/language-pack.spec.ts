@@ -73,3 +73,16 @@ test('a late language pack keeps the learner in a check that has begun @smoke', 
   await expect(count(page, 3)).toBeAttached();
   noErrors();
 });
+
+test('a late language pack leaves a learner who came Back to Welcome on Welcome (DEF-43, D-73) @smoke', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  const pack = await holdPack(page);
+  await welcome(page, 'en');
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/#\/welcome$/);
+
+  await pack.release();
+  await expect(page).toHaveURL(/#\/welcome$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Via Libera' })).toBeVisible();
+  noErrors();
+});

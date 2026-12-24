@@ -36,8 +36,23 @@
   margin-top: var(--s-2);
 }
 
+/* "Change my last answer" in use: which statement is being changed */
+.changing {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
 .skeleton {
   height: 320px;
   border-radius: var(--r-3);
   background: var(--sunk);
+}
+
+/* "Back" in first run (D-73): navigation, not help, so ink and underlined like "Back to Settings" (D-47, D-52) */
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--ink);
+  text-decoration: underline;
 }

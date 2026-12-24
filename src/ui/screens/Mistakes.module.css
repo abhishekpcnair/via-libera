@@ -147,3 +147,37 @@
   color: var(--ink);
   background: var(--panel-2);
 }
+
+/* "New to you" explained once, above the topics */
+.legend {
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+}
+
+/* an open row: the official answer in ink, then the Why (blue rule, written for this app) */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+
+.more:empty {
+  display: none;
+}
+
+.answer {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* "Show all 7 in this topic" / "Show fewer": a text button with a 44px target */
+.toggle {
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blu);
+  text-decoration: underline;
+  font-size: var(--fs-body);
+}

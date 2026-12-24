@@ -1,6 +1,6 @@
-// Help (UI-SPEC 5.12 Help & About, D-28): how it works, "Show the hints again", keyboard keys,
-// one learner per browser profile, moving progress, screen readers, Get the Windows app (web only) or Updates
-// (Windows app only), contact.
+// Help (UI-SPEC 5.12 Help & About, D-28): how it works and "Show the hints again"; then the install cards, the phone
+// first and the Windows app second (web only; the Windows app has Updates instead); Help with Italian (EN only);
+// booking the exam; keyboard keys; one learner per browser profile; moving progress; screen readers; contact.
 // Before v0.6 the web build has no installer to offer: windowsInstallerPublished() hides the download steps.
 import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import {
@@ -69,6 +69,22 @@ function SmartScreenPicture({ label }: { label: string }) {
       <rect x="212" y="129" width="72" height="6" rx="3" fill="var(--panel)" />
       <path d="M96 92l14 12-8 1 4 8-4 2-4-8-6 5z" fill="var(--ink)" stroke="var(--panel)" strokeWidth="1" />
     </svg>
+  );
+}
+
+/** On a phone: the browser's own "add to home screen", for Android and iPhone (web only). */
+function PhoneApp() {
+  const { t } = useT();
+  return (
+    <Card aria-labelledby="help-phone">
+      <h2 id="help-phone">{t('settings.help.phoneTitle')}</h2>
+      <p>{t('settings.help.phoneBody')}</p>
+      <ul className={styles.list}>
+        <li>{t('settings.help.phoneAndroid')}</li>
+        <li>{t('settings.help.phoneIphone')}</li>
+      </ul>
+      <p className={styles.meta}>{t('settings.help.phoneNote')}</p>
+    </Card>
   );
 }
 
@@ -143,7 +159,7 @@ function WindowsApp() {
 }
 
 export function Help() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [hints, setHints] = useState<'idle' | 'done' | 'error'>('idle');
   const windows = isWindowsApp();
 
@@ -174,6 +190,7 @@ export function Help() {
           <li>{t('settings.help.how2')}</li>
           <li>{t('settings.help.how3')}</li>
           <li>{t('settings.help.how4')}</li>
+          <li>{t('settings.help.stats')}</li>
         </ul>
         <div>
           <Button variant="outlined" onClick={() => void showHints()}>
@@ -186,6 +203,31 @@ export function Help() {
         </p>
       </Card>
 
+      {!windows && <PhoneApp />}
+      {!windows && <WindowsApp />}
+
+      {/* the Windows app's own Help: no install cards, but the Updates line (W5) */}
+      {windows && (
+        <Card aria-labelledby="help-updates">
+          <h2 id="help-updates">{t('settings.help.updates')}</h2>
+          <p>{t('settings.help.updatesBody')}</p>
+        </Card>
+      )}
+
+      {/* EN only: what is in Italian, what in English, and where the help is */}
+      {lang === 'en' && (
+        <Card aria-labelledby="help-italian">
+          <h2 id="help-italian">{t('settings.help.italianTitle')}</h2>
+          <p>{t('settings.help.italianBody')}</p>
+        </Card>
+      )}
+
+      <Card aria-labelledby="help-booking">
+        <h2 id="help-booking">{t('settings.help.booking')}</h2>
+        <p>{t('settings.help.bookingWho')}</p>
+        <p>{t('settings.help.bookingWhen')}</p>
+      </Card>
+
       <Card aria-labelledby="help-keys">
         <h2 id="help-keys">{t('settings.help.keys')}</h2>
         <ul className={styles.list}>
@@ -193,6 +235,7 @@ export function Help() {
           <li>{t('settings.help.keyV')}</li>
           <li>{t('settings.help.keyF')}</li>
           <li>{t('settings.help.keyN')}</li>
+          <li>{t('settings.help.keyArrows')}</li>
           <li>{t('settings.help.keyEsc')}</li>
         </ul>
         <p className={styles.meta}>{t('settings.help.keysNote')}</p>
@@ -212,16 +255,6 @@ export function Help() {
         <h2 id="help-reader">{t('settings.help.reader')}</h2>
         <p>{t('settings.help.readerBody')}</p>
       </Card>
-
-      {!windows && <WindowsApp />}
-
-      {/* the Windows app's own Help: no "Get the Windows app" card, but the Updates line (W5) */}
-      {windows && (
-        <Card aria-labelledby="help-updates">
-          <h2 id="help-updates">{t('settings.help.updates')}</h2>
-          <p>{t('settings.help.updatesBody')}</p>
-        </Card>
-      )}
 
       <Card aria-labelledby="help-contact">
         <h2 id="help-contact">{t('settings.help.contact')}</h2>

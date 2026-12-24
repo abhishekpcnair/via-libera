@@ -2,7 +2,7 @@
 // app. Session bar "2 of 3"; "Next", then "Done" goes back to where the learner came from. A chapter with no notes is
 // never offered; opened by hand it goes to Progress.
 import { useEffect, useRef, useState } from 'react';
-import { api, getRules } from '../../app/api';
+import { api, getRules, markRevised } from '../../app/api';
 import { cameFromApp, go, useRoute } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
@@ -11,7 +11,7 @@ import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Page } from '../shared/Page';
 import { SafeHtml } from '../shared/SafeHtml';
-import { ReviewSkeleton, useReviewData } from './reviewShared';
+import { ReviewSkeleton, TopicName, useReviewData } from './reviewShared';
 import styles from './Revision.module.css';
 
 function leave() {
@@ -57,6 +57,11 @@ function Rules({ chapter }: { chapter: number }) {
   }, [ready, index]);
 
   const rules = load.state === 'ready' ? load.data : [];
+  // read to the end: Today's rules step is done, and the chapter's repeated-rules step rests for 3 days (ruling #7)
+  const done = () => {
+    void markRevised(chapter).catch(() => undefined);
+    leave();
+  };
   const rule = rules[index];
   const last = index >= rules.length - 1;
   return (
@@ -68,7 +73,7 @@ function Rules({ chapter }: { chapter: number }) {
         exit="close"
         onStop={leave}
       />
-      <Page title="screen.revision" heading={api.topicName(chapter)}>
+      <Page title="screen.revision" heading={<TopicName name={api.topicName(chapter)} />}>
         {load.state === 'loading' && <ReviewSkeleton rows={2} />}
         {load.state === 'error' && (
           <ErrorCard message={t('review.loadError')} safe actionLabel={t('common.tryAgain')} onAction={retry} details={load.detail} />
@@ -86,7 +91,7 @@ function Rules({ chapter }: { chapter: number }) {
               </div>
             </Card>
             <div className={more ? `${styles.pin} ${styles.more}` : styles.pin}>
-              <Button variant="filled" onClick={() => (last ? leave() : setIndex(index + 1))}>
+              <Button variant="filled" onClick={() => (last ? done() : setIndex(index + 1))}>
                 {last ? t('rules.done') : t('common.next')}
               </Button>
             </div>

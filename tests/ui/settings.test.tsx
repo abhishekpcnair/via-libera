@@ -269,9 +269,22 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
     expect(
       await screen.findByText(
-        'Saved in your Downloads folder as via-libera-progress-2027-03-03.json. To bring it back: Settings, then Restore from a copy.',
+        'Saved as via-libera-progress-2027-03-03.json in your downloads (on a phone: the Files or Downloads app). To bring it back: Settings, then Restore from a copy.',
       ),
     ).toBeTruthy();
+  });
+
+  it('keeps focus on "Save a copy" while and after it saves', async () => {
+    render(<Settings />);
+    const btn = screen.getByRole('button', { name: 'Save a copy' });
+    btn.focus();
+    fireEvent.click(btn);
+    // never disabled: a disabled button would drop the focus to the page
+    expect(btn.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(btn);
+    await screen.findByText(/^Saved as via-libera-progress/);
+    expect(document.activeElement).toBe(btn);
+    expect(btn.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('says when saving the copy failed', async () => {
@@ -364,7 +377,7 @@ describe('Settings', () => {
 
     fireEvent.click(d.getByRole('button', { name: 'Save a copy first' }));
     expect(mocked.saveBackupFile).toHaveBeenCalledTimes(1);
-    expect(await d.findByText(/Saved in your Downloads folder/)).toBeTruthy();
+    expect(await d.findByText(/^Saved as .* in your downloads/)).toBeTruthy();
 
     const field = d.getByLabelText('To delete everything, type RESET.');
     fireEvent.change(field, { target: { value: 'reset please' } });
@@ -466,7 +479,7 @@ describe('Licences and Privacy', () => {
     expect(screen.getByText(/There is no account and no tracking, and no server of ours stores your data/)).toBeTruthy();
     expect(screen.getByText(/A backup is a file you save and keep yourself/)).toBeTruthy();
     expect(screen.getByText(/The web app's files are served by GitHub Pages/)).toBeTruthy();
-    expect(screen.getByText(/kept in this browser profile on this computer/)).toBeTruthy();
+    expect(screen.getByText(/kept in this browser profile on this device/)).toBeTruthy();
     expect(screen.queryByText(/Windows app/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Back to About' }).getAttribute('href')).toBe('#/about');
     unmount();
@@ -490,7 +503,7 @@ describe('Help', () => {
     render(<Help />);
     expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeTruthy();
     expect(screen.getByText('V: answer VERO.')).toBeTruthy();
-    expect(screen.getByText('N: I don\'t know (knowledge check only).')).toBeTruthy();
+    expect(screen.getByText('N (Non lo so): I don\'t know (knowledge check only).')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'One learner per browser' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Move your progress' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show the hints again' }));
@@ -498,11 +511,35 @@ describe('Help', () => {
     expect(await screen.findByText('The hints will show on Today.')).toBeTruthy();
   });
 
-  it('offers no installer before one is published (v0.5.0), and keeps "Use it like an app"', () => {
+  it('puts the phone install first and the Windows app second, then booking and the keys with the arrows', () => {
+    render(<Help />);
+    const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(heads.indexOf('On a phone: add it to your Home screen')).toBe(1);
+    expect(heads.indexOf('Use it like an app, on a phone or a computer')).toBe(2);
+    expect(heads.indexOf('Help with Italian')).toBeGreaterThan(2);
+    expect(heads.indexOf('Booking the exam')).toBeGreaterThan(heads.indexOf('Help with Italian'));
+    expect(screen.getByText(/^Android \(Chrome\): open the ⋮ menu/)).toBeTruthy();
+    expect(screen.getByText(/^iPhone \(Safari\): tap Share/)).toBeTruthy();
+    expect(screen.getByText(/^Your driving school books the theory exam for you/)).toBeTruthy();
+    expect(screen.getByText(/^Arrow keys: from one underlined word to the next in a statement/)).toBeTruthy();
+  });
+
+  it('"Help with Italian" is for English users only', () => {
+    render(<Help />);
+    expect(screen.getByText(/^Statements are in Italian, as at the exam\. In practice, after you answer/)).toBeTruthy();
+    cleanup();
+    setLang('it');
+    render(<Help />);
+    expect(screen.queryByRole('heading', { name: "Aiuto con l'italiano" })).toBeNull();
+    expect(screen.getByRole('heading', { name: "Prenotare l'esame" })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sul telefono: aggiungila alla schermata Home' })).toBeTruthy();
+  });
+
+  it('offers no installer before one is published (v0.5.0), and keeps "Use it like an app, on a phone or a computer"', () => {
     render(<Help />);
     // no download promised and no numbered steps while there is no installer (v05-r2 review)
-    expect(screen.queryByRole('heading', { name: 'Get the Windows app' })).toBeNull();
-    expect(screen.getByRole('heading', { level: 2, name: 'Use it like an app' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'If you like: the Windows installer' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Use it like an app, on a phone or a computer' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^1\./ })).toBeNull();
     const soon = screen.getByText('A Windows installer is coming.');
     expect(soon.className).not.toMatch(/meta/);
@@ -511,15 +548,16 @@ describe('Help', () => {
     expect(screen.queryByRole('link', { name: 'Download the installer' })).toBeNull();
     expect(screen.queryByText(/Run anyway/)).toBeNull();
     expect(screen.queryAllByRole('img')).toHaveLength(0);
-    expect(screen.getByText(/Your progress is kept in this browser\. To move it to another browser or computer/)).toBeTruthy();
+    expect(screen.getByText(/Your progress is kept in this browser\. To move it to another browser, phone or computer/)).toBeTruthy();
   });
 
   it('walks through the Windows app download and both warnings (web only, from v0.6)', () => {
     mocked.windowsInstallerPublished!.mockReturnValue(true);
     render(<Help />);
-    expect(screen.getByRole('heading', { name: 'Get the Windows app' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Use it like an app, on a phone or a computer' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'If you like: the Windows installer' })).toBeTruthy();
     expect(screen.getByText(/choose "Keep", then "Keep anyway"/)).toBeTruthy();
-    expect(screen.getByText(/Choose "More info", then "Run anyway"/)).toBeTruthy();
+    expect(screen.getByText(/choose "More info", then "Run anyway"/)).toBeTruthy();
     expect(screen.getByText(/may download a Windows component once/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Download the installer' }).getAttribute('href')).toBe(
       'https://github.com/abhishekpcnair/via-libera/releases/latest',
@@ -527,7 +565,7 @@ describe('Help', () => {
     expect(screen.getAllByRole('img')).toHaveLength(2);
     // pictures hold no text
     for (const img of screen.getAllByRole('img')) expect(img.querySelector('text')).toBeNull();
-    expect(screen.getByRole('heading', { name: '1. Use it like an app' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'On a computer: use it like an app' })).toBeTruthy();
     expect(screen.getByText(/To install: open the browser menu/)).toBeTruthy();
     expect(screen.getByText(/The web app and the Windows app keep separate progress/)).toBeTruthy();
     mocked.windowsInstallerPublished!.mockReturnValue(false);
@@ -544,7 +582,8 @@ describe('Help', () => {
   it('hides the download part inside the Windows app and opens links in the system browser', () => {
     mocked.isWindowsApp!.mockReturnValue(true);
     render(<Help />);
-    expect(screen.queryByRole('heading', { name: 'Use it like an app' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Use it like an app, on a phone or a computer' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'On a phone: add it to your Home screen' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Open an issue on GitHub' }));
     expect(mocked.openExternal).toHaveBeenCalledWith('https://github.com/abhishekpcnair/via-libera/issues');
     mocked.isWindowsApp!.mockReturnValue(false);
@@ -554,7 +593,7 @@ describe('Help', () => {
     setLang('it');
     render(<Help />);
     expect(screen.getByRole('heading', { level: 1, name: 'Aiuto' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: "Usala come un'app" })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: "Usala come un'app, sul telefono o sul computer" })).toBeTruthy();
     expect(screen.queryByText(/Scarica/)).toBeNull();
     expect(screen.getByText('Il programma di installazione per Windows è in arrivo.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Mostra di nuovo i suggerimenti' })).toBeTruthy();

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "True, on the same rule" (D-56, ruling #6): a wrong answer in practice returns one VERO statement of the same
+// "Another statement on the same rule" (D-56, ruling #6): a wrong answer in practice returns one VERO statement of the same
 // subtopic to read. Never in a mock; never the missed statement; remembered for 14 days and left out of today's plan.
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEngine } from '../../src/model/engine';

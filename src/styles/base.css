@@ -9,6 +9,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* focus moved up the page lands clear of the sticky top bar (WCAG 2.4.11, 2.4.12) */
+  scroll-padding-top: calc(var(--bar-h) + var(--s-2));
 }
 
 body {
@@ -98,6 +100,11 @@ main :is(a, button, input, select, summary, [tabindex='-1']) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* a table keeps its content width whatever width it is given: as a block it is clipped like any other element */
+table.sr-only {
+  display: block;
 }
 
 /* the single 720px column */

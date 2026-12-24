@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// "True, on the same rule" (D-60, w5-r2-sme B1 and B2): which sibling the card may show. On the real bank: the two
+// "Another statement on the same rule" (D-60, w5-r2-sme B1 and B2): which sibling the card may show. On the real bank: the two
 // round 1 examples never get the unrelated sibling, a sibling with the same figure comes first, no sibling that shares
 // nothing means no card, and no open mistake or recent reading is ever shown, with nothing falling back in.
 import { readFileSync } from 'node:fs';

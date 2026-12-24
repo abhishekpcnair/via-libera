@@ -1,11 +1,12 @@
 // UI-SPEC 5.8 Debrief for a handed-in mock: verdict in words (icon + word + colour), the exam terms once (IT),
 // the fixed "aim for 2" line, the wrong and blank statements with the right answer and Why folded,
 // one line on the weakest topic, and one next step.
-import { useEffect, useState } from 'react';
-import { errorReviewOn, getMockDebrief, startErrorReview, startMockReview, type MockDebriefView } from '../../app/api';
+import { forwardRef, useEffect, useRef, useState } from 'react';
+import { api, errorReviewOn, getMockDebrief, startErrorReview, startMockReview, type MockDebriefView } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { Lightbox } from '../shared/Lightbox';
@@ -34,26 +35,48 @@ function takeTimeUp(id: string): boolean {
   }
 }
 
-type Wrong = MockDebriefView['wrong'][number];
+/** A row; `meaning` is the statement's English meaning (EN users) once the facade gives it, else absent or null. */
+type Wrong = MockDebriefView['wrong'][number] & { meaning?: string | null };
 
 /** How many statements of a list show before "Show all". */
 const FIRST = 5;
 
-/** One compact review row: thumbnail left (opens the lightbox), statement at body size, answer line, Why folded. */
-function ReviewRow({ w, answerWord, onEnlarge }: { w: Wrong; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
+interface RowProps {
+  w: Wrong;
+  answerWord: (v: boolean) => string;
+  onEnlarge: (src: string) => void;
+  /** The first row shown by "Show all": it takes focus (tabIndex -1), so the keyboard goes on where the list grew. */
+  target?: boolean;
+}
+
+/**
+ * One compact review row: thumbnail left (opens the lightbox), statement at body size, answer line, Why folded, and
+ * for English users the English meaning, as after a practice answer.
+ */
+const ReviewRow = forwardRef<HTMLLIElement, RowProps>(function ReviewRow({ w, answerWord, onEnlarge, target = false }, ref) {
   const { t } = useT();
   return (
-    <li className={styles.row}>
+    <li ref={ref} className={styles.row} tabIndex={target ? -1 : undefined}>
+      {/* the rule, not only the chapter (ruling #8); the chapter when the bank has no rule name */}
+      <p className={styles.ruleLine}>
+        {w.item.sub ? (
+          <>
+            {t('mock.rule')} <span lang="it">{w.item.sub}</span>
+          </>
+        ) : (
+          t('mock.ruleTopic', { topic: w.topic })
+        )}
+      </p>
       <Statement text={w.item.text} figure={w.item.figure} onEnlarge={onEnlarge} compact />
       <p className={styles.answerLine}>
         <span>{w.choice && w.choice !== 'N' ? t('mock.yourAnswer', { answer: answerWord(w.choice === 'V') }) : t('mock.blank')}</span>
         {/* plain bold ink, no tick: a tick reads as "correct" and this row was wrong or blank (D-45, D-47) */}
         <span className={styles.right}>{t('mock.rightAnswer', { answer: answerWord(w.answerTrue) })}</span>
       </p>
-      {w.why && <WhyLine why={w.why} />}
+      {(w.why || w.meaning) && <WhyLine why={w.why} meaning={w.meaning ?? null} />}
     </li>
   );
-}
+});
 
 /** "7 wrong, 20 not answered." under the verdict, so the count on the button adds up; '' when none was left blank. */
 function splitLine(t: ReturnType<typeof useT>['t'], wrong: Wrong[]): string {
@@ -66,11 +89,16 @@ function splitLine(t: ReturnType<typeof useT>['t'], wrong: Wrong[]): string {
 function Rows({ items, blank = false, answerWord, onEnlarge }: { items: Wrong[]; blank?: boolean; answerWord: (v: boolean) => string; onEnlarge: (src: string) => void }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
+  const firstNew = useRef<HTMLLIElement>(null);
+  // "Show all" goes away when pressed: focus moves to the first row it added, not back to the top of the page
+  useEffect(() => {
+    if (all) firstNew.current?.focus();
+  }, [all]);
   return (
     <>
       <ol className={styles.list}>
-        {(all ? items : items.slice(0, FIRST)).map((w) => (
-          <ReviewRow key={w.item.qid} w={w} answerWord={answerWord} onEnlarge={onEnlarge} />
+        {(all ? items : items.slice(0, FIRST)).map((w, i) => (
+          <ReviewRow key={w.item.qid} ref={i === FIRST ? firstNew : undefined} target={all && i === FIRST} w={w} answerWord={answerWord} onEnlarge={onEnlarge} />
         ))}
       </ol>
       {!all && items.length > FIRST && (
@@ -129,6 +157,18 @@ export function Debrief() {
   const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // before the "All topics" stop a fail is expected: the debrief says so and points to the plan (G1)
+  const [early, setEarly] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.getProgress().then(
+      (p) => alive && setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done')),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -210,8 +250,36 @@ export function Debrief() {
               {state.d.changed.rightToWrong > 0 ? t('mock.changedBad', { count: state.d.changed.rightToWrong }) : t('mock.changedNone')}
             </p>
           )}
+          {/* a third mock on one day is scored but not counted (ruling #10): say so, once, under the verdict */}
+          {!state.d.counted && <p data-testid="debrief-not-counted">{t('mock.notCounted', { count: state.d.perDay })}</p>}
+          {!state.d.passed && early && (
+            <p data-testid="debrief-early">
+              {t('mock.earlyFail')} {t('mock.earlyNext')} <a href="#/today">{t('mock.toPlan')}</a>
+            </p>
+          )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
-          {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}
+          {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05).
+              The facade names no topic and sets `spread` then (weakestOf), so read both. One error: neither line (D-78) */}
+          {state.d.wrong.length > 1 &&
+            (state.d.weakest && state.d.weakest.errors >= 2 ? (
+              <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>
+            ) : state.d.weakest || state.d.spread ? (
+              <p data-testid="debrief-spread">{t('mock.weakestSpread')}</p>
+            ) : null)}
+          {/* the rules behind the errors (ruling #8): the bank's Italian names, the topic when there is none */}
+          {state.d.weakRules.length > 0 && (
+            <p data-testid="debrief-rules">
+              {t('mock.weakRules', { count: state.d.weakRules.length })}{' '}
+              {state.d.weakRules.map((r, k) => (
+                <span key={r.key}>
+                  {k > 0 && '; '}
+                  {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={r.topic} />}
+                  {r.errors > 1 && ` (${t('mock.ruleErrors', { count: r.errors })})`}
+                </span>
+              ))}
+              .
+            </p>
+          )}
 
           {/* the one next step sits right under the verdict, never below the list (PRD US-10) */}
           <div className={styles.actions}>

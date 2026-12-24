@@ -1,0 +1,33 @@
+{
+  "about": "Keys added by the copy group ahead of the screens that show them. Key: where it goes. Remove a key once src/ uses it.",
+  "keys": {
+    "first-run.result.estimate": "Result: moved up, right under the headline (first-run.result.estimates can then go)",
+    "first-run.result.mockMeans": "Result: one line before or after the aim line, the first time 'simulazioni' is used",
+    "daily.size.check": "Today: size line of the check step (step.checkStart / step.check), instead of a computed minute figure",
+    "first-run.check.firstResult": "Check intro and Today check step: second line after the 15-25 minute estimate",
+    "daily.today.mockErrors": "Today: note line after a failed mock (last mock not passed)",
+    "first-run.setup.checkNote": "Setup: line above the Start the check button",
+    "first-run.check.notExam": "Check intro: first line",
+    "first-run.check.italian": "Check intro (English UI only) and the Welcome English card",
+    "first-run.check.again": "Check intro: optional line for people trying the exam again",
+    "first-run.restore.intro": "G3: Welcome restore dialog, first line",
+    "first-run.restore.file": "G3: Welcome restore dialog, file field label",
+    "first-run.restore.reading": "G3: Welcome restore dialog, while the file is read",
+    "first-run.restore.answers": "G3: Welcome restore dialog summary, replaces first-run.restore.summary (plural, date with article)",
+    "first-run.restore.answersNoDate": "G3: Welcome restore dialog summary without a date, replaces first-run.restore.summaryNoDate",
+    "first-run.restore.restoring": "G3: Welcome restore dialog, while restoring",
+    "first-run.restore.done": "G3: Welcome restore dialog, after a restore",
+    "first-run.restore.empty": "G3: Welcome restore dialog, a copy with no answers",
+    "sameRule.answer": "Practice: same-rule card, under the statement",
+    "word.trapExplain": "Practice word sheet and Words: shown once, the first time a trap word is opened",
+    "reason.words": "Practice: reason line of a Review words session (reason.* keys are built at run time)",
+    "review.goal.studyMore": "Progress goal card: first option when the date is tight (before move and change)",
+    "settings.help.faq": "Help: FAQ section title",
+    "settings.help.faqBook": "Help: FAQ question",
+    "settings.help.faqBookBody": "Help: FAQ answer",
+    "settings.help.faqExam": "Help: FAQ question",
+    "settings.help.faqExamBody": "Help: FAQ answer (SME to confirm the attempt rules before release)",
+    "settings.backup.saved": "Settings backup: saved message on a phone or when the folder is not known (instead of savedDownloads)",
+    "daily.report.hideNote": "Practice: explanation-wrong sheet, under the hide button"
+  }
+}

@@ -63,15 +63,29 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
   }, [deadline, onTimeUp, t]);
 
   useEffect(() => {
+    // the Esc that closes a dialog (word sheet, lightbox, report sheet) must not go on to open this one: the browser may
+    // close the dialog before this listener runs, so a dialog closed a moment ago counts as open (w6 G4)
+    let closedAt = -Infinity;
+    const onClose = () => {
+      closedAt = performance.now();
+    };
     const onKey = (e: KeyboardEvent) => {
       // e.repeat: a held Esc that just closed a sheet must not go on to open this one
-      if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (performance.now() - closedAt < 400) return;
       e.preventDefault();
       if (exit === 'close') onStop?.();
       else dialog.current?.showModal();
     };
+    // "close" and "cancel" do not bubble: listen in the capture phase
+    document.addEventListener('close', onClose, true);
+    document.addEventListener('cancel', onClose, true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('close', onClose, true);
+      document.removeEventListener('cancel', onClose, true);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [exit, onStop]);
 
   const left = deadline !== null ? deadline - now : null;
@@ -96,8 +110,23 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
             <span aria-hidden="true">{mmss(left)}</span>
           </p>
         )}
-        <Button variant="outlined" className={styles.exit} onClick={() => (exit === 'close' ? onStop?.() : dialog.current?.showModal())}>
-          {exit === 'pause' ? t('session.pause') : exit === 'close' ? t('common.close') : t('session.leaveMock')}
+        <Button
+          variant="outlined"
+          className={styles.exit}
+          onClick={() => (exit === 'close' ? onStop?.() : dialog.current?.showModal())}
+          // the narrow bar shows "Esci" / "Leave"; the name stays the whole label, which starts with the visible word
+          aria-label={exit === 'leaveMock' ? t('session.leaveMock') : undefined}
+        >
+          {exit === 'pause' ? (
+            t('session.pause')
+          ) : exit === 'close' ? (
+            t('common.close')
+          ) : (
+            <>
+              <span className={styles.long}>{t('session.leaveMock')}</span>
+              <span className={styles.short}>{t('mock.exit')}</span>
+            </>
+          )}
         </Button>
       </div>
       <div className={styles.track} aria-hidden="true">

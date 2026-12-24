@@ -237,11 +237,13 @@ function ExamDate({ examDate, onChange }: { examDate: string | null; onChange: (
 
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'done'; text: string } | { kind: 'error' };
 
-/** "Save a copy". Used in the Backup card and in the reset dialog. */
+/** "Save a copy". Used in the Backup card and in the reset dialog. While it saves the button is aria-disabled, not
+ *  disabled: a disabled button drops the keyboard focus to the page, and the learner would start again from the top. */
 function useSaveCopy() {
   const { t } = useT();
   const [state, setState] = useState<SaveState>({ kind: 'idle' });
   const run = async () => {
+    if (state.kind === 'saving') return;
     setState({ kind: 'saving' });
     try {
       const r = await saveBackupFile();
@@ -401,9 +403,10 @@ function BackupCard() {
     <Card aria-labelledby="settings-backup">
       <h2 id="settings-backup">{t('settings.backup')}</h2>
       <p className={styles.meta}>{t('settings.backup.intro')}</p>
+      <p className={styles.meta}>{t('settings.backup.clearWarn')}</p>
       <div className={styles.group}>
         <div>
-          <Button variant="outlined" disabled={save.state.kind === 'saving'} onClick={() => void save.run()}>
+          <Button variant="outlined" aria-disabled={save.state.kind === 'saving' || undefined} onClick={() => void save.run()}>
             {t('settings.backup.save')}
           </Button>
         </div>
@@ -467,7 +470,7 @@ function ResetCard() {
           <h2 id={`${id}-t`}>{t('settings.reset.title')}</h2>
           <p id={`${id}-b`}>{t('settings.reset.body')}</p>
           <div>
-            <Button variant="filled" disabled={save.state.kind === 'saving'} onClick={() => void save.run()}>
+            <Button variant="filled" aria-disabled={save.state.kind === 'saving' || undefined} onClick={() => void save.run()}>
               {t('settings.reset.saveFirst')}
             </Button>
           </div>

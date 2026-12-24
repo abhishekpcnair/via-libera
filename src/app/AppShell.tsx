@@ -1,4 +1,5 @@
 // App shell: the road strip and the 56px top bar (wordmark, Today · Practice · Mistakes · Progress, gear).
+// Under 720px: wordmark and the gear with its word on one row, the four tabs on the row under it (UI-SPEC 3).
 // Session routes (check, session, mock) render their own SessionBar instead (src/ui/session/SessionBar).
 import { useEffect, type ReactNode } from 'react';
 import { type Key, useT } from '../i18n/t';
@@ -10,7 +11,7 @@ const TABS: ReadonlyArray<{ key: Key; path: string; match: RouteName[] }> = [
   { key: 'nav.today', path: '/today', match: ['today'] },
   { key: 'nav.practice', path: '/practice', match: ['practice'] },
   { key: 'nav.mistakes', path: '/mistakes', match: ['mistakes', 'words'] },
-  { key: 'nav.progress', path: '/progress', match: ['progress', 'revision'] },
+  { key: 'nav.progress', path: '/progress', match: ['progress', 'stats', 'revision'] },
 ];
 
 export interface AppShellProps {
@@ -83,6 +84,8 @@ export function AppShell({ route, tabs, progressHint, children }: AppShellProps)
           {tabs && (
             <a className={styles.gear} href="#/settings" aria-label={t('nav.settings')} aria-current={gearOn ? 'page' : undefined}>
               <GearIcon />
+              {/* under 720px the word shows next to the gear; wider, it is the link's name only */}
+              <span className={styles.gearLabel}>{t('nav.settings')}</span>
             </a>
           )}
         </div>

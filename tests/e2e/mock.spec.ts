@@ -13,7 +13,7 @@ test('mock exam handed in early leads to the debrief @full', async ({ page }) =>
   await tab(page, 'Practice');
   await page.getByRole('button', { name: 'Go to the mock' }).click();
   await expect(page).toHaveURL(/#\/mock$/);
-  await expect(page.getByText('30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most.')).toBeVisible();
+  await expect(page.getByText('30 statements, 20 minutes, no help (no English, no word explanations) and no pause. You pass with 3 errors at most.')).toBeVisible();
   await page.getByRole('button', { name: 'Start the mock' }).click();
 
   await expect(page.getByText(`Statement 1 of ${TOTAL}`, { exact: true })).toBeVisible();
@@ -46,7 +46,8 @@ test('mock exam handed in early leads to the debrief @full', async ({ page }) =>
   expect(errors).toBeLessThanOrEqual(TOTAL);
   await expect(page.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeVisible();
   await expect(page.getByRole('heading', { name: `${TOTAL - ANSWERED} statements not answered: they count as errors` })).toBeVisible();
-  await expect(page.getByText(/^Most of your errors were in: .+\.$/)).toBeVisible();
+  // one topic when it stands out, else the spread line (U-05)
+  await expect(page.getByText(/^(Most of your errors were in: .+|Errors across different topics)\.$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Practise (these \d+|this one)$/ })).toBeVisible();
 
   await tab(page, 'Today');
