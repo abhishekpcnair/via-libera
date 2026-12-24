@@ -41,11 +41,11 @@ test('"This explanation looks wrong": the prefilled issue URL, and Hide sends no
   await report.click();
   const sheet = page.getByRole('dialog', { name: 'This explanation looks wrong' });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByText('It needs a free account. This sends: the question number, the version of the explanations, the language and the app version.')).toBeVisible();
+  await expect(sheet.getByText('The GitHub page already holds the question number, the version of the explanations, the language and the app version. Nothing is sent until you post it yourself.')).toBeVisible();
   // opening the sheet sends nothing
   expect(await opened(page)).toEqual([]);
 
-  await sheet.getByRole('button', { name: 'Tell us on GitHub' }).click();
+  await sheet.getByRole('button', { name: 'Report the mistake (needs a free GitHub account)' }).click();
   await expect(sheet).toBeHidden();
   const urls = await opened(page);
   expect(urls).toHaveLength(1);

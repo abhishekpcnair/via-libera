@@ -150,7 +150,7 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
     // the "true on the same rule" card (D-56) sits under the Why: Italian statement, VERO in ink, never wider than the panel
     const card = page.locator('[data-same-rule]');
     if ((await card.count()) > 0) {
-      await expect(card.getByText('True, on the same rule')).toBeVisible();
+      await expect(card.getByText('Another statement on the same rule')).toBeVisible();
       await expect(card.locator('p[lang=it]')).toHaveCount(1);
       const fits = await card.evaluate((c) => {
         const panel = c.closest('section')!.getBoundingClientRect();

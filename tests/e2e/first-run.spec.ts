@@ -17,10 +17,11 @@ test('first run in English: welcome, setup skipped, check of 60, result, today a
   await result(page);
   // focus on the h1, the check's own count, and the first day's goal labelled "First estimate" (U-03)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await expect(page.getByText(/^In the check: \d+ errors? out of 60\.$/)).toBeVisible();
+  await expect(page.getByText(/^In the check: \d+ errors? out of 60$/)).toBeVisible();
   await expect(page.getByText('First estimate', { exact: true })).toBeVisible();
-  // no exam date: the Result gives the days instead of a verdict on a date; before a passed mock no earliest day (D-67)
-  await expect(page.getByText(/^At 30 minutes a day, a date from .+ on looks reachable today\. This narrows as you study\.$/)).toBeVisible();
+  // no exam date: the Result gives the days instead of a verdict on a date; before a passed mock no earliest day (D-70)
+  await expect(page.getByText(/^Book the exam from .+ on: at 30 minutes a day that looks reachable\. This narrows as you study\.$/)).toBeVisible();
+  await expect(page.getByText(/ at the earliest\.$/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Likely weak so far' })).toBeVisible();
 
   // one ranking (D-41): the first topic of the Result is the first step of Today
@@ -31,7 +32,7 @@ test('first run in English: welcome, setup skipped, check of 60, result, today a
   await toToday(page);
   await expect(page.getByRole('heading', { name: `Practice: ${first}` })).toBeVisible();
   await expect(page.getByText(/^This costs you the most errors\. /)).toBeVisible();
-  await expect(page.getByText('The check counts toward today.')).toBeVisible();
+  await expect(page.getByText('You already studied today with the check: these steps are extra.')).toBeVisible();
   await expect(page.getByRole('list', { name: "Today's steps" }).getByRole('listitem').first()).toBeVisible();
   // "Got it" moves focus on: to the next hint, and after the last one to the open stop's Start (U-08)
   const hint = page.getByRole('complementary', { name: 'Hint' });

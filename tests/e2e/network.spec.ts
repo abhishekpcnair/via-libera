@@ -34,7 +34,7 @@ test('a full journey makes no third-party request @smoke', async ({ page, contex
   await tab(page, 'Settings');
   await page.getByRole('link', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Use it like an app' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Use it like an app, on a phone or a computer' })).toBeVisible();
   // before 0.6.0 no installer to offer (wave 3 blockers), so no download button to an empty release page; from 0.6.0
   // (the version under test, D-28, W5) the link to the stable installer asset instead
   const soon = page.getByText('A Windows installer is coming.');

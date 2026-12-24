@@ -8,7 +8,7 @@
 //   link to the stable installer asset (W5).
 // With VL_CAPTURE=<dir> each screen is also saved at 1280x800, 1024x640 and 390x844 in EN and IT for the UX review.
 // The real updater (Rust, signatures, NSIS) is tested on the Windows runner (tests/windows, release.yml).
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { UPDATE, aboutUpdateLine, updateOffered } from '../windows/about';
@@ -22,6 +22,14 @@ const SIZES = [
 ] as const;
 const CAPTURE = process.env.VL_CAPTURE;
 const INSTALLER = 'https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe';
+/** The version the stand-in updater finds: one patch above the build under test, so the app offers it (M13). */
+const NEXT = (() => {
+  const [major, minor, patch] = (JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }).version
+    .split('-')[0]!
+    .split('.')
+    .map(Number);
+  return `${major}.${minor}.${patch! + 1}`;
+})();
 
 type Ctl = { check?: 'none' | 'offline' | 'ready' | 'hang'; download?: 'ok' | 'fail'; version?: string };
 
@@ -30,7 +38,7 @@ type Ctl = { check?: 'none' | 'offline' | 'ready' | 'hang'; download?: 'ok' | 'f
  * that finds a version hands out a new update handle (rid); `vl.e2e.log` lists the updater calls with their rid.
  */
 async function asWindowsApp(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+  await page.addInitScript((next: string) => {
     let id = 1;
     const ctl = (): Record<string, string> => JSON.parse(localStorage.getItem('vl.e2e.update') ?? '{"check":"none"}');
     const never = () => new Promise(() => undefined);
@@ -57,7 +65,7 @@ async function asWindowsApp(page: Page): Promise<void> {
             const n = Number(localStorage.getItem('vl.e2e.rid') ?? '7') + 1;
             localStorage.setItem('vl.e2e.rid', String(n));
             log(`check:${n}`);
-            return { rid: n, currentVersion: '0.6.0', version: c.version ?? '0.6.1', rawJson: {} };
+            return { rid: n, currentVersion: '0.6.0', version: c.version ?? next, rawJson: {} };
           }
           return null;
         }
@@ -76,7 +84,7 @@ async function asWindowsApp(page: Page): Promise<void> {
         throw new Error(`unexpected Tauri command ${cmd}`);
       },
     };
-  });
+  }, NEXT);
 }
 
 const setCtl = (page: Page, c: Ctl) => page.evaluate((v) => localStorage.setItem('vl.e2e.update', JSON.stringify(v)), c);
@@ -126,7 +134,7 @@ test.describe('Windows app screens @full', () => {
     await timedCheck(page);
     await toToday(page);
     await tour(page);
-    // day one: the launch check found 0.6.1, but no notice shows on day one (D-29)
+    // day one: the launch check found NEXT, but no notice shows on day one (D-29)
     await expect(page.getByText('A new version is ready.')).toHaveCount(0);
     await shot(page, 'today-day1', 'en');
 
@@ -211,7 +219,7 @@ test.describe('Windows app screens @full', () => {
               checking: 'Checking…',
               latest: 'You have the latest version.',
               offline: 'Could not check. Are you online?',
-              ready: 'Version 0.6.1 is ready.',
+              ready: `Version ${NEXT} is ready.`,
               installing: 'Updating. The app restarts by itself.',
               failed: 'The update did not finish. Your progress is safe. Try again later.',
               version: /^Version \S+$/,
@@ -221,8 +229,8 @@ test.describe('Windows app screens @full', () => {
               install: 'Aggiorna',
               checking: 'Controllo in corso…',
               latest: "Hai già l'ultima versione.",
-              offline: 'Controllo non riuscito. Sei connesso a internet?',
-              ready: 'La versione 0.6.1 è pronta.',
+              offline: 'Controllo non riuscito. C\'è la connessione a internet?',
+              ready: `La versione ${NEXT} è pronta.`,
               installing: "Aggiornamento in corso. L'app si riavvia da sola.",
               failed: "L'aggiornamento non è riuscito. I tuoi progressi sono al sicuro. Riprova più tardi.",
               version: /^Versione \S+$/,
@@ -293,7 +301,7 @@ test.describe('Windows app screens @full', () => {
     await setCtl(page, { check: 'ready', download: 'fail' });
     await page.goto('./#/about');
     await page.reload();
-    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1')); // pressed "Check for updates"
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion(NEXT)); // pressed "Check for updates"
     await install.click();
     await expect(line).toHaveText(UPDATE.failed);
     // About now shows only "Update": the helper takes its line and presses nothing
@@ -306,12 +314,12 @@ test.describe('Windows app screens @full', () => {
     await expect(line).toHaveText(UPDATE.installing);
     await expect.poll(() => bridgeLog(page)).toEqual(['check:8', 'download:8:bad', 'check:9', 'download:9:ok', 'install:9']);
 
-    // a restart the same day (the positive step starts the app again): "Version 0.6.1 is ready." from updateFound,
+    // a restart the same day (the positive step starts the app again): "Version NEXT is ready." from updateFound,
     // no "Check for updates", no new check until "Update"
     await page.reload();
     await expect(card).toBeVisible();
-    expect(await updateOffered(page)).toBe(UPDATE.readyVersion('0.6.1'));
-    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.readyVersion('0.6.1') });
+    expect(await updateOffered(page)).toBe(UPDATE.readyVersion(NEXT));
+    expect(await aboutUpdateLine(page)).toEqual({ button: 'update', line: UPDATE.readyVersion(NEXT) });
     expect(await bridgeLog(page)).toHaveLength(5);
     await install.click();
     await expect(line).toHaveText(UPDATE.installing);
@@ -341,7 +349,7 @@ test.describe('Windows app screens @full', () => {
     noErrors();
   });
 
-  test('Help in the Windows app: the Updates line, no "Get the Windows app" card', async ({ page }) => {
+  test('Help in the Windows app: the Updates line, no installer card', async ({ page }) => {
     const noErrors = watchErrors(page);
     await asWindowsApp(page);
     await welcome(page, 'en');
@@ -351,7 +359,7 @@ test.describe('Windows app screens @full', () => {
     await page.goto('./#/help');
     await expect(page.getByRole('heading', { name: 'Updates' })).toBeVisible();
     await expect(page.getByText(/^The Windows app checks once a day if there is a new version/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Get the Windows app' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Use it like an app, on a phone or a computer' })).toHaveCount(0);
     await shot(page, 'help-app', 'en');
     await language(page, 'it');
     await page.goto('./#/help');
@@ -381,10 +389,11 @@ test.describe('web build: the Windows screens stay out, Help offers the installe
       await page.getByRole('banner').getByRole('link', { name: lang === 'en' ? 'Settings' : 'Impostazioni', exact: true }).click();
       await page.getByRole('link', { name: lang === 'en' ? 'Help' : 'Aiuto', exact: true }).click();
       await expect(page).toHaveURL(/#\/help$/);
-      const card = page.getByRole('region', { name: lang === 'en' ? /^(Get the Windows app|Use it like an app)$/ : /^(Scarica l'app per Windows|Usala come un'app)$/ });
+      const card = page.getByRole('region', { name: lang === 'en' ? 'Use it like an app, on a phone or a computer' : "Usala come un'app, sul telefono o sul computer" });
       await expect(card).toBeVisible();
       const download = card.locator(`a[href="${INSTALLER}"]`);
-      const published = (await page.getByRole('heading', { name: lang === 'en' ? 'Get the Windows app' : "Scarica l'app per Windows" }).count()) > 0;
+      // one heading for both states (w6/fix-2 copy): the installer's own part says it is published
+      const published = (await card.getByRole('heading', { name: lang === 'en' ? 'If you like: the Windows installer' : 'Se vuoi: il programma di installazione per Windows' }).count()) > 0;
       if (published) {
         await expect(download).toHaveCount(1);
         await expect(card.locator('ol > li')).toHaveCount(3);
