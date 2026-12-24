@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
+  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
@@ -38,10 +38,40 @@ describe('goals: learning curve and hours', () => {
   });
 });
 
+describe('goals: suggested dates on weekdays (ruling #25)', () => {
+  it('nextWeekday moves Saturday and Sunday on to Monday and keeps a weekday', () => {
+    expect(nextWeekday('2027-01-29')).toBe('2027-01-29'); // Friday
+    expect(nextWeekday('2027-01-30')).toBe('2027-02-01'); // Saturday
+    expect(nextWeekday('2027-01-31')).toBe('2027-02-01'); // Sunday
+    expect(nextWeekday('2027-02-01')).toBe('2027-02-01'); // Monday
+  });
+  it('property: the no-date window and moveTo are weekdays, and moveTo is on track and at least a week later', () => {
+    const r = seededRng(25);
+    const dow = (d: string) => new Date(d + 'T00:00:00Z').getUTCDay();
+    for (let k = 0; k < 2000; k++) {
+      const today = new Date(Date.UTC(2027, 0, 1 + Math.floor(r() * 365))).toISOString().slice(0, 10),
+        eff = 5 + Math.floor(r() * 115),
+        hi = r() * 80,
+        h = H(hi / 3, hi / 2, hi),
+        w = planGoal({ today, minutes: eff, effective: eff, hours: h });
+      if (w.kind !== 'noDate') throw new Error('no-date');
+      expect([0, 6]).not.toContain(dow(w.lo));
+      expect([0, 6]).not.toContain(dow(w.hi));
+      const left = 1 + Math.floor(r() * 60),
+        date = new Date(Date.parse(today) + left * 86400000).toISOString().slice(0, 10),
+        g = planGoal({ today, examDate: date, minutes: eff, effective: eff, hours: h });
+      if (g.kind !== 'unreachable') continue;
+      expect([0, 6]).not.toContain(dow(g.moveTo));
+      expect(Date.parse(g.moveTo) - Date.parse(date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
+      expect(planGoal({ today, examDate: g.moveTo, minutes: eff, effective: eff, hours: h }).kind).toBe('onTrack');
+    }
+  });
+});
+
 describe('goals: plan status', () => {
   it('no date: a ready range that ends on the first day the on-track test passes (D-50)', () => {
     // near: 10 hours at 30 minutes is 20 days, inside the plain zone of the margin
-    expect(planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 8, 10) })).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-01-30' });
+    expect(planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 8, 10) })).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-02-01' });
     // far: 20 hours at 30 minutes is 40 plain days, but with the far margin the first date that fits is day 120
     const g = planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 10, 20) });
     expect(g).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-05-10' });

@@ -110,13 +110,23 @@ export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Mat
  *  Frozen: chosen on the tuning seeds (bases 1000 and 5000). Any change is tuned there and judged on a new held-out base
  *  named in a DECISIONS entry before the run. */
 export const NOT_REACHABLE_K = 1.3;
+/** Suggested dates fall on a weekday (ruling #25): the theory exam is held Monday to Friday, so a Saturday or Sunday
+ *  moves on to the Monday. UTC calendar days, the same days as addDay. The SME confirms Saturday sessions; until then
+ *  Saturday counts as weekend. Only ever moves a date later, so a date that fits still fits. */
+export const WEEKEND_DAYS: readonly number[] = [0, 6];
+export function nextWeekday(iso: string): string {
+  let d = iso;
+  for (let k = 0; k < 7 && WEEKEND_DAYS.includes(new Date(d + 'T00:00:00Z').getUTCDay()); k++) d = addDay(d, 1);
+  return d;
+}
 const isIsoDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z'));
 /** A move of the exam date shorter than this is not worth a call to the driving school (w4-r1 SME review, D-50). */
 export const MIN_MOVE_DAYS = 7;
 /** Reachability is judged on the top of the hours range (with the far-date margin) and the effective minutes.
  *  A date that is not on track is "not reachable" or "tight" (D-49); the on-track test itself is unchanged.
  *  With no date the window ends on the first day that passes that same test, so a date on or after the end of the
- *  window is always shown on track (D-50). One or two options, never zero. */
+ *  window is always shown on track (D-50). One or two options, never zero. The suggested dates (the no-date window
+ *  and moveTo) are moved on to a weekday (ruling #25). */
 export function planGoal(g: GoalInput): GoalStatus {
   const eff = Number.isFinite(g.effective) ? Math.max(1, g.effective) : 1,
     daysFor = (h: number) => Math.ceil((h * 60) / eff),
@@ -132,7 +142,7 @@ export function planGoal(g: GoalInput): GoalStatus {
   // a date that cannot be read is no date: the status must never throw into the screen
   if (!g.examDate || !isIsoDay(g.examDate)) {
     const lo = daysFor(g.hours.lo);
-    return { kind: 'noDate', lo: addDay(g.today, lo), hi: addDay(g.today, Math.max(lo, firstFit(daysFor(g.hours.hi)))) };
+    return { kind: 'noDate', lo: nextWeekday(addDay(g.today, lo)), hi: nextWeekday(addDay(g.today, Math.max(lo, firstFit(daysFor(g.hours.hi))))) };
   }
   if (g.examDate < g.today) return { kind: 'past', date: g.examDate };
   const left = daysFrom(g.today, g.examDate);
@@ -141,7 +151,7 @@ export function planGoal(g: GoalInput): GoalStatus {
   const move = Math.max(left + MIN_MOVE_DAYS, firstFit(Math.max(left + 1, daysFor(g.hours.hi))));
   // exactly NOT_REACHABLE_K × the time left is tight
   const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
-  const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: addDay(g.today, move) };
+  const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: nextWeekday(addDay(g.today, move)) };
   if (left > 0) {
     const add = Math.ceil(((g.hours.hi * 60 * farMargin(left)) / left - eff) / 5) * 5;
     if (eff + add <= MAX_MINUTES) st.addMinutes = Math.max(5, add);
