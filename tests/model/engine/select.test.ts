@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BLOCK_MAX, buildPlan, CONTRAST_SHARE, SIGN_CHAPTERS, drawExam, gain, nextCheckItem, REASON_KEY, replay, seededRng, type EngineState, type Ev,
+  BLOCK_MAX, buildPlan, CONTRAST_SHARE, SIGN_CHAPTERS, drawExam, gain, nextCheckItem, REASON_KEY, replay, seededRng, TUNE, type EngineState, type Ev,
 } from '../../../src/model/engine';
 import { clockAt, DAY, eb, ev, T0, TZ } from './fixture';
 
@@ -105,6 +105,33 @@ describe('select: plan caps', () => {
   it('gain peaks inside the range and scales with the learning rate', () => {
     expect(gain(0.5)).toBeGreaterThan(gain(0.95));
     expect(gain(0.5, 2)).toBeCloseTo(2 * gain(0.5), 12);
+  });
+});
+
+describe('select: interleave inside a block (ruling #29)', () => {
+  it('the same statements as without the shuffle, in a mixed order across subtopics', () => {
+    let mixed = 0,
+      runs = 0;
+    for (const seed of [21, 22, 23, 24]) {
+      const st = learner(seed),
+        clock = clockAt(T0 + 12 * DAY);
+      TUNE.mixBlock = false;
+      const plain = buildPlan(E, st, { minutes: 45, checkState: 'done' }, clock, seededRng(seed));
+      TUNE.mixBlock = true;
+      const mix = buildPlan(E, st, { minutes: 45, checkState: 'done' }, clock, seededRng(seed));
+      expect(mix.blocks.map((b) => b.id)).toEqual(plain.blocks.map((b) => b.id));
+      mix.blocks.forEach((b, k) => {
+        const p = plain.blocks[k]!;
+        expect(b.items.slice().sort()).toEqual(p.items.slice().sort());
+        if (b.mode === 'r' || b.exam || new Set(b.items.map((q) => E.key[E.idx.get(q)!])).size < 2) return;
+        // "one subtopic after the other": the number of subtopic switches is the number of subtopics minus 1
+        const sw = (l: string[]) => l.slice(1).filter((q, i) => E.key[E.idx.get(q)!] !== E.key[E.idx.get(l[i]!)!]).length;
+        runs++;
+        if (sw(b.items) > sw(p.items)) mixed++;
+      });
+    }
+    expect(runs).toBeGreaterThan(3);
+    expect(mixed / runs).toBeGreaterThan(0.5);
   });
 });
 

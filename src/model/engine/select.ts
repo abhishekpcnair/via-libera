@@ -92,6 +92,8 @@ export const TUNE = {
   /** Simulator only: the learner takes the error-review step after each mock (the re-ask when errSiblings is off).
    *  On in both arms of the D-57 ablation; off in the release gate runs, as in D-49 (D-58). */
   errStep: false as boolean,
+  /** Shuffle the order inside a practice block across its subtopics (ruling #29). */
+  mixBlock: true as boolean,
 };
 /** Review share of the slots at expected errors E (see TUNE). */
 export function reviewShare(E: number): number {
@@ -366,6 +368,15 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
       paired.add(i).add(sib);
       if (eb.fig[sib]) figs.add(eb.fig[sib]!);
       nC++;
+    }
+    // interleave (ruling #29): the block's subtopics and its contrast items in a mixed order, not one subtopic after
+    // the other. Its own rng from the plan seed, so the Thompson draws of the later blocks stay as they were.
+    if (TUNE.mixBlock) {
+      const mr = seededRng(hash32(seed + ':mix:' + bn));
+      for (let x = pick.length - 1; x > 0; x--) {
+        const j = Math.floor(mr() * (x + 1));
+        [pick[x], pick[j]] = [pick[j]!, pick[x]!];
+      }
     }
     const exploit = pick.reduce((a, i) => a + val[i]!, 0),
       explore = pick.reduce((a, i) => a + bon[i]!, 0);
