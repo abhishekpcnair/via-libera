@@ -207,6 +207,7 @@ export async function finishBlock(page: Page): Promise<void> {
 /** Open the mock from the Practice tab: the confirm card, or the running mock when one is open. */
 export async function toMock(page: Page): Promise<void> {
   await tab(page, 'Practice');
-  await page.getByRole('button', { name: 'Go to the mock' }).click();
+  // with a mock running the button says how long is left (G1 U-07)
+  await page.getByRole('button', { name: /^(Go to the mock|Continue: \d+ minutes? left)$/ }).click();
   await expect(page).toHaveURL(/#\/mock$/);
 }

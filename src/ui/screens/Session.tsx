@@ -260,8 +260,16 @@ export function Session() {
     if (card) {
       const c = card.getBoundingClientRect();
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
+      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
       const head = Math.min((card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24, c.bottom);
-      if (c.top - by < floor && head - by > floor + 1) by = Math.max(lineMin, Math.min(by, c.top - floor));
+      if (c.top - by < floor && head - by > floor + 1) {
+        const below = c.top - floor;
+        if (below >= Math.max(lineMin, 0)) by = Math.min(by, below);
+        // the card already starts above the fade with no scroll at all: it cannot go below it, so its heading and two
+        // lines are brought clear, as far as the verdict line under the bar (w5-r1-ux M1); here only, the statement
+        // may go under the bar
+        else by = Math.max(by, Math.min(head - floor, lineTop - bar - 8));
+      }
     }
     if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
