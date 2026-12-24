@@ -95,9 +95,10 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 
 ### 5.2 Data e minuti
 - **Scopo**: due dati per il piano. Entrambi hanno un valore predefinito, quindi basta un clic per andare avanti.
-- **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data).
-- **Minuti al giorno**: 15 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
-- **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta.
+- **Data dell'esame**: tre scelte: "No date yet" (preselezionata) · "In about 1 / 2 / 3 months" · "Pick a date" (apre il campo data). Scegliendo "Pick a date" il focus resta sul pulsante di scelta, così le frecce continuano a scorrere le scelte; con Tab si arriva poi agli elenchi di giorno, mese e anno.
+- **Minuti al giorno**: 15 · 20 · 30 · 45 · 60, con 30 preselezionato. (Nelle Impostazioni si può scegliere qualsiasi valore a passi di 5.)
+- **Principale**: "Start the check" / "Inizia il test". Non c'è il pulsante Salta. Il pulsante resta fissato in fondo alla finestra mentre le schede scorrono, così si vede a 390×844; sul telefono le schede sono compatte (margine interno 16px, spazi 8px).
+- **Focus**: il focus da tastiera su una scelta è l'anello `--focus` da 2px a 4px fuori dal riquadro, così non si confonde con il bordo in inchiostro della scelta fatta; un clic mostra solo la scelta fatta.
 - **Errore**: una data passata → "Pick a date in the future." in linea.
 
 ### 5.3 Test iniziale

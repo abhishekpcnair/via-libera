@@ -286,6 +286,22 @@ describe('Setup', () => {
     await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith(expect.objectContaining({ examDate: `${next}-04-30` })));
   });
 
+  it('offers 20 minutes, and "Pick a date" leaves focus on the radio', async () => {
+    render(<Setup />);
+    fireEvent.click(screen.getByLabelText('20 minutes'));
+    const pick = screen.getByLabelText('Pick a date') as HTMLInputElement;
+    pick.focus();
+    fireEvent.click(pick);
+    expect(screen.getByRole('group', { name: 'Exam date' })).toBeTruthy();
+    expect(document.activeElement).toBe(pick);
+    // the day, month and year lists follow the radio, so Tab reaches them next
+    const day = within(screen.getByRole('group', { name: 'Exam date' })).getByRole('combobox', { name: 'Day' });
+    expect(pick.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('No date yet'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith({ examDate: null, minutes: 20, setupDone: true }));
+  });
+
   it('adds whole months and clamps to a shorter month', () => {
     expect(monthsAhead(1, new Date(2027, 0, 31, 12))).toBe('2027-02-28');
     expect(monthsAhead(3, new Date(2026, 11, 20, 12))).toBe('2027-03-20');

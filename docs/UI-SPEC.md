@@ -96,9 +96,10 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 
 ### 5.2 Date and minutes
 - **Purpose**: two inputs for the plan. Both have defaults, so the screen can be passed with one click.
-- **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field).
-- **Minutes a day**: 15 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
-- **Primary**: "Start the check" / "Inizia il test". There is no Skip button.
+- **Exam date**: three choices: "No date yet" (preselected) · "In about 1 / 2 / 3 months" · "Pick a date" (opens the date field). Choosing "Pick a date" leaves focus on the radio, so the arrow keys keep moving through the choices; Tab then reaches the day, month and year lists.
+- **Minutes a day**: 15 · 20 · 30 · 45 · 60, 30 preselected. (Settings allows any step of 5.)
+- **Primary**: "Start the check" / "Inizia il test". There is no Skip button. The button is pinned to the bottom of the window while the cards scroll, so it is in view at 390×844; on a phone the cards are compact (16px padding, 8px gaps).
+- **Focus**: keyboard focus on a choice is the 2px `--focus` ring 4px outside the tile, so it never reads as the chosen tile's ink border; a click shows the chosen state alone.
 - **Error**: a past date → "Pick a date in the future." inline.
 
 ### 5.3 Check
