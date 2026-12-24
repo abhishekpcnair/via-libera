@@ -1,6 +1,6 @@
 # w7-r1 review: Tester (Back in first run `w7/back`, Stats page `w7/stats`)
 
-Read at `afcbc04` (`w7/back`) and `ce168a5` (`w7/stats`), both cut from `origin/w6/engine`, against D-68, D-69, D-70,
+Read at `afcbc04` (`w7/back`) and `ce168a5` (`w7/stats`), both cut from `origin/w6/engine`, against D-71, D-72, D-73,
 `docs/stories/stats-and-back.md` and UI-SPEC 5.1 to 5.3 and 5.14. The question for this round: do the tests cover the
 numbers and the states, and is there any regression in first run.
 
@@ -20,7 +20,7 @@ Run by me in WSL (node 22, `PW_LOCAL=1`, `vite preview` on my own port 4461), in
 **`w7/back`: GO to merge.** No blockers. Two majors to settle before the release that ships it.
 
 **`w7/stats`: not yet.** Two blockers: the screen states are not tested (B1), and one line on the page is not true
-until `w6/fix-1` (D-67) is in (B2).
+until `w6/fix-1` (D-70) is in (B2).
 
 First run: **no regression found.** `first-run`, `language-pack` (DEF-43, both tests) and `language` pass on each
 branch and on the two merged. `guard` keeps its old answers for every route once the check has started
@@ -46,7 +46,7 @@ in the e2e would also catch the narrow-screen layout of the sparse states.
 
 **B2 (`w7/stats`, merge order): "Worked out at your first visit today, as on Progress. It changes tomorrow."
 (`stats.exam.held`) is false on this branch.** `statsSource().E` reads `derived().goal.E`, which moves with each answer
-during the day. This line must not reach main before `w6/fix-1` (D-67) and the switch to `goalVerdict().E`, with
+during the day. This line must not reach main before `w6/fix-1` (D-70) and the switch to `goalVerdict().E`, with
 `GoalHold.E` keeping `pwLo/pwHi/passLo/passHi` (or the topic and pass ranges collapse to single points). Done means: that
 switch at merge, and a test that answers after the first visit leave the Exam card's numbers and the topic ranges the
 same that day, and that they change the next day. If `w7/stats` has to merge first, drop the line until then.
@@ -61,7 +61,7 @@ for the partial-check day.
 
 **M2 (`w7/back`): the spec item "the first practice Why is in the newly picked language" after an EN to IT switch has
 no e2e.** Only the interface language and `html lang` are checked. Add it to `first-run-back` test 1 (one practice
-answer after the check, its Why in Italian), or have the PO move the item out of D-69.
+answer after the check, its Why in Italian), or have the PO move the item out of D-72.
 
 **M3 (`w7/back`): a Setup draft can be left behind for good.** From the Check intro, Indietro → Setup, change the
 minutes, then the browser's Forward to `#/check` and Begin: the check runs with the old minutes (fine, nothing was
@@ -71,7 +71,7 @@ and it travels in every "Save a copy". Fix: clear the draft when the check begin
 
 **M4 (both, merge): conflicts are with `w6/fix-3`, not between these two.** `fix-3` also adds a Check-intro link to
 Setup (`first-run.check.backToSetup`, after the card) and edits Welcome, Setup and Check. Keep one link, `nav.back` above
-the card as in D-69, and re-run `first-run-back` and both `language-pack` tests after that merge; they are the tests that
+the card as in D-72, and re-run `first-run-back` and both `language-pack` tests after that merge; they are the tests that
 guard DEF-43.
 
 ## Minors
@@ -96,5 +96,5 @@ guard DEF-43.
 - SME (content veto): "Indietro" and "Attuale"; the pass-chance wording, the honesty lines and all Italian Stats strings;
   the how-sure thresholds; the per-rule range method; grouping guesses by the rounded value; the two topic orders; the
   missing line on how a mistake closes.
-- Docs: D-69 lives on `w7/design`, D-70 on `w7/stats`. Neither number clashes on these two branches; check again against
+- Docs: D-72 lives on `w7/design`, D-73 on `w7/stats`. Neither number clashes on these two branches; check again against
   the `w6/fix-*` branches at merge.

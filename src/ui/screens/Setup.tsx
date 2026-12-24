@@ -1,6 +1,6 @@
 // UI-SPEC 5.2 Date and minutes. Both inputs have defaults ("No date yet", 30 minutes), so one click passes the screen.
 // No Skip button (D-38). A past date is refused inline. "Back" opens the language choice; what was entered is kept as a
-// draft on every change, so the link and the browser's Back both find it again (D-69).
+// draft on every change, so the link and the browser's Back both find it again (D-72).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, kvGet, kvSet } from '../../app/api';
 import { go } from '../../app/router';
@@ -26,7 +26,7 @@ export function monthsAhead(n: number, from: Date = new Date()): string {
   d.setDate(Math.min(from.getDate(), last));
   return isoDay(d);
 }
-/** The settings key of the Setup draft, cleared by "Start the check" (D-69). */
+/** The settings key of the Setup draft, cleared by "Start the check" (D-72). */
 const DRAFT_KEY = 'setupDraft';
 interface Draft {
   choice: DateChoice;

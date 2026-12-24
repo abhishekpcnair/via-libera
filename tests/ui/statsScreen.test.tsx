@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Stats screen states (UI-SPEC 5.14, D-68, D-71; w7-r1 QA B1): getStats() is stubbed with a view per state, so each
+// Stats screen states (UI-SPEC 5.14, D-71, D-74; w7-r1 QA B1): getStats() is stubbed with a view per state, so each
 // state the page can be in is rendered and its visible text checked, in EN and once in IT.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe('Stats: the exam card', () => {
-  it('the plain state: numbers in words and the "first visit today" line of the held day (D-67, D-71)', async () => {
+  it('the plain state: numbers in words and the "first visit today" line of the held day (D-70, D-74)', async () => {
     await show(view());
     const c = card('stats-exam');
     expect(within(c).getByText('About 5 errors in a mock')).toBeTruthy();
@@ -115,14 +115,14 @@ describe('Stats: the exam card', () => {
     return text;
   };
 
-  it('the pass count at the top says "9 or more" only when round(10 x pass) is 10, never "10 of 10" (D-71, D-72)', async () => {
+  it('the pass count at the top says "9 or more" only when round(10 x pass) is 10, never "10 of 10" (D-74, D-75)', async () => {
     expect(await passText(0.96)).toBe('Out of 10 mocks today, you would pass 9 or more.');
     expect(await passText(0.96, 0.7, 1)).toBe('Out of 10 mocks today, you would pass 9 or more, and likely at least 7.');
     expect(await passText(0.86)).toBe('Out of 10 mocks today, you would pass about 9.');
     expect(await passText(0.86, 0.7, 0.97)).toBe('Out of 10 mocks today, you would pass about 9 (between 7 and 9).');
   });
 
-  it('the pass count at the bottom says "1 or fewer" only when round(10 x pass) is 0, never "0 of 10" (D-71, D-72)', async () => {
+  it('the pass count at the bottom says "1 or fewer" only when round(10 x pass) is 0, never "0 of 10" (D-74, D-75)', async () => {
     expect(await passText(0.03)).toBe('Out of 10 mocks today, you would pass 1 or fewer.');
     expect(await passText(0.03, 0, 0.3)).toBe('Out of 10 mocks today, you would pass 1 or fewer, and likely at most 3.');
     expect(await passText(0.12)).toBe('Out of 10 mocks today, you would pass about 1.');
@@ -196,7 +196,7 @@ describe('Stats: does the app guess right?', () => {
     expect(within(c).queryByRole('progressbar')).toBeNull();
   });
 
-  it('the three verdicts on the page say which way the exam estimate is off; none promises that it corrects itself (D-71, D-72)', async () => {
+  it('the three verdicts on the page say which way the exam estimate is off; none promises that it corrects itself (D-74, D-75)', async () => {
     const cases = [
       ['match', 'Its guesses match your answers well.'],
       ['hopeful', 'It has been too hopeful: you got fewer right than it expected. You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more.'],
@@ -278,7 +278,7 @@ describe('Stats in Italian', () => {
     expect(within(table).getByText('Ancora poche risposte')).toBeTruthy();
   });
 
-  it('the hopeful and careful verdicts in Italian (D-72)', async () => {
+  it('the hopeful and careful verdicts in Italian (D-75)', async () => {
     setLang('it');
     const cases = [
       ['hopeful', -0.8, "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni."],

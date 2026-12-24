@@ -760,7 +760,7 @@ describe('Progress', () => {
     expect(await screen.findByText('At the top: the topics that can cost you the most errors in the exam, from how often you miss them and how many statements each one gets.')).toBeTruthy();
   });
 
-  it('a first estimate is labelled on the goal card, with the reason (D-67)', async () => {
+  it('a first estimate is labelled on the goal card, with the reason (D-70)', async () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(
       goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true, firstEstimate: true, reasonKey: 'studyDays' }),

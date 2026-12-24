@@ -1,4 +1,4 @@
-// Stats (D-68): every derived number of the page, from the pure builders and the engine additions.
+// Stats (D-71): every derived number of the page, from the pure builders and the engine additions.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,7 +57,7 @@ describe('the exam card numbers', () => {
     expect(passOf10(0.64, 0.41, 0.83)).toEqual({ n: 6, lo: 4, hi: 8, top: false, bottom: false });
     expect(passOf10(0.5, 0.6, 0.4)).toEqual({ n: 5, lo: 5, hi: 5, top: false, bottom: false });
   });
-  it('the shown pass count stays within 1 to 9 (D-71): never "10 of 10" nor "0 of 10"', () => {
+  it('the shown pass count stays within 1 to 9 (D-74): never "10 of 10" nor "0 of 10"', () => {
     expect(passOf10(0.97)).toEqual({ n: 9, lo: 9, hi: 9, top: true, bottom: false });
     expect(passOf10(1, 0.9, 1)).toEqual({ n: 9, lo: 9, hi: 9, top: true, bottom: false });
     expect(passOf10(0.92, 0.7, 0.99)).toEqual({ n: 9, lo: 7, hi: 9, top: false, bottom: false });
@@ -74,7 +74,7 @@ describe('the exam card numbers', () => {
       expect(r.bottom).toBe(Math.round(10 * p) <= 0);
     }
   });
-  it('"9 or more" and "1 or fewer" only at the unclamped ends, round(10 x pass) of 10 or 0 (D-72)', () => {
+  it('"9 or more" and "1 or fewer" only at the unclamped ends, round(10 x pass) of 10 or 0 (D-75)', () => {
     expect(passOf10(0.86)).toMatchObject({ n: 9, top: false, bottom: false });
     expect(passOf10(0.96)).toMatchObject({ n: 9, top: true, bottom: false });
     expect(passOf10(0.12)).toMatchObject({ n: 1, top: false, bottom: false });
@@ -243,7 +243,7 @@ describe('engine additions (additive: E, lo and hi unchanged)', () => {
   });
 });
 
-describe('no model words on screen (D-68)', () => {
+describe('no model words on screen (D-71)', () => {
   const load = (f: string) => JSON.parse(readFileSync(join(process.cwd(), 'src', 'i18n', f), 'utf8')) as Record<string, string>;
   for (const f of ['en.json', 'it.json']) {
     it(`stats.* strings in ${f}`, () => {

@@ -1,7 +1,7 @@
 // The goal state line (D-49, D-50): an icon and a short state word before the goal sentence, so the three states
 // differ by icon and text, never by colour alone. On track: tick; tight: clock; not reachable: warning triangle.
-// The verdict is the facade's one verdict (D-67, U-02): every screen shows the state it is given, nothing else.
-// On the first day it carries the "First estimate" tag (U-03); GoalReasonLine is the one-line reason (U-04, D-64).
+// The verdict is the facade's one verdict (D-70, U-02): every screen shows the state it is given, nothing else.
+// On the first day it carries the "First estimate" tag (U-03); GoalReasonLine is the one-line reason (U-04, D-67).
 import type { GoalStatus } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { ClockIcon, TickIcon, WarningIcon } from './Icons';

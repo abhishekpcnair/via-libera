@@ -1,4 +1,4 @@
-// First run, Back (D-69): from Setup back to the language choice and from the check's start card back to Setup, with
+// First run, Back (D-72): from Setup back to the language choice and from the check's start card back to Setup, with
 // what was entered kept. A language change on the way back switches the whole interface.
 import { type Page, expect, test } from '@playwright/test';
 import { NET_WAIT, watchErrors, welcome } from './flows';

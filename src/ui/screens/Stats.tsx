@@ -1,6 +1,6 @@
-// Stats (UI-SPEC 5.14, D-68, docs/stories/stats-and-back.md): the second sub-tab of Progress. One card per question a
+// Stats (UI-SPEC 5.14, D-71, docs/stories/stats-and-back.md): the second sub-tab of Progress. One card per question a
 // learner asks, a number with one plain line under it, every chart with a "Show as a table" table. No pass-% headline:
-// the pass chance is "about n of 10 mocks" only (UI-SPEC 9 as amended by D-68). No filled button but the empty state's.
+// the pass chance is "about n of 10 mocks" only (UI-SPEC 9 as amended by D-71). No filled button but the empty state's.
 import { useEffect, useRef } from 'react';
 import { getStats } from '../../app/stats';
 import { PASS_MAX, PASS_MIN } from '../../model/stats';
@@ -58,7 +58,7 @@ const range = (t: Translator['t'], lo: number, hi: number) => (lo === hi ? Strin
 
 // ---------- S2 ----------
 
-/** "About n of 10 mocks"; "9 or more" and "1 or fewer" only when the unclamped count is 10 or 0 (D-71, D-72),
+/** "About n of 10 mocks"; "9 or more" and "1 or fewer" only when the unclamped count is 10 or 0 (D-74, D-75),
  *  never "10" or "0". */
 function passLine(t: Translator['t'], p: StatsView['today']): string {
   const { pass: n, passLo: lo, passHi: hi } = p;
@@ -81,7 +81,7 @@ function ExamCard({ v }: { v: StatsView }) {
       <p>{t('stats.exam.range', { lo: v.today.lo, hi: v.today.hi })}</p>
       <p data-testid="stats-pass">{passLine(t, v.today)}</p>
       <p className={styles.meta}>{t('stats.exam.luck')}</p>
-      {/* the held value of the day (D-67), the same as on Progress and Today */}
+      {/* the held value of the day (D-70), the same as on Progress and Today */}
       <p className={styles.meta} data-testid="stats-held">{t('stats.exam.held')}</p>
       {v.firstEstimate && <p className={styles.meta}>{t('stats.exam.firstBody', { n: v.firstAnswers })}</p>}
       <ChartFrame

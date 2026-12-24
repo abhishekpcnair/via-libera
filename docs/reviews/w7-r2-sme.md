@@ -1,9 +1,9 @@
 # w7-r2 review: SME (Stats page on `w7/stats`, Back links on `w7/back`)
 
 Read at `0cdd151` (`w7/stats`) and `afcbc04` (`w7/back`, unchanged since round 1), against the round 1 SME review
-(`docs/reviews/w7-r1-sme.md`), D-68, D-70 and D-71. Question asked: are the numbers and their plain-word explanations
+(`docs/reviews/w7-r1-sme.md`), D-71, D-73 and D-74. Question asked: are the numbers and their plain-word explanations
 correct, and do they mislead about exam readiness? Read: the diff `e5b00d3..0cdd151` (`src/model/stats.ts`
-`passOf10`, `Stats.tsx` `passLine()`, every changed EN and IT string, the story and D-71). I did not re-run the tests.
+`passOf10`, `Stats.tsx` `passLine()`, every changed EN and IT string, the story and D-74). I did not re-run the tests.
 
 ## Verdict
 
@@ -17,7 +17,7 @@ correct, and do they mislead about exam readiness? Read: the diff `e5b00d3..0cdd
 
 | # | Status | Note |
 |---|---|---|
-| B1 held-day line | Closed on this branch | `stats.exam.held` is gone in EN and IT and the card has no such line. Condition: `w7/stats` must not reach a release before the `w6/fix-1` (D-67) merge brings the held E back, because until then Stats moves with every answer while Progress and Today hold for the day, and nothing on the page says so. The Tester confirms the line and the hold together on the merged build (D-71). |
+| B1 held-day line | Closed on this branch | `stats.exam.held` is gone in EN and IT and the card has no such line. Condition: `w7/stats` must not reach a release before the `w6/fix-1` (D-70) merge brings the held E back, because until then Stats moves with every answer while Progress and Today hold for the day, and nothing on the page says so. The Tester confirms the line and the hold together on the merged build (D-74). |
 | B2 pass count 1 to 9 | Partly closed, see R2-B2 | `passOf10` keeps n, lo and hi within 1 to 9; the sweep test holds `1 <= lo <= n <= hi <= 9`. |
 | B3 guess verdicts | Hopeful closed; careful reopened as R2-B1 | "Read the estimate above as a little better than you are, and trust your mocks more." is right and warns in the right case. |
 
@@ -25,7 +25,7 @@ correct, and do they mislead about exam readiness? Read: the diff `e5b00d3..0cdd
 
 | # | Where | Problem | Fix |
 |---|---|---|---|
-| R2-B1 | `stats.guess.careful`, `en.json:702`, `it.json:702`; story line 122 | "The estimate above may be a little low." / "La stima qui sopra potrebbe essere un po' bassa." This was my own round 1 wording and it is wrong. The estimate above is a count of errors ("About {mid} errors in a mock"). If the app has been too careful, the expected errors are a little **high** and the pass count a little low. A learner reads "low" against the big number and thinks they will make more errors than shown. It errs on the safe side, but it says the opposite of what is true. | Mirror the hopeful line: "It has been too careful: you got more right than it expected. Read the estimate above as a little worse than you are." / "È stata troppo prudente: ne hai fatte giuste più del previsto. Considera la stima qui sopra un po' peggiore di te." Update the story and D-71. |
+| R2-B1 | `stats.guess.careful`, `en.json:702`, `it.json:702`; story line 122 | "The estimate above may be a little low." / "La stima qui sopra potrebbe essere un po' bassa." This was my own round 1 wording and it is wrong. The estimate above is a count of errors ("About {mid} errors in a mock"). If the app has been too careful, the expected errors are a little **high** and the pass count a little low. A learner reads "low" against the big number and thinks they will make more errors than shown. It errs on the safe side, but it says the opposite of what is true. | Mirror the hopeful line: "It has been too careful: you got more right than it expected. Read the estimate above as a little worse than you are." / "È stata troppo prudente: ne hai fatte giuste più del previsto. Considera la stima qui sopra un po' peggiore di te." Update the story and D-74. |
 | R2-B2 | `Stats.tsx` `passLine()`; `stats.ts` `passOf10` | Because hi is clamped to 9 and hi >= n, every n = 9 takes the "9 or more" branch. n = 9 comes from any pass from 0.85 up, so a learner at 0.85 to 0.95 (8.5 to 9.5 of 10) is told "9 or more", where round 1 said "about 9". That overstates readiness in the one direction that matters (for example `passOf10(0.86)` gives "you would pass 9 or more"). My round 1 rule "at 9 with hi 9" was meant for the case the clamp removes, not every 9. | Say "9 or more" only when the unclamped `round(10 x pass)` is 10 (pass >= 0.95); for n = 9 below that keep "about 9 (between {lo} and 9)". Same rule at the bottom for "1 or fewer" (unclamped n = 0, pass < 0.05). Pass a flag (`passTop`, `passBottom`) from `passOf10` into the view rather than reading it off the clamped values. Add tests at 0.86 ("about 9") and 0.96 ("9 or more"), and 0.12 ("about 1") and 0.03 ("1 or fewer"). |
 
 ## Sign-off on the new pass-line wording
@@ -53,6 +53,6 @@ thresholds and the 300-answer gate are unchanged and still approved. The new scr
 
 ## For the record
 
-SME sign-off on D-68, D-70 and D-71 content follows once R2-B1 and R2-B2 are fixed; the held-day line is signed off
+SME sign-off on D-71, D-73 and D-74 content follows once R2-B1 and R2-B2 are fixed; the held-day line is signed off
 separately on the `w6/fix-1` merge build. R2-B1 corrects my own round 1 wording; the branch owner records it under
-D-71 (or its new number at merge).
+D-74 (or its new number at merge).

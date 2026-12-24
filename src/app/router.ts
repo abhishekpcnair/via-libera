@@ -46,7 +46,7 @@ const PATTERNS: ReadonlyArray<[RouteName, string]> = [
   ['progress', '/progress'],
   // Progress opened at "Your goal" (the Result's "See your options" link, D-51)
   ['progress', '/progress/goal'],
-  // Stats, the second sub-tab of Progress (D-68); the topics path focuses "Topics and rules"
+  // Stats, the second sub-tab of Progress (D-71); the topics path focuses "Topics and rules"
   ['stats', '/progress/stats'],
   ['stats', '/progress/stats/topics'],
   ['settings', '/settings'],
@@ -62,7 +62,7 @@ export const DEFAULT_PATH = '/today';
 /** Progress opened at "Your goal": the Result's "See your options" link for a tight or not-reachable date (D-51). */
 export const GOAL_PATH = '/progress/goal';
 
-/** Stats opened at "Topics and rules": the link under Progress's topic bars (D-68). */
+/** Stats opened at "Topics and rules": the link under Progress's topic bars (D-71). */
 export const STATS_TOPICS_PATH = '/progress/stats/topics';
 
 /** Parse a hash ("#/revision/4") into a route. Unknown paths give null. */

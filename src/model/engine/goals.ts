@@ -37,7 +37,7 @@ export type GoalStatus =
    *  hours range (D-09). Neither is ever shown or counted as on track. */
   | { kind: 'unreachable'; state: GoalState; date: string; planned: number; effective: number; addMinutes?: number; moveTo: string; reason?: GoalReason }
   | { kind: 'past'; date: string };
-/** U-04 (D-64): the main reason a date is not on track, or a no-date window ends late, for a one-line explanation.
+/** U-04 (D-67): the main reason a date is not on track, or a no-date window ends late, for a one-line explanation.
  *  studyDays: fewer than 5 study days, so the range is a first guess and wide; gaps: skipped days or uneven days
  *  bring the pace down (the on-track test reads paceLow); margin: the date is far, and a forecast that far ahead gets
  *  a safety margin (FAR) that the plain hours would not need. Missing: the hours needed are more than the time left. */
@@ -96,7 +96,7 @@ export function effectiveMinutes(days: Record<string, DayStat>, today: string, s
   return Math.max(1, Math.min(setting, ms / span / 60000));
 }
 
-/** DEF-07 re-tune (D-64): the on-track test reads a lower bound of the pace, not its mean. Over the same window as
+/** DEF-07 re-tune (D-67): the on-track test reads a lower bound of the pace, not its mean. Over the same window as
  *  effectiveMinutes, the mean minus PACE_Z standard errors of the daily minutes (skipped days 0), never above the mean
  *  and at least 1. A learner who studies on some days and not on others has a noisy 14-day mean; read two weeks in, a
  *  run of good days can make a date look on track that the long-run pace does not reach. Steady learners lose little
@@ -135,8 +135,8 @@ export const FAR = { start: 35, per: 40, max: 3 };
 export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Math.max(0, daysLeft - FAR.start) / FAR.per);
 /** D-49 (DEF-07): a date that is not on track is "not reachable" when the middle estimate of the hours needs more than
  *  NOT_REACHABLE_K × the time left at the effective minutes (no far margin); every other such date is "tight".
- *  Frozen: re-tuned by D-64 from 1.3 to 1.2 on the tuning seeds (bases 1000 and 5000) and judged on held-out base
- *  11,000,000, named in D-64 before its run. Any change is tuned there and judged on a new held-out base named in a
+ *  Frozen: re-tuned by D-67 from 1.3 to 1.2 on the tuning seeds (bases 1000 and 5000) and judged on held-out base
+ *  11,000,000, named in D-67 before its run. Any change is tuned there and judged on a new held-out base named in a
  *  DECISIONS entry before the run. */
 export const NOT_REACHABLE_K = 1.2;
 /** Suggested dates fall on a weekday (ruling #25): the theory exam is held Monday to Friday, so a Saturday or Sunday
@@ -189,12 +189,12 @@ export function planGoal(g: GoalInput): GoalStatus {
   const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
   const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: nextWeekday(addDay(g.today, move)), ...(reason ? { reason } : {}) };
   const add = minutesToAdd(g, left);
-  // D-09: "Study N minutes a day" only up to MAX_MINUTES; D-67 (PO): and at most the learner's own minutes + ADD_CAP
+  // D-09: "Study N minutes a day" only up to MAX_MINUTES; D-70 (PO): and at most the learner's own minutes + ADD_CAP
   if (add !== null && eff + add <= Math.min(MAX_MINUTES, Math.max(eff, g.minutes) + ADD_CAP)) st.addMinutes = Math.max(5, add);
   return st;
 }
 
-/** D-67 (PO, SME to accept): "Study N minutes a day" is offered only when N is at most the learner's own minutes + 30.
+/** D-70 (PO, SME to accept): "Study N minutes a day" is offered only when N is at most the learner's own minutes + 30.
  *  A bigger jump is not a plan a learner keeps; "Ask to move your exam" is always there (D-09). */
 export const ADD_CAP = 30;
 /** Minutes a day to add to the effective minutes so a date `left` days away passes the on-track test, in steps of 5 (the

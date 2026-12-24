@@ -1,7 +1,7 @@
 # w7-r2 review: Tester (Back in first run `w7/back`, Stats page `w7/stats`)
 
 Read at `afcbc04` (`w7/back`, unchanged since round 1) and `0cdd151` (`w7/stats`: `339894a` fix, `6f99649` test,
-`0cdd151` docs), against `w7-r1-qa.md`, `w7-r1-sme.md`, D-68, D-70, D-71 and `docs/stories/stats-and-back.md`. The
+`0cdd151` docs), against `w7-r1-qa.md`, `w7-r1-sme.md`, D-71, D-73, D-74 and `docs/stories/stats-and-back.md`. The
 question is the same as in round 1: do the tests cover the numbers and the states, and is there any regression in first
 run.
 
@@ -49,7 +49,7 @@ part of the blocker, and it stays as a minor (n1).
 **B2 (held-day line false on this branch): closed on this branch, open as a merge condition.** `stats.exam.held` is
 removed from both string files and from the page, and the exam card test checks in EN and IT that no "first visit" or
 "changes tomorrow" line is shown. That is the round 1 fallback ("if `w7/stats` has to merge first, drop the line until
-then"). D-71 records what has to come back at the `w6/fix-1` (D-67) merge.
+then"). D-74 records what has to come back at the `w6/fix-1` (D-70) merge.
 
 ## Numbers checked this round
 
@@ -67,14 +67,14 @@ then"). D-71 records what has to come back at the `w6/fix-1` (D-67) merge.
 
 ## Merge conditions (not Tester blockers, tracked here so they are not lost)
 
-- **At the `w6/fix-1` (D-67) merge:** switch `statsSource().E` to `goalVerdict().E`, keep `pwLo/pwHi/passLo/passHi` in
+- **At the `w6/fix-1` (D-70) merge:** switch `statsSource().E` to `goalVerdict().E`, keep `pwLo/pwHi/passLo/passHi` in
   `GoalHold.E`, bring `stats.exam.held` back in EN and IT, and add the test that answers after the first visit leave the
   exam card and topic ranges the same that day and change them the next day. Until then the line stays out. The Tester
   re-runs `stats.spec.ts`, `statsScreen` and the first-run e2e on the merged build and confirms.
 - **SME sign-off** on the bracket parts of the new pass lines ("(at least {lo})", "(at most {hi})", "(almeno {lo})",
   "(al massimo {hi})"). The SME gave "9 or more" and "1 or fewer", not the brackets. Content veto is the SME's.
-- **D-71 numbering:** free on every branch I checked (highest elsewhere: D-69 on `w7/design`, D-67 on `w6/fix-1`).
-  Note that `w6/fix-1` and `w6/fix-3` both reach D-67, so the merge owner should check that pair for a clash too.
+- **D-74 numbering:** free on every branch I checked (highest elsewhere: D-72 on `w7/design`, D-70 on `w6/fix-1`).
+  Note that `w6/fix-1` and `w6/fix-3` both reach D-70, so the merge owner should check that pair for a clash too.
 
 ## Still open from round 1 (unchanged, not blockers)
 

@@ -1,4 +1,4 @@
-// Stats facade (D-68, docs/stories/stats-and-back.md section 5): getStats() for the Stats screen. It reads the same
+// Stats facade (D-71, docs/stories/stats-and-back.md section 5): getStats() for the Stats screen. It reads the same
 // facade views as Today, Mistakes and Progress (so the counts are the same), plus statsSource() for the engine state,
 // E of the day, the answer log and the engine's guesses before each answer. Nothing here is stored but the daily
 // snapshot, which api.ts writes when E of a day is first worked out.

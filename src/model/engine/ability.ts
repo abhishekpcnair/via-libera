@@ -118,7 +118,7 @@ export function joinRecall(ps: number, it: ItemState | undefined, now: number, o
   return clampP(opts.recall === 'mix' ? R + (1 - R) * ps : Math.max(ps, 0.5 + 0.5 * R));
 }
 
-/** Stats (D-68): the chance right on a rule (subtopic) in the exam, at the mean of its items (P(correct) floored at
+/** Stats (D-71): the chance right on a rule (subtopic) in the exam, at the mean of its items (P(correct) floored at
  *  0.5, as E is), with a 10th to 90th range from the spread of the skill behind it (overall, chapter and rule). Skill
  *  only: item memory is left out, so it says how well the rule is known, not how well its seen items are remembered. */
 export function subSkill(a: Ability, eb: EngineBank, key: string, opts: EngineOpts = DEFAULT_OPTS): { p: number; lo: number; hi: number } {
@@ -384,7 +384,7 @@ function setItem(st: EngineState, eb: EngineBank, i: number, it: ItemState): voi
   }
 }
 
-/** Stats (D-68): called by replay before an answer is applied, with the P(correct) the engine gave it from the answers
+/** Stats (D-71): called by replay before an answer is applied, with the P(correct) the engine gave it from the answers
  *  before it only. Only for answers outside the check that are not "Non lo so". */
 export type PredictHook = (ev: Ev, p: number) => void;
 

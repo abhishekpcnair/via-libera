@@ -22,7 +22,7 @@ type Restore =
   | { state: 'error'; message: string };
 
 export function Welcome() {
-  // back from Setup (D-69): the language already chosen is marked "Current" in its own language
+  // back from Setup (D-72): the language already chosen is marked "Current" in its own language
   const current = api.prefs.get().lang;
   const [busy, setBusy] = useState<Lang | null>(null);
   // the language the restore dialog speaks: the one of the link that opened it
@@ -47,7 +47,7 @@ export function Welcome() {
     setFailed(null);
     try {
       // saving the language also loads its help pack, which may come late; by then the learner may have moved on.
-      // Only a learner still on Welcome is moved (DEF-43). Setup keeps its draft across a language change (D-69)
+      // Only a learner still on Welcome is moved (DEF-43). Setup keeps its draft across a language change (D-72)
       await api.prefs.set({ lang });
       goFrom('welcome', '/setup');
     } catch {

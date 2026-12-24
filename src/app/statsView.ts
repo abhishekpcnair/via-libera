@@ -1,4 +1,4 @@
-// The Stats view (D-68, docs/stories/stats-and-back.md section 5): what getStats() gives the Stats screen.
+// The Stats view (D-71, docs/stories/stats-and-back.md section 5): what getStats() gives the Stats screen.
 // Every number is already rounded for the screen: integers, "out of 10" where the spec says so, lo <= mid <= hi.
 import type { ReasonCode, TodayStep } from './api';
 

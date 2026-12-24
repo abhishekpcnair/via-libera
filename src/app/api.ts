@@ -551,7 +551,7 @@ const dayAt = (ts: number = Date.now()): string => dayOf(ts, { tzOffsetMin: -new
 const daysBetween = (a: string, b: string): number => (b >= a ? daysFrom(a, b) : -daysFrom(b, a));
 
 let stCache: { evs: EventRow[]; tz: number; st: EngineState } | null = null;
-/** Stats (D-68): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
+/** Stats (D-71): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
  *  it made in all. */
 let preds: { p: number; ok: boolean }[] = [];
 let predN = 0;
@@ -767,7 +767,7 @@ function derived(): Derived {
   return derivedCache;
 }
 
-/** Stats (D-68): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
+/** Stats (D-71): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
 let snapDay = '';
 function keepSnapshot(day: string, st: EngineState, E: { mid: number; pw: number[]; pass: number }, open: number): void {
   if (snapDay === day || !store || st.n === 0) return;
@@ -1650,7 +1650,7 @@ export const api: Api = {
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
-      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-69)
+      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-72)
       if (patch.lang) {
         bump();
         await loadPack(patch.lang);
@@ -2038,7 +2038,7 @@ export interface CheckResultView {
 
 const CHECK_WEAK_MIN = 3;
 const CHECK_WEAK_WRONG = 2;
-/** U-11 (PO proposal, SME/UX to rule, D-67): a topic counts as weak only when at least this share of its answers is
+/** U-11 (PO proposal, SME/UX to rule, D-70): a topic counts as weak only when at least this share of its answers is
  *  wrong. */
 export const WEAK_SHARE = 1 / 3;
 
@@ -2229,7 +2229,7 @@ export async function hideWhy(qid: string): Promise<void> {
   bump();
 }
 
-// ---------- one goal verdict (U-02, U-03, D-67) ----------
+// ---------- one goal verdict (U-02, U-03, D-70) ----------
 
 /** The hours and E behind the goal, held for the day (U-03): computed at the first read of a day (and again when the
  *  check state changes), then the same for every read that day, so answering more, or worse, never moves the verdict
@@ -2239,7 +2239,7 @@ interface GoalHold {
   key: string;
   day: string;
   hours: HoursRange;
-  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-70). */
+  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-73). */
   E: ERange;
 }
 
@@ -2761,11 +2761,11 @@ export async function markBackupSaved(): Promise<void> {
   await saveNoticeDoc({ lastBackup: dayAt() });
 }
 
-// ---------- Stats (D-68): what src/app/stats.ts reads; no other screen uses it ----------
+// ---------- Stats (D-71): what src/app/stats.ts reads; no other screen uses it ----------
 
 /** The facade state behind the Stats page, read-only: the engine state and bank, E of the day, the answer log, the
- *  mocks and the engine's guesses before each answer. E is the held value of the day (D-67), the same one Result,
- *  Progress and Today read, with its pass and per-chapter ranges (D-70). */
+ *  mocks and the engine's guesses before each answer. E is the held value of the day (D-70), the same one Result,
+ *  Progress and Today read, with its pass and per-chapter ranges (D-73). */
 export function statsSource() {
   const d = derived();
   const e = need(eng);

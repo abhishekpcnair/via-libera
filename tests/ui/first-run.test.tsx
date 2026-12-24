@@ -360,7 +360,7 @@ describe('Check', () => {
     await act(async () => ready());
     expect(begin.getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
-    // one back link on the intro, Back to Setup (D-69)
+    // one back link on the intro, Back to Setup (D-72)
     expect(screen.getAllByRole('link', { name: /back/i }).map((l) => l.getAttribute('href'))).toEqual(['#/setup']);
   });
 
@@ -653,7 +653,7 @@ describe('first-run hints', () => {
   });
 });
 
-// ---------- Back in first run (D-69) ----------
+// ---------- Back in first run (D-72) ----------
 
 describe('Back in first run', () => {
   it('Setup links back to Welcome as its first link, and keeps what was entered as a draft', async () => {

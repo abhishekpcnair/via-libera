@@ -904,7 +904,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 
 ## v0.9 engine backlog (24/12/2026)
 
-### D-62 Booking additions and mocks per day (ruling #9, #10; amends D-05)
+### D-65 Booking additions and mocks per day (ruling #9, #10; amends D-05)
 - **Issue**: D-05's "Book the exam" counts any 3 good mocks, also warm ones (statements seen in the last 14 days) and a run that hides a very bad mock just before it. A learner can also sit mock after mock on one day until three pass. D-56 stores `fresh` and `missedSubs` on each mock and left their use to the SME's own entry.
 - **Views**: SME (D-05 owner): fresh mocks, none of the last 5 above 5 errors, and later "no rule missed in 2 of the last 5". PO: the repeated-rule part stays advice on M5 until the simulator shows the 85% gate still holds. Tester: a power curve and a false-ready rate for the old and the new rule. BE: one rule, called by the app's M5 and the simulator (D-55).
 - **Decision**:
@@ -917,9 +917,9 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **Tests**: the D-55 parity test with fresh, missing and stale rows and missed subtopics (4,000 random histories); unit tests for each new part, and a power curve (5 mocks, P(wrong) per statement 0.01 to 0.15): the chance to pass the mock condition falls with the error rate under both rules, and the new rule never passes where D-05 fails.
   - **Copy**: "Next: 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors." (EN, IT). The SME confirms the wording.
 - **Why**: a warm mock overstates readiness, and one very bad recent mock is a warning that 3 good ones do not erase. The SME owns D-05; the PO keeps the unmeasured part as advice.
-- **Acceptance**: provisional until the SME accepts the rule and its wording and the Tester accepts the gate numbers below (D-63).
+- **Acceptance**: provisional until the SME accepts the rule and its wording and the Tester accepts the gate numbers below (D-66).
 
-### D-63 v0.9 engine backlog: rules step, rule names, milestone checks, weekday dates, mixed blocks (ruling #7, #8, #24, #25, #29; amends D-32, D-33)
+### D-66 v0.9 engine backlog: rules step, rule names, milestone checks, weekday dates, mixed blocks (ruling #7, #8, #24, #25, #29; amends D-32, D-33)
 - **Issue**: the ruling's v0.9 engine items. A rule missed in mock after mock never gets its own work; the Debrief and Mistakes name only chapters; Progress shows a stop without its numbers; suggested exam dates fall on weekends; a block asks one subtopic after the other.
 - **Views**: BE and FE (one pass, one branch), SME (subtopic labels, pedagogy of the rules step), Tester (gate re-run), PO (ruling).
 - **Decision**:
@@ -936,7 +936,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **#29 Mixed order**: the items of a practice block are shuffled across its subtopics, from the plan seed, so the selection and the later blocks are unchanged (`TUNE.mixBlock`). The daily Mixed block (D-32 entry, sim gate) is not in this entry.
   - **`ENGINE_VERSION`** is `v0.9.0`, so the plan is rebuilt on update day (D-21).
   - **Gates**: no gate row or `LIMITS` value changes. #7, #9, #25 and #29 can move gate numbers, so the release gate set is re-run on the tuning bases 1000 and 5000 and on held-out base **9,000,000**, named here before the run and never run before (6 gate personas × 50 learners, all sets, 30 days; goal and book sets 30 per persona). If a blocking row fails, the part that moves it is found by a run per commit and held behind its flag, as in D-58, and a new held-out base is named.
-- **Results** (all six items on, D-62 included; 50 learners per persona, all sets, 30 days; goal and book sets 30 per persona; `docs/test-reports/v0.9-engine-backlog.md`):
+- **Results** (all six items on, D-65 included; 50 learners per persona, all sets, 30 days; goal and book sets 30 per persona; `docs/test-reports/v0.9-engine-backlog.md`):
 
   | Base | True E engine vs port | ECE | E MAE d10-30 | "Not reachable" precision / recall | Clear shown "not reachable" / with finite hours | Tight share | Book: true pass (shown) | Blocking rows |
   |---|---|---|---|---|---|---|---|---|
@@ -945,16 +945,16 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   | 9,000,000 (held out, run once) | 4.945 vs 5.307 | 0.0149 | 0.512 | 0.746 / 0.715 | 0.758 / 0.959 | 0.415 | 0.977 (37 of 90) | all pass |
 
   - Nothing is held. Two blocking rows sit close to their limits on bases 1000 and 9,000,000: recall of "not reachable" (0.704 and 0.715, limit 0.7) and clear cases shown "not reachable" (0.757 and 0.758, limit 0.75). D-58 had 0.727 / 0.737 and 0.774 / 0.789. The Tester decides whether that margin needs a look before the RC.
-  - Booking by rule (D-62, report only), D-05 before / ruling #9 / ruling #9 with (c): shown to 42 / 41 / 41 (base 1000), 39 / 35 / 35 (5000), 37 / 37 / 37 (9,000,000) of 90; mean day 35.6 / 39.9 / 40.1, 34.4 / 36.9 / 37.2, 32.7 / 37.7 / 37.8; true pass 0.964 / 0.971 / 0.971, 0.963 / 0.969 / 0.969, 0.970 / 0.977 / 0.977; false ready 0% under all three rules on all three bases. Condition (c) keeps the 0.85 row on these bases, and changes no learner's booking except a later day; a later entry can turn it on (D-62).
+  - Booking by rule (D-65, report only), D-05 before / ruling #9 / ruling #9 with (c): shown to 42 / 41 / 41 (base 1000), 39 / 35 / 35 (5000), 37 / 37 / 37 (9,000,000) of 90; mean day 35.6 / 39.9 / 40.1, 34.4 / 36.9 / 37.2, 32.7 / 37.7 / 37.8; true pass 0.964 / 0.971 / 0.971, 0.963 / 0.969 / 0.969, 0.970 / 0.977 / 0.977; false ready 0% under all three rules on all three bases. Condition (c) keeps the 0.85 row on these bases, and changes no learner's booking except a later day; a later entry can turn it on (D-65).
   - Report only: within-learner AUC 0.674 / 0.675 / 0.674 (running accuracy 0.537 / 0.536 / 0.537), calibration slope 1.214 / 1.214 / 1.235, `eceFirst` 0.0091 / 0.0081 / 0.0103; mock freshness 0.76 (strong) to 0.90 per persona; the 20,000-answer timing row 78 to 366 ms with other jobs on the machine.
 - **Why**: these are the ruling's v0.9 engine rows. Each is small, and each is behind a flag or a test, so one that moves a gate can be held without the others.
 - **Acceptance**: provisional until the Tester accepts the gate numbers and the SME accepts the rules step, the rule labels and the weekday rule.
 
 ## v0.9 RC fixes (24/12/2026)
 
-### D-64 DEF-07 re-tune for the RC: the on-track test reads a lower bound of the pace, k = 1.2, held-out base 11,000,000 (amends D-49)
-- **Issue**: DEF-07 reopened as S1 in `docs/test-reports/v0.9-calibration.md`. On held-out base 7,000,000 three blocking D-49 rows fail: 3 of 1518 unreachable dates shown on track (all `irregular` learners read on day 14), "not reachable" recall 0.6996 (limit 0.7; the tool printed 0.700) and clear cases shown "not reachable" 0.743 (limit 0.75). On the v0.9 engine (D-63) the tuning base 1000 is at 0.704 and 0.757, so the rows sit at their limits.
-- **Views**: Tester (G1): no limit moves; any change tuned on 1000 and 5000 only and judged on a new held-out base named here before its run, and 7,000,000 must pass too (9,000,000, read in D-63, does not replace it). BE (G1): the on-track misses come from a noisy 14-day pace two weeks in (a learner who skips more than half the days at random can study most days of the first two weeks), the recall and clear-case misses from k.
+### D-67 DEF-07 re-tune for the RC: the on-track test reads a lower bound of the pace, k = 1.2, held-out base 11,000,000 (amends D-49)
+- **Issue**: DEF-07 reopened as S1 in `docs/test-reports/v0.9-calibration.md`. On held-out base 7,000,000 three blocking D-49 rows fail: 3 of 1518 unreachable dates shown on track (all `irregular` learners read on day 14), "not reachable" recall 0.6996 (limit 0.7; the tool printed 0.700) and clear cases shown "not reachable" 0.743 (limit 0.75). On the v0.9 engine (D-66) the tuning base 1000 is at 0.704 and 0.757, so the rows sit at their limits.
+- **Views**: Tester (G1): no limit moves; any change tuned on 1000 and 5000 only and judged on a new held-out base named here before its run, and 7,000,000 must pass too (9,000,000, read in D-66, does not replace it). BE (G1): the on-track misses come from a noisy 14-day pace two weeks in (a learner who skips more than half the days at random can study most days of the first two weeks), the recall and clear-case misses from k.
 - **Decision**:
   - **On-track test, lower bound of the pace** (`goals.paceLow`, `PACE_Z` = 1): the on-track test (D-49 "unchanged" rule) reads the effective minutes minus one standard error of the daily minutes over the same window (skipped days 0), never above the effective minutes, at least 1; before 5 study days it is the setting, as before. The no-date window and `moveTo` use the same test, so a date on or after the window's end is still on track (D-50). The "not reachable" split keeps the plain effective minutes. On the tuning bases a steady learner loses about 10% of the pace in this test, an `irregular` one about 30%; the closest unreachable date to the on-track line moves from 0.54 to 0.38 of it for `irregular` on base 1000; reachable dates shown on track go from 21 to 20 (1000) and 24 to 22 (5000).
   - **k = 1.2** (was 1.3, `NOT_REACHABLE_K`). Chosen on 1000 and 5000 only (offline replay of the goal reads, then the in-repo run below), at the point where the slack of precision, recall and the clear-case row is about equal: precision 0.738 / 0.734, recall 0.742 / 0.777, clear 0.782 / 0.803, finite hours 0.974 / 0.972, tight share 0.378 / 0.348 (replay figures).
@@ -966,7 +966,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: Tester (G1): accepts the method and the base, provisional on the five-base run. SME: to accept (the states and their wording are unchanged; more dates move from tight to not reachable). PO informed.
 - **Why**: the safety row failed on learners whose pace the app had over-read; the fix makes the on-track test more careful exactly where the pace is uncertain and costs steady learners little. k is moved, not the limits, and the judgement is on bases the tuning never saw.
 
-### D-65 Compact mock timer below 560 px of height (D-a; amends UI-SPEC 4 "bar not pinned")
+### D-68 Compact mock timer below 560 px of height (D-a; amends UI-SPEC 4 "bar not pinned")
 - **Issue**: UI-SPEC 4 pins the session bar, answer buttons, dot grid and Next only in windows at least 560px high; below that the page scrolls normally. In a mock this hides the clock as soon as the learner scrolls to a long statement or a figure, in the one screen where time is the rule (20 minutes, D-34). Raised in the v0.9 RC fix list (Mock, G4).
 - **Decision**:
   - Below 560px of height (and at 200% zoom), the mock keeps **one compact timer line** pinned at the top of the column: the time left only ("12:34", the same text and `aria` name as the full bar, its minute announcements unchanged), at most one line of the current text size plus 8px padding. Nothing else is pinned: statement, figure, buttons and dot grid scroll as before, and nothing is clipped or covered.
@@ -977,7 +977,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (ruling), UX (layout), Tester (a11y, no new blocker). SME: not concerned.
 - **Why**: the exam's own rule is visible time; a pinned single line costs about 32px and keeps the "nothing is covered" rule of UI-SPEC 4 for every other part of the screen.
 
-### D-66 V, F and N while focus is on the statement; the practice tab order as built (D-b; amends UI-SPEC 11)
+### D-69 V, F and N while focus is on the statement; the practice tab order as built (D-b; amends UI-SPEC 11)
 - **Issue**: UI-SPEC 11 says the V/F/N keys work only while focus is inside the answer group and gives the tab order VERO → FALSO → I don't know → Pause. In the check, focus moves to the new statement heading (UI-SPEC 11), so a keyboard learner must press Tab before every answer key; raised by the keyboard-only persona run (v0.9 RC fix list). The tab order the app ships in practice differs from the spec's list in places; the spec, not the app, is out of date.
 - **Decision**:
   - The V and F keys (and N in the check) also work while focus is on the statement (its heading or text block, the element focus moves to). They still do nothing anywhere else on the page, never in a text field, and the Settings switch "Keyboard shortcuts" still turns them all off. No global Enter key.
@@ -987,7 +987,7 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (ruling), UX, Tester. SME: not concerned.
 - **Why**: focus already lands on the statement by design; making the keys work there removes a dead key press per statement without a global shortcut.
 
-### D-67 One goal state, "first estimate", held for the day, and a cap on "Study N minutes" (D-c; amends D-09, D-41, D-49, D-50)
+### D-70 One goal state, "first estimate", held for the day, and a cap on "Study N minutes" (D-c; amends D-09, D-41, D-49, D-50)
 - **Issue**: the v0.9 persona round (5 personas) found Result and Progress giving different verdicts for the same learner on the same day, a verdict that improved after a worse practice block or a failed mock (the estimate was recomputed on every answer, with a seed that changed with each answer), a no-date "earliest" day before a date later shown tight, suggested minutes far above the learner's own, and day-one weak topics named on a small share of wrong answers.
 - **Decision** (BE in `src/app/api.ts` and `src/model/engine/goals.ts`; screens render, G3 and G5):
   - **One verdict** (`goalVerdict`): Result, Progress, Today and the goal card read one facade function with the same inputs. The check day and mocks count toward study days the same way everywhere (`studyDays` over the engine's days).
@@ -995,26 +995,26 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **No earliest day before a passed mock**: until a mock has 3 errors or fewer the no-date window gives its end only ("ready by about …"; the facade sets `lo` to `hi`, `earliest: false`).
   - **"First estimate"**: on the first day with answers the goal carries `firstEstimate: true`; Result and Progress label it (EN "First estimate" / IT "Prima stima", G3 and G5 own the strings via t()).
   - **"Study N minutes a day"** is offered only when N is at most the learner's own minutes + 30 (`ADD_CAP`) and at most 120 (D-09). "Ask to move your exam" is always there, so a card never has zero options.
-  - **Reason line** (U-04, D-64): `reasonKey` `studyDays` | `gaps` | `margin` for a one-line reason; the strings are the SME's.
+  - **Reason line** (U-04, D-67): `reasonKey` `studyDays` | `gaps` | `margin` for a one-line reason; the strings are the SME's.
   - **Weak topics** (U-11, PO proposal): a topic is weak only with at least 3 answers, 2 wrong and at least a third of them wrong (`isWeak`). Result's "Likely weak so far" and Progress's "weakest first" use one ranking (`rankTopics`: wrong share, then the engine's chapter rank, then exam weight); the day-one plan follows the Result's order (D-41).
 - **Acceptance**: PO (ruling, the +30 cap and the 1/3 share are PO proposals). SME: to accept the cap, the 1/3 share, the "first estimate" label and the hidden earliest day (content veto). Tester: accepts the facade tests (`tests/ui/rcFacade.test.ts`), including "Result, then practice 3 of 10, then a failed mock: the same or a worse state".
 - **Why**: one learner, one day, one answer to "will I be ready?". An estimate that wobbles with every answer, or gets better after a failed mock, is not honest (D-09), and an option nobody can keep is not an option.
 
 ## v0.7 design (24/12/2026)
 
-### D-68 Stats page as a Progress sub-tab (amends UI-SPEC 3, 5.10, 9; number may need renumbering at merge)
+### D-71 Stats page as a Progress sub-tab (amends UI-SPEC 3, 5.10, 9)
 - **Issue**: learners cannot see why the plan picks what it picks, or whether the app's guess about them is right. The parent app has a Stats tab for this; Via Libera has none.
 - **Views**: UX (design, place), SME (wording, honesty, the pass-chance exception), BE (what the facade can give or derive on device), PO (navigation). Story: `docs/stories/stats-and-back.md`.
 - **Decision**:
   - A Stats page as the second sub-tab of Progress (**Progress | Stats** / **Progressi | Statistiche**, `#/progress/stats`), not a 5th main tab: the four tabs are the daily loop, a 5th costs width at 1024px, and the sub-tab is a pattern learners know from Mistakes | Words.
   - Eight cards (story section 4): today's expected errors with its range over time and mocks on the same chart; practice per day and week; per chapter and per rule likely right of 10 with a range and a how-sure word; mistakes and reviews; mocks; how today's plan was picked; expected against actual right answers after 300 answers; what the numbers cannot see.
-  - The numbers of the day are the held values of D-67, so Stats never disagrees with Progress or Today.
+  - The numbers of the day are the held values of D-70, so Stats never disagrees with Progress or Today.
   - Pass chance is shown on Stats only, as "about n of 10 mocks" with a range; never a percentage or a headline (exception to UI-SPEC 9).
   - BE adds `getStats()` (appended to `api.ts`), per-chapter and pass ranges from the existing 200 samples, a rule-level helper, a prediction hook in replay (each guess made before its answer), and a daily snapshot under the settings key `statsDaily` (at most 365 days, in backups). No new dependency; `getStats()` under 100 ms at 20,000 events.
 - **Acceptance**: provisional. SME: the pass-chance exception, the honesty lines, the IT strings (content veto). PO: the place in navigation. Tester: the seeds and budgets of the story.
 - **Why**: a learner who can check the app trusts it for the right reasons; the uncertainty is said out loud, in words, not hidden in one number.
 
-### D-69 Back from Setup and from the Check's start card (amends UI-SPEC 5.1 to 5.3, `guard`; number may need renumbering at merge)
+### D-72 Back from Setup and from the Check's start card (amends UI-SPEC 5.1 to 5.3, `guard`)
 - **Issue**: after picking a language, a learner cannot go back to change it (persona round, 24/12/2026).
 - **Views**: UX, FE, PO. The brief asked for Back to the language choice on both screens.
 - **Decision**:
@@ -1024,8 +1024,8 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: PO (one step back on the Check). Tester: the e2e IT → EN → IT switch and the guard unit test of the story.
 - **Why**: a choice that cannot be undone on the first screen is the first thing a new learner hits.
 
-### D-70 Stats build notes (D-68 as built on `w7/stats`; number may need renumbering at merge)
-- **Issue**: D-68 left some choices to the build; this records them so the merge and the sign-offs see them.
+### D-73 Stats build notes (D-71 as built on `w7/stats`)
+- **Issue**: D-71 left some choices to the build; this records them so the merge and the sign-offs see them.
 - **Decision** (FE and BE):
   - **Files**: the facade is a new `src/app/stats.ts` (`getStats()`) over the Today, Mistakes and Progress views plus one appended `statsSource()` in `api.ts`; types in `src/app/statsView.ts`; pure builders in `src/model/stats.ts`; the screen is `Stats.tsx`, `StatsCharts.tsx` (hand-drawn SVG) and its own lazy chunk (about 25 kB, 8 kB gzip). `api.ts` also gets the guess ring in `engState()` and the snapshot write in `derived()`.
   - **Range of the day**: "Most likely between {lo} and {hi}" is the Result's range (10th to 90th percentile of the error count), so Stats and Result show the same three numbers. The band of the chart stores the same range each day.
@@ -1033,24 +1033,24 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **Per rule**: chance right at the mean of the rule's items, skill only (item memory left out), floored at 0.5 as in E; the range uses the spread of the overall, chapter and rule skill together.
   - **Guess groups**: by the guess rounded out of 10 (not cut down), so a group's name and its mean guess agree.
   - **Mistakes card**: the line on how a mistake closes is left out: the Mistakes screen has no such text yet (SME owns the wording, D-56).
-  - **Merge with `w6/fix-1` (D-67)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge. Until then it is not shown (D-71).
-  - **Not in this branch**: the Back links (D-69) are built on `w7/back`.
+  - **Merge with `w6/fix-1` (D-70)**: this branch is cut from `w6/engine`, which has no held E yet, so `statsSource().E` reads `derived().goal.E`. At merge it must read `goalVerdict().E`, and `GoalHold.E` must keep `pwLo`, `pwHi`, `passLo` and `passHi` (else the topic ranges and the pass range collapse to the point values). The line "Worked out at your first visit today" is only true after that merge. Until then it is not shown (D-74).
+  - **Not in this branch**: the Back links (D-72) are built on `w7/back`.
 - **Checks**: gate tables of `tests/calibration/gates.test.ts` identical to `w6/engine` (the new outputs are additive); `getStats()` 43 to 68 ms at 20,000 answers inside vitest (the Tester's run on the reference machine is still owed).
 - **Acceptance**: SME (the rule and guess-group choices, the missing close line), BE (the `api.ts` blocks), Tester (budget run).
 
-### D-71 Stats review round 1 fixes (amends D-68, D-70; number may need renumbering at merge)
+### D-74 Stats review round 1 fixes (amends D-71, D-73)
 - **Issue**: the w7-r1 SME and Tester reviews of `w7/stats` (`docs/reviews/w7-r1-sme.md`, `docs/reviews/w7-r1-qa.md`) found three wording blockers and untested screen states.
 - **Decision**:
-  - **"Worked out at your first visit today"** (`stats.exam.held`) is dropped from this branch: `statsSource().E` reads `derived().goal.E`, which moves with each answer, so the line is not true yet. It comes back at the `w6/fix-1` (D-67) merge, with the switch to `goalVerdict().E`, `GoalHold.E` keeping `pwLo/pwHi/passLo/passHi`, and a test that the Exam card and topic ranges hold for the day and change the next day. The Tester confirms on the merged build.
-  - **Pass count within 1 to 9**: `passOf10` keeps n, lo and hi within 1 to 9, so the page never says "about 10 of 10" (a certainty) or "about 0" (hopeless). At the top it says "9 or more" / "9 o più", at the bottom "1 or fewer" / "1 o meno" (only at the unclamped ends since D-72). Amends the D-68 checklist rule n = round(10 × pass).
-  - **Guess verdicts**: "It corrects itself as you answer" is replaced, because a steady bias in the guesses is not removed by more answers. Hopeful: "Read the estimate above as a little better than you are, and trust your mocks more." Careful: "The estimate above may be a little low." (SME wording, IT in the story; both replaced by D-72.)
+  - **"Worked out at your first visit today"** (`stats.exam.held`) is dropped from this branch: `statsSource().E` reads `derived().goal.E`, which moves with each answer, so the line is not true yet. It comes back at the `w6/fix-1` (D-70) merge, with the switch to `goalVerdict().E`, `GoalHold.E` keeping `pwLo/pwHi/passLo/passHi`, and a test that the Exam card and topic ranges hold for the day and change the next day. The Tester confirms on the merged build.
+  - **Pass count within 1 to 9**: `passOf10` keeps n, lo and hi within 1 to 9, so the page never says "about 10 of 10" (a certainty) or "about 0" (hopeless). At the top it says "9 or more" / "9 o più", at the bottom "1 or fewer" / "1 o meno" (only at the unclamped ends since D-75). Amends the D-71 checklist rule n = round(10 × pass).
+  - **Guess verdicts**: "It corrects itself as you answer" is replaced, because a steady bias in the guesses is not removed by more answers. Hopeful: "Read the estimate above as a little better than you are, and trust your mocks more." Careful: "The estimate above may be a little low." (SME wording, IT in the story; both replaced by D-75.)
   - **Screen state tests**: `tests/ui/statsScreen.test.tsx` renders each Stats state from a stubbed `getStats()` view (first estimate, "range shown from", the gate and its bar, no group with 30 answers, the three verdicts, no mocks, no study days, no open mistakes, not sure yet and too few answers, the clamped pass lines, error with Try again, skeleton, not ready), in EN and once in IT.
 - **Acceptance**: SME (the new wording), Tester (the state tests; the held line on the merged build).
 
-### D-72 Stats review round 2 fixes (amends D-71; number may need renumbering at merge)
+### D-75 Stats review round 2 fixes (amends D-74)
 - **Issue**: the w7-r2 SME and UX reviews of `w7/stats` (`docs/reviews/w7-r2-sme.md`, `docs/reviews/w7-r2-ux.md`) found two blockers. R2-B1: the "too careful" verdict "The estimate above may be a little low" said the opposite of what is true (the estimate is a count of errors, so a careful app overestimates them), and "above" did not say which card. R2-B2: `hi` is clamped to 9 and `hi >= n`, so every n = 9 (any pass from 0.85) read "9 or more", which overstates readiness.
 - **Decision**:
-  - **Guess verdicts** say which way it goes, in the learner's terms, and name the card (UX wording, both verdicts). Careful: "You may be doing a little better than the exam estimate at the top shows." / "Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." Hopeful: "You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." / "Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." The lead clause ("It has been too careful: ...") stays. This replaces the D-71 verdict wording and the SME's round 2 proposal ("Read the estimate above as a little worse than you are"), which still said "above" and read as judging the learner in IT (R2-m2).
+  - **Guess verdicts** say which way it goes, in the learner's terms, and name the card (UX wording, both verdicts). Careful: "You may be doing a little better than the exam estimate at the top shows." / "Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." Hopeful: "You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." / "Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." The lead clause ("It has been too careful: ...") stays. This replaces the D-74 verdict wording and the SME's round 2 proposal ("Read the estimate above as a little worse than you are"), which still said "above" and read as judging the learner in IT (R2-m2).
   - **Pass count ends**: `passOf10` also returns `top` (unclamped round(10 × pass) is 10, pass ≥ 0.95) and `bottom` (it is 0, pass < 0.05); the view carries them as `passTop` / `passBottom`, and the Exam card says "9 or more" / "1 or fewer" only then. Any other n = 9 or 1 reads "about 9 (between {lo} and 9)" / "about 1 (between 1 and {hi})". Tests at 0.86, 0.96, 0.12 and 0.03, in `tests/model/stats.test.ts` and on the page.
   - **End brackets** (SME m5): "9 or more, and likely at least {lo}" / "9 o più, e probabilmente almeno {lo}", "1 or fewer, and likely at most {hi}" / "1 o meno, e probabilmente al massimo {hi}".
   - Not changed: m6 (a lower end of 0 in the middle case still shows as 1).
