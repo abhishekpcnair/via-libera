@@ -18,9 +18,16 @@ const h = vi.hoisted(() => {
   } as Record<string, unknown>;
   const listeners = new Set<() => void>();
   let ver = 0;
+  const kv: Record<string, unknown> = {};
   return {
     prefs,
     listeners,
+    kv,
+    kvGet: (k: string) => kv[k],
+    kvSet: vi.fn(async (k: string, v: unknown) => {
+      if (v === null) delete kv[k];
+      else kv[k] = v;
+    }),
     api: {
       startSession: vi.fn(),
       answer: vi.fn(),
@@ -66,6 +73,8 @@ vi.mock('../../src/app/api', () => {
     replaceCheckItem: h.replaceCheckItem,
     getCheckResult: h.getCheckResult,
     requestPersistOnce: h.requestPersistOnce,
+    kvGet: h.kvGet,
+    kvSet: h.kvSet,
     figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
   };
 });
@@ -132,6 +141,7 @@ beforeEach(() => {
   setLang('en');
   location.hash = '#/welcome';
   Object.assign(h.prefs, DEFAULT_PREFS);
+  for (const k of Object.keys(h.kv)) delete h.kv[k];
   vi.clearAllMocks();
   h.getOpenSession.mockReturnValue(null);
   h.figuresReady.mockResolvedValue(undefined);
@@ -554,5 +564,73 @@ describe('first-run hints', () => {
     Object.assign(h.prefs, { checkState: 'partial', hintsSeen: true });
     render(<Hints />);
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+});
+
+// ---------- Back in first run (D-69) ----------
+
+describe('Back in first run', () => {
+  it('Setup links back to Welcome as its first link, and keeps what was entered as a draft', async () => {
+    render(<Setup />);
+    const back = screen.getAllByRole('link')[0]!;
+    expect(back.textContent).toBe('Back');
+    expect(back.getAttribute('href')).toBe('#/welcome');
+    expect(h.kvSet).not.toHaveBeenCalled(); // opening Setup writes nothing
+    fireEvent.click(screen.getByLabelText('In about 3 months'));
+    fireEvent.click(screen.getByLabelText('45 minutes'));
+    await waitFor(() => expect(h.kv.setupDraft).toEqual({ choice: 3, picked: '', minutes: 45 }));
+    cleanup();
+    // back on Setup (after Welcome, or the browser's Back): the draft comes first
+    render(<Setup />);
+    expect((screen.getByLabelText('In about 3 months') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('45 minutes') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('a past date in the draft shows its error again; "Start the check" clears the draft', async () => {
+    h.kv.setupDraft = { choice: 'pick', picked: '2020-01-01', minutes: 15 };
+    render(<Setup />);
+    expect(screen.getByRole('alert').textContent).toBe('Pick a date in the future.');
+    fireEvent.click(screen.getByLabelText('No date yet'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the check' }));
+    await waitFor(() => expect(location.hash).toBe('#/check'));
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ examDate: null, minutes: 15, setupDone: true });
+    expect(h.kv.setupDraft).toBeUndefined();
+  });
+
+  it('ignores a draft that is not one', () => {
+    h.kv.setupDraft = { choice: 'soon', picked: 3, minutes: 7 };
+    render(<Setup />);
+    expect((screen.getByLabelText('No date yet') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('30 minutes') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('Setup says "Indietro" in Italian', () => {
+    setLang('it');
+    render(<Setup />);
+    expect(screen.getByRole('link', { name: 'Indietro' }).getAttribute('href')).toBe('#/welcome');
+  });
+
+  it('Welcome marks the current language in its own language, and nothing on a first visit', () => {
+    h.prefs.lang = null;
+    render(<Welcome />);
+    expect(screen.queryByText('Current')).toBeNull();
+    expect(screen.queryByText('Attuale')).toBeNull();
+    cleanup();
+    h.prefs.lang = 'it';
+    render(<Welcome />);
+    const it_ = screen.getByRole('button', { name: /Italiano/ });
+    expect(it_.textContent).toContain('Attuale');
+    expect(it_.getAttribute('aria-describedby')).toBe('lang-current');
+    expect(screen.getByRole('button', { name: /English/ }).textContent).not.toContain('Current');
+  });
+
+  it('the check intro links back to Setup before Begin only', async () => {
+    render(<Check />);
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back.getAttribute('href')).toBe('#/setup');
+    cleanup();
+    h.prefs.checkState = 'partial';
+    render(<Check />);
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
   });
 });

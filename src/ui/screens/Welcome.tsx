@@ -1,7 +1,7 @@
 // UI-SPEC 5.1 Welcome / language. The learner has not picked a language yet, so the language buttons, the "free"
 // line and the restore link are shown in both languages, each part with its own lang attribute.
 // Loading (wordmark only) and the content error are handled by the app root before this screen mounts.
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import { BackupError, type BackupSummary, api } from '../../app/api';
 import { goFrom } from '../../app/router';
 import { type Lang, getLang, tIn, useT } from '../../i18n/t';
@@ -22,18 +22,28 @@ type Restore =
 
 export function Welcome() {
   const { t, fmtDate, fmtNumber } = useT();
+  // back from Setup (D-69): the language already chosen is marked "Current" in its own language
+  const current = api.prefs.get().lang;
   const [busy, setBusy] = useState<Lang | null>(null);
   const [failed, setFailed] = useState(false);
   const [restore, setRestore] = useState<Restore>({ state: 'idle' });
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const ver = useSyncExternalStore(api.subscribe, api.version);
+  const pickedAt = useRef(0);
+
+  // Setup opens as soon as the language is saved, not when its help pack has loaded (DEF-43)
+  useEffect(() => {
+    if (busy && ver > pickedAt.current && api.prefs.get().lang === busy) goFrom('welcome', '/setup');
+  }, [busy, ver]);
 
   const pick = async (lang: Lang) => {
+    pickedAt.current = api.version();
     setBusy(lang);
     setFailed(false);
     try {
-      // saving the language already lets the first-run guard open Setup; the help pack may load long after that, by
-      // when the learner can be in the check. Only a learner still on Welcome is moved (DEF-43)
+      // saving the language also loads its help pack, which may come late; by then the learner may have moved on.
+      // Only a learner still on Welcome is moved (DEF-43). Setup keeps its draft across a language change (D-69)
       await api.prefs.set({ lang });
       goFrom('welcome', '/setup');
     } catch {
@@ -104,9 +114,15 @@ export function Welcome() {
               onClick={() => void pick(l)}
               disabled={busy !== null}
               aria-busy={busy === l}
+              aria-describedby={current === l ? 'lang-current' : undefined}
             >
               <span className={styles.langName}>{tIn(l, NAME[l])}</span>
               <span className={styles.langLine}>{tIn(l, 'first-run.welcome.promise')}</span>
+              {current === l && (
+                <span id="lang-current" className={styles.langLine}>
+                  {tIn(l, 'first-run.welcome.current')}
+                </span>
+              )}
             </button>
           ))}
         </div>
