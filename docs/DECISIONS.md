@@ -869,6 +869,17 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: `npm test`, typecheck, lint, `tsc -p tests/windows`, `check-i18n` and the full local e2e pass. The SME re-runs the pairing check and confirms the D-56 heading and the Italian "changed answers" line; UX confirms N1, N2, M1 and M4; the Tester confirms M14, M8, M15 and records GO for `v0.6.0` on the rc run and this commit. Until then the entry is provisional.
 - **Why**: each item was on the Tester's, the SME's or UX's list for `v0.6.0`. The proof hashes and the updater-facing parts must be in v0.6.0 itself, because a published 0.6.0 cannot change.
 
+### D-62 What the first Windows rc runs found (rc.1 to rc.3)
+- **Issue**: the rc tags are the first runs of the Windows jobs. `v0.6.0-rc.1` (run 51397027995) stopped in `web`: `tests/model/content.test.ts` fails under `VL_RELEASE=1`, and the `@smoke` `network.spec.ts` expected the pre-0.6 "A Windows installer is coming." and a version without a pre-release suffix. `v0.6.0-rc.2` (run 51410488222) stopped in `windows`: `tauri::generate_context!` needs `serde_json` as a direct dependency. `v0.6.0-rc.3` (run 51508997844) built the installer (3,540,863 bytes, `asInvoker`) and stopped at W2.3: current 7-Zip no longer lists `[NSIS].nsi` and the NSIS headers are compressed, so the name `MicrosoftEdgeWebview2Setup` is not visible.
+- **Views**: Tester (each is a fault of the test or the build, none of the app on the web), BE, PO. No tag was moved; each fix goes forward with the next rc number.
+- **Decision**:
+  - The content test pack carries a dated `listCheckedOn`, so the release guard does not answer first. `network.spec.ts` accepts either the "coming" line (before 0.6.0) or the stable installer link (from 0.6.0), and a version with a pre-release suffix.
+  - `src-tauri/Cargo.toml` gains `serde` and `serde_json` as direct dependencies.
+  - W2.3's tested form of the WebView2 bootstrapper step is now: the name in the script or strings, else the NSISdl download plugin in `$PLUGINSDIR`. In Tauri's NSIS template that plugin is used only by the `downloadBootstrapper` step. The summary says which form passed and prints the 7-Zip version. This changes a test form, not a gate limit.
+  - Found: the Rust side is compiled first on a tag (DEF-50). PR CI is Linux only and has no `cargo check`.
+- **Acceptance**: the next rc run passes the steps these broke; the Tester reads the rest of TEST-PLAN section 2 on it.
+- **Why**: the rc numbers exist to find these without spending a public version number (D-59).
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

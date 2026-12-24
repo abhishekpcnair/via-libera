@@ -31,9 +31,20 @@ if (-not $found) {
     if ($enc.GetString($bytes).Contains('MicrosoftEdgeWebview2Setup')) { $found = $true; Write-Host "bootstrapper string found ($($enc.EncodingName))"; break }
   }
 }
-if (-not $found) { $fail += 'MicrosoftEdgeWebview2Setup not found in the installer script or strings' }
+# The NSIS headers are LZMA-compressed and current 7-Zip no longer lists [NSIS].nsi (seen on v0.6.0-rc.3), so neither
+# form above can see the name. Tauri's downloadBootstrapper step is the only user of the NSISdl download plugin in its
+# template (NSISdl::download of go.microsoft.com/fwlink/p/?LinkId=2124703 to MicrosoftEdgeWebview2Setup.exe): the plugin
+# in $PLUGINSDIR is the tested form of the step (D-62).
+$how = if ($found) { 'name in the script or strings' } else { '' }
+if (-not $found -and (Test-Path $sevenZip)) {
+  $ver = (& $sevenZip i | Select-Object -First 3 | Out-String).Trim() -replace '\s+', ' '
+  Write-Host "7-Zip: $ver"
+  $list = & $sevenZip l $Installer | Out-String
+  if ($list -match '\$PLUGINSDIR\\NSISdl\.dll') { $found = $true; $how = 'NSISdl download plugin in $PLUGINSDIR'; Write-Host "bootstrapper step: $how" }
+}
+if (-not $found) { $fail += 'no WebView2 bootstrapper step: no MicrosoftEdgeWebview2Setup in the script or strings, no NSISdl plugin' }
 
 if ($env:GITHUB_STEP_SUMMARY) {
-  "| Installer check | Value |`n|---|---|`n| Size | $([math]::Round($size / 1KB)) KB (limit 15360 KB) |`n| requestedExecutionLevel | $level |`n| WebView2 bootstrapper step | $found |" | Add-Content $env:GITHUB_STEP_SUMMARY
+  "| Installer check | Value |`n|---|---|`n| Size | $([math]::Round($size / 1KB)) KB (limit 15360 KB) |`n| requestedExecutionLevel | $level |`n| WebView2 bootstrapper step | $found ($how) |" | Add-Content $env:GITHUB_STEP_SUMMARY
 }
 if ($fail) { $fail | ForEach-Object { Write-Host "::error::$_" }; exit 1 }

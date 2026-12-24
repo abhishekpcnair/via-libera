@@ -95,7 +95,7 @@ nel repo); `tauri.conf.json` legge `package.json` (D-61).
 | Job | Passo | Accettazione | Passa quando |
 |---|---|---|---|
 | `windows` | Tag matches tauri.conf.json version; Installer size check (15 MB) | W1 | Le versioni coincidono; l'installer NSIS è al massimo 15 MB |
-| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` legge `asInvoker`; le stringhe dell'installer contengono `MicrosoftEdgeWebview2Setup`; sotto i 15 MB |
+| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` legge `asInvoker`; lo script o le stringhe dell'installer contengono `MicrosoftEdgeWebview2Setup`, altrimenti il plugin di download NSISdl è in `$PLUGINSDIR` (D-62); sotto i 15 MB |
 | `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Uscita 0; l'exe in `%LOCALAPPDATA%\Via Libera` con la versione del tag; voce di disinstallazione in HKCU; niente di nuovo in Program Files o nelle chiavi HKLM |
 | `windows-smoke` | W2.4 journey 1 short | W2.4 | Lingua, test iniziale chiuso a 25, Risultato, Oggi, un blocco di esercizi; finestra almeno 1024×640 (la misura di partenza 1100×680 è in `tauri-conf.test.ts`) |
 | `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Gira dopo W2.9, così un'esecuzione fallita non trascina gli altri passi W2 (D-61). Salva una copia, Cancella tutti i progressi, ripristina con le finestre Salva e Apri; numero di risposte e piano uguali. 5 esecuzioni; il riepilogo dà quante passano. 2 o più errori su 5 fanno fallire il job (scatta la regola di ripiego D-08). 1 errore è un avviso e un difetto; le righe D-08 sotto coprono la parte dei dati |

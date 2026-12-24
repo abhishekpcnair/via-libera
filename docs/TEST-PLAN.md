@@ -94,7 +94,7 @@ the repo); `tauri.conf.json` reads `package.json` (D-61).
 | Job | Step | Acceptance | Passes when |
 |---|---|---|---|
 | `windows` | Tag matches tauri.conf.json version; Installer size check (15 MB) | W1 | The versions match; the NSIS installer is at most 15 MB |
-| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` reads `asInvoker`; the installer strings hold `MicrosoftEdgeWebview2Setup`; under 15 MB |
+| `windows-smoke` | W2.2 W2.3 manifest asInvoker, WebView2 bootstrapper, size | W2.2, W2.3 | `mt.exe` reads `asInvoker`; the installer script or strings hold `MicrosoftEdgeWebview2Setup`, else the NSISdl download plugin is in `$PLUGINSDIR` (D-62); under 15 MB |
 | `windows-smoke` | W2.1 silent install (setup.exe /S); W2.1 per user, nothing in Program Files or HKLM | W2.1 | Exit 0; the exe under `%LOCALAPPDATA%\Via Libera` with the tag's version; uninstall entry under HKCU; nothing new in Program Files or the HKLM uninstall keys |
 | `windows-smoke` | W2.4 journey 1 short | W2.4 | Language, check ended at 25, Result, Today, one practice block; the window is at least 1024×640 (the 1100×680 start size is in `tauri-conf.test.ts`) |
 | `windows-smoke` | W2.5 journey 3 with the native dialogs (5 runs) | W2.5 | Runs after W2.9, so a failed run cannot take the other W2 steps down (D-61). Save a copy, Delete all progress, restore through the Save and Open dialogs; answer count and plan equal. 5 runs; the summary gives the pass count. 2 or more failures in 5 fail the job (the D-08 fallback rule is met). 1 failure is a warning and a defect; the D-08 reinstall rows below carry the data part |

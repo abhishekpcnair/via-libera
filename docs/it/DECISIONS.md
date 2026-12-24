@@ -819,6 +819,17 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: `npm test`, typecheck, lint, `tsc -p tests/windows`, `check-i18n` e l'e2e completo locale passano. Lo SME rifà il controllo degli abbinamenti e conferma il titolo D-56 e la riga italiana; UX conferma N1, N2, M1 e M4; il Tester conferma M14, M8, M15 e registra il GO per `v0.6.0`. Fino ad allora la voce è provvisoria.
 - **Perché**: ogni punto era nell'elenco del Tester, dello SME o di UX per `v0.6.0`. Gli hash della prova e le parti che riguardano l'aggiornamento devono stare nella 0.6.0, perché una 0.6.0 pubblicata non cambia più.
 
+### D-62 Cosa hanno trovato le prime esecuzioni rc per Windows (da rc.1 a rc.3)
+- **Problema**: i tag rc sono le prime esecuzioni dei job Windows. `v0.6.0-rc.1` (esecuzione 51397027995) si è fermata in `web`: `tests/model/content.test.ts` fallisce con `VL_RELEASE=1`, e `network.spec.ts` (`@smoke`) si aspettava la riga di prima della 0.6 "A Windows installer is coming." e una versione senza suffisso. `v0.6.0-rc.2` (51410488222) si è fermata in `windows`: `tauri::generate_context!` richiede `serde_json` come dipendenza diretta. `v0.6.0-rc.3` (51508997844) ha costruito l'installer (3.540.863 byte, `asInvoker`) e si è fermata a W2.3: il 7-Zip attuale non elenca più `[NSIS].nsi` e le intestazioni NSIS sono compresse, quindi il nome `MicrosoftEdgeWebview2Setup` non si vede.
+- **Pareri**: Tester (sono errori del test o della build, nessuno dell'app sul web), BE, PO. Nessun tag spostato; ogni correzione va avanti con il numero rc successivo.
+- **Decisione**:
+  - Il pacchetto di prova del test dei contenuti ha un `listCheckedOn` datato. `network.spec.ts` accetta la riga "coming" (prima della 0.6.0) o il link all'installer fisso (dalla 0.6.0), e una versione con suffisso.
+  - `src-tauri/Cargo.toml` aggiunge `serde` e `serde_json` come dipendenze dirette.
+  - Per W2.3 la forma provata del passo WebView2 è: il nome nello script o nelle stringhe, altrimenti il plugin di download NSISdl in `$PLUGINSDIR`, che nel modello NSIS di Tauri usa solo il passo `downloadBootstrapper`. Cambia una forma di prova, non un limite delle soglie.
+  - Trovato: la parte Rust viene compilata per la prima volta su un tag (DEF-50).
+- **Accettazione**: la prossima esecuzione rc supera i passi che questi errori hanno fermato.
+- **Perché**: i numeri rc servono a trovare questi errori senza spendere un numero di versione pubblico (D-59).
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
