@@ -94,15 +94,15 @@ describe('Mock: confirm', () => {
   it('shows the confirm card with one filled start button', () => {
     render(<Mock />);
     expect(screen.getByRole('heading', { level: 1, name: 'Mock exam' })).toBeTruthy();
-    expect(screen.getByText('30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most.')).toBeTruthy();
+    expect(screen.getByText('30 statements, 20 minutes, no help (no English, no word explanations) and no pause. You pass with 3 errors at most.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start the mock' })).toBeTruthy();
     expect(h.api.startSession).not.toHaveBeenCalled();
   });
 
-  it('says what "no help" means, and that it is early before the All topics stop (G1)', async () => {
+  it('says that English comes after the hand-in, and that it is early before the All topics stop (G1)', async () => {
     h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'now', progress: 0.2, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 1 });
     render(<Mock />);
-    expect(screen.getByText(/^No help means no English meanings/)).toBeTruthy();
+    expect(screen.getByText('English meanings show after you hand in.')).toBeTruthy();
     expect(await screen.findByTestId('mock-early')).toBeTruthy();
   });
 
@@ -157,7 +157,7 @@ describe('Mock: confirm', () => {
     setLang('it');
     render(<Mock />);
     expect(screen.getByRole('button', { name: 'Inizia la simulazione' })).toBeTruthy();
-    expect(screen.getByText('30 domande, 20 minuti, nessun aiuto, nessuna pausa. Si passa con al massimo 3 errori.')).toBeTruthy();
+    expect(screen.getByText('30 domande, 20 minuti, senza aiuti (niente inglese, niente spiegazioni delle parole) e senza pausa. Si passa con al massimo 3 errori.')).toBeTruthy();
   });
 
   it('says once that time ran out while the app was closed', () => {
@@ -444,7 +444,7 @@ describe('Debrief', () => {
     render(<Debrief />);
     expect(await screen.findByText('Non superato: 6 errori. Si passa con al massimo 3.')).toBeTruthy();
     expect(screen.getAllByText("(all'esame: respinto)")).toHaveLength(1);
-    expect(screen.getByText('Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
+    expect(screen.getByText('Per andare sul sicuro, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Esercitati su queste 6' })).toBeTruthy();
   });
 

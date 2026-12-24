@@ -38,21 +38,23 @@ describe('Italian dates with their article', () => {
 
   it('every goal, pace and restore string uses it', () => {
     const at = (day: number) => fmtDate(d(day), 'it');
-    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(11) })).toBe("Con 30 minuti al giorno non sarai pronto entro l'11 marzo.");
-    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(1) })).toBe('Con 30 minuti al giorno non sarai pronto entro il 1° marzo.');
+    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(11) })).toBe("Con 30 minuti al giorno non avrai il tempo di prepararti entro l'11 marzo.");
+    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(1) })).toBe('Con 30 minuti al giorno non avrai il tempo di prepararti entro il 1° marzo.');
     expect(tIn('it', 'review.goal.tight', { minutes: 60, date: at(8) })).toMatch(/^Per l'8 marzo i tempi sono stretti\./);
     expect(tIn('it', 'review.goal.onTrack', { date: at(11) })).toBe("La tua data, l'11 marzo, sembra raggiungibile.");
-    expect(tIn('it', 'review.goal.noDate', { lo: fmtDate(d(31, 12), 'it'), hi: at(11) })).toBe("Con questo ritmo sarai pronto tra il 31 dicembre e l'11 marzo.");
-    expect(tIn('it', 'review.goal.noDateGuess', { minutes: 30, lo: at(8), hi: at(11) })).toBe(
-      "Con 30 minuti al giorno: non prima dell'8 marzo. Oggi una data dall'11 marzo in poi sembra raggiungibile. La stima si restringe man mano che studi.",
+    expect(tIn('it', 'review.goal.noDate', { lo: fmtDate(d(31, 12), 'it'), hi: at(11) })).toBe("Con questo ritmo l'esame sarà alla tua portata tra il 31 dicembre e l'11 marzo.");
+    expect(tIn('it', 'review.goal.noDateGuess', { minutes: 30, hi: at(11) })).toBe(
+      "Prenota l'esame dall'11 marzo in poi: con 30 minuti al giorno quella data sembra raggiungibile. La stima si restringe man mano che studi.",
     );
-    expect(tIn('it', 'first-run.result.goalNoDate', { minutes: 30, from: at(1), to: at(12) })).toBe(
-      'Con 30 minuti al giorno: non prima del 1° marzo. Oggi una data dal 12 marzo in poi sembra raggiungibile. La stima si restringe man mano che studi.',
+    expect(tIn('it', 'review.goal.noDateGuessEarliest', { lo: at(8) })).toBe("Al più presto l'8 marzo.");
+    expect(tIn('it', 'first-run.result.goalNoDate', { minutes: 30, to: at(12) })).toBe(
+      "Prenota l'esame dal 12 marzo in poi: con 30 minuti al giorno quella data sembra raggiungibile. La stima si restringe man mano che studi.",
     );
-    expect(tIn('it', 'review.goal.noDateBy', { hi: at(8) })).toBe("Con questo ritmo sarai pronto verso l'8 marzo.");
-    expect(tIn('it', 'review.goal.noDateByGuess', { hi: at(1) })).toBe('Con questo ritmo potresti essere pronto verso il 1° marzo.');
+    expect(tIn('it', 'first-run.result.goalNoDateEarliest', { from: at(1) })).toBe('Al più presto il 1° marzo.');
+    expect(tIn('it', 'review.goal.noDateBy', { hi: at(8) })).toBe("Con questo ritmo l'esame sarà alla tua portata verso l'8 marzo.");
+    expect(tIn('it', 'review.goal.noDateByGuess', { hi: at(1) })).toBe("Con questo ritmo l'esame potrebbe essere alla tua portata verso il 1° marzo.");
     expect(tIn('it', 'review.goal.move', { date: at(11) })).toBe("Chiedi di spostare l'esame verso l'11 marzo");
-    expect(tIn('it', 'daily.pace', { planned: 30, studied: 12, date: at(8) })).toMatch(/sarai pronto verso l'8 marzo\.$/);
+    expect(tIn('it', 'daily.pace', { planned: 30, studied: 12, date: at(8) })).toMatch(/l'esame sarà alla tua portata verso l'8 marzo\.$/);
     expect(tIn('it', 'settings.restore.summary', { count: 412, date: at(11) })).toBe("Questa copia contiene 412 risposte, l'ultima dell'11 marzo.");
     expect(tIn('it', 'settings.restore.summary', { count: 1, date: at(8) })).toBe("Questa copia contiene 1 risposta, dell'8 marzo.");
     // English is untouched

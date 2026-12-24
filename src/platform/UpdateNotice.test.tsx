@@ -151,7 +151,7 @@ describe('About, Updates card (UpdatePanel)', () => {
     [{ kind: 'idle' }, '', 'Check for updates', 'Cerca aggiornamenti'],
     [{ kind: 'checking' }, 'Checking…', 'Check for updates', 'Controllo in corso…'],
     [{ kind: 'none' }, 'You have the latest version.', 'Check for updates', "Hai già l'ultima versione."],
-    [{ kind: 'offline' }, 'Could not check. Are you online?', 'Check for updates', 'Controllo non riuscito. Sei connesso a internet?'],
+    [{ kind: 'offline' }, 'Could not check. Are you online?', 'Check for updates', 'Controllo non riuscito. C\'è la connessione a internet?'],
     [{ kind: 'ready', version: '0.6.1' }, 'Version 0.6.1 is ready.', 'Update', 'La versione 0.6.1 è pronta.'],
     [{ kind: 'installing' }, 'Updating. The app restarts by itself.', 'Check for updates', "Aggiornamento in corso. L'app si riavvia da sola."],
     [{ kind: 'failed' }, 'The update did not finish. Your progress is safe. Try again later.', 'Update', "L'aggiornamento non è riuscito. I tuoi progressi sono al sicuro. Riprova più tardi."],

@@ -188,7 +188,7 @@ describe('Mistakes', () => {
   it('says nothing is due and still offers the open mistakes as practice when no mistake is due', async () => {
     h.getMistakes.mockResolvedValue(mistakes({ dueToday: 0 }));
     render(<Mistakes />);
-    expect(await screen.findByText('Nothing is due today. You can still practise them.')).toBeTruthy();
+    expect(await screen.findByText('No mistakes to review today: they come back when it is time. If you like, review them now.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Practise due mistakes/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Practise these mistakes (3)' })).toBeTruthy();
   });
@@ -198,7 +198,7 @@ describe('Mistakes', () => {
     h.getMistakes.mockResolvedValue({ learned: 0, dueToday: 0, groups: [{ chapter: 4, name: 'Topic', rows }] });
     render(<Mistakes />);
     expect(await screen.findByText('22 mistakes')).toBeTruthy();
-    expect(screen.queryByText(/to review/)).toBeNull();
+    expect(screen.queryByText(/^\d+ to review today$/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Practise 20 of these mistakes' })).toBeTruthy();
   });
 
@@ -281,7 +281,7 @@ describe('Mistakes', () => {
     const f = row('q9', 4, { isNew: true });
     h.getMistakes.mockResolvedValue(mistakes({ groups: [{ chapter: 4, name: 'Signs (Segnali)', rows: [{ ...f, item: { ...f.item, figure: 12 } }] }] }));
     render(<Mistakes />);
-    expect(await screen.findByText('"New to you" marks a statement you answered "I don\'t know" in the check.')).toBeTruthy();
+    expect(await screen.findByText("New to you: you chose I don't know in the check.")).toBeTruthy();
     const thumb = screen.getByRole('button', { name: 'Enlarge the figure' });
     expect(document.getElementById(thumb.getAttribute('aria-describedby')!)?.textContent).toBe('Frase q9');
     expect(thumb.querySelector('img')?.getAttribute('alt')).toBe('');
@@ -380,7 +380,7 @@ describe('Words', () => {
   it('empty state', async () => {
     h.getWords.mockResolvedValue([]);
     render(<Words />);
-    expect(await screen.findByText('Tap a word after answering to keep it here.')).toBeTruthy();
+    expect(await screen.findByText('After you answer, click or tap an underlined word to save it here.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Review words' })).toBeNull();
   });
 
@@ -406,7 +406,7 @@ describe('Progress', () => {
       'Book the examStill aheadBook the exam after 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors. Driving schools often book a few weeks ahead.',
     ]);
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
-    expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
+    expect(within(region).getByText(/^Next: learn to spot trap words such as mai \(never\), sempre \(always\), solo \(only\)/)).toBeTruthy();
     expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
   });
 
@@ -483,9 +483,10 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(goal({ firstGuess: true }));
     render(<Progress />);
+    // the booking date first, then the earliest day (w6/fix-2 copy)
     expect(
       await screen.findByText(
-        `At 30 minutes a day: ${fmtDate('2027-03-10')} at the earliest. Today a date from ${fmtDate('2027-04-02')} on looks reachable. This narrows as you study.`,
+        `Book the exam from ${fmtDate('2027-04-02')} on: at 30 minutes a day that looks reachable. This narrows as you study. ${fmtDate('2027-03-10')} at the earliest.`,
       ),
     ).toBeTruthy();
     cleanup();
@@ -514,7 +515,7 @@ describe('Progress', () => {
       const text =
         lang === 'en'
           ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-          : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`;
+          : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti.`;
       expect(await screen.findByText(text)).toBeTruthy();
       // never the not-reachable sentence, never an on-track word
       expect(document.body.textContent).not.toMatch(lang === 'en' ? /will not be ready|reachable|on track/i : /non sarai pronto|raggiungibile|in linea/i);
@@ -557,7 +558,7 @@ describe('Progress', () => {
     render(<Progress />);
     expect(await screen.findByText(`At 30 minutes a day you will not be ready by ${fmtDate('2027-03-12')}.`)).toBeTruthy();
     expect(screen.getByText('You planned 30 minutes a day and study about 12.')).toBeTruthy();
-    expect(screen.getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    expect(screen.getByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Study 50 minutes a day' }));
     await waitFor(() => expect(h.setPrefs).toHaveBeenCalledWith({ minutes: 50 }));
     fireEvent.click(screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` }));
@@ -650,7 +651,7 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     h.getGoalStatus.mockResolvedValue(goal({ kind: 'tight', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
     render(<Progress />);
-    const helper = await screen.findByText('Your driving school can tell you if this is possible.');
+    const helper = await screen.findByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.');
     const move = screen.getByRole('button', { name: `Ask to move your exam to about ${fmtDate('2027-04-02')}` });
     const study = screen.getByRole('button', { name: 'Study 50 minutes a day' });
     const group = move.parentElement!;
@@ -735,7 +736,7 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     render(<Progress />);
     const where = await screen.findByTestId('trap-where');
-    expect(where.textContent).toContain('You meet them in practice: after an answer, tap a word to see what it does.');
+    expect(screen.getByText(/Today's plan gives you blocks of statements with trap words\.$/)).toBeTruthy();
     expect(within(where).getByRole('link', { name: 'Go to Practice' }).getAttribute('href')).toBe('#/practice');
   });
 
@@ -756,20 +757,23 @@ describe('Progress', () => {
   it('topics say how they are ranked', async () => {
     h.getProgress.mockResolvedValue(progress());
     render(<Progress />);
-    expect(await screen.findByText('Ranked by the share of right answers: the lowest first.')).toBeTruthy();
+    expect(await screen.findByText('At the top: the topics that can cost you the most errors in the exam, from how often you miss them and how many statements each one gets.')).toBeTruthy();
   });
 
-  it('a first estimate is labelled on the goal card, with the reason', async () => {
+  it('a first estimate is labelled on the goal card, with the reason (D-67)', async () => {
     h.getProgress.mockResolvedValue(progress());
-    h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true }));
+    h.getGoalStatus.mockResolvedValue(
+      goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02', firstGuess: true, firstEstimate: true, reasonKey: 'studyDays' }),
+    );
     render(<Progress />);
-    const first = await screen.findByTestId('goal-first');
-    expect(first.textContent).toBe('First estimate. It rests on fewer than 5 days of study, so it can still move a lot. It gets surer as you study.');
+    const state = (await screen.findAllByText('Not reachable'))[0]!.closest('[data-goal-state]') as HTMLElement;
+    expect(within(state).getByText('First estimate')).toBeTruthy();
+    expect(screen.getByText('You have studied only a few days, so the estimate is still uncertain.')).toBeTruthy();
     cleanup();
     h.getGoalStatus.mockResolvedValue(goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }));
     render(<Progress />);
     await screen.findByText('Your goal');
-    expect(screen.queryByTestId('goal-first')).toBeNull();
+    expect(screen.queryByText('First estimate')).toBeNull();
   });
 
   it('back from "Rules for this topic", focus returns to the topic row that opened it', async () => {
@@ -823,7 +827,7 @@ describe('Progress', () => {
     expect(await screen.findByText('Parole trappola')).toBeTruthy();
     expect(screen.getByText('Sei qui')).toBeTruthy();
     expect(screen.getByText('Prenota l\'esame')).toBeTruthy();
-    expect(screen.getByText('Con questo ritmo sarai pronto tra il 10 marzo e il 2 aprile.')).toBeTruthy();
+    expect(screen.getByText("Con questo ritmo l'esame sarà alla tua portata tra il 10 marzo e il 2 aprile.")).toBeTruthy();
     expect(screen.getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
     expect(screen.getByText(/6 giuste su 10 · circa 2 domande all'esame/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vai al piano di oggi' })).toBeTruthy();

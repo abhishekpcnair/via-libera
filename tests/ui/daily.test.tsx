@@ -202,7 +202,7 @@ describe('Today', () => {
     expect(items).toHaveLength(3);
     expect(items[1]?.getAttribute('aria-current')).toBe('step');
     expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'Practice: Right of way (Precedenza e incroci)' })).toBeTruthy();
-    expect(screen.getByText('This costs you the most errors. About 2 questions in the exam.')).toBeTruthy();
+    expect(screen.getByText('This costs you the most errors. The exam has about 2 statements on this topic.')).toBeTruthy();
     expect(screen.getByText('10 statements, about 4 minutes')).toBeTruthy();
     expect(within(items[0] as HTMLElement).getByText('Done')).toBeTruthy();
     expect(within(items[2] as HTMLElement).getByText('Later')).toBeTruthy();
@@ -392,7 +392,7 @@ describe('Today', () => {
     render(<Today />);
     await flush();
     const card = screen.getByTestId('notice-goal');
-    expect(within(card).getByText('Days without study lower your pace, so the date moves later.')).toBeTruthy();
+    expect(within(card).getByText('There were days without study: the estimate uses the pace you really keep.')).toBeTruthy();
     expect(card.querySelectorAll('[data-goal-state]')).toHaveLength(1);
   });
 
@@ -450,7 +450,7 @@ describe('Today', () => {
     m.getToday.mockResolvedValue(todayView([step({})], { checkToday: true }));
     render(<Today />);
     await flush();
-    expect(screen.getByText('The check counts toward today.')).toBeTruthy();
+    expect(screen.getByText('You already studied today with the check: these steps are extra.')).toBeTruthy();
   });
 
   it('speaks natural Italian', async () => {
@@ -497,7 +497,7 @@ describe('Today', () => {
     fireEvent.click(within(card).getByRole('button', { name: /^Ask to move your exam to about/ }));
     await flush();
     expect(m.prefsSet).toHaveBeenCalledWith({ examDate: '2027-04-02' });
-    expect(within(card).getByText('Your driving school can tell you if this is possible.')).toBeTruthy();
+    expect(within(card).getByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.')).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'Keep my plan' }));
     await flush();
     expect(m.keepGoalPlan).toHaveBeenCalledTimes(1);
@@ -521,7 +521,7 @@ describe('Today', () => {
         within(card).getByText(
           lang === 'en'
             ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo.`,
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti.`,
         ),
       ).toBeTruthy();
       expect(card.textContent).not.toMatch(/will not be ready|non sarai pronto/);
@@ -726,7 +726,7 @@ describe('Session (practice)', () => {
     await flush();
     const card = document.querySelector('[data-same-rule]') as HTMLElement;
     expect(card).toBeTruthy();
-    expect(within(card).getByText('True, on the same rule')).toBeTruthy();
+    expect(within(card).getByText('Another statement on the same rule')).toBeTruthy();
     expect(within(card).getByText('Con il giallo ci si deve fermare.').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('VERO').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('On amber you must stop.').getAttribute('lang')).toBe('en');
@@ -797,7 +797,7 @@ describe('Session (practice)', () => {
     expect(m.finishSession).toHaveBeenCalledWith('p1', 'done');
     expect(screen.getByText('3 done, 2 correct')).toBeTruthy();
     // where the wrong one went (G1 U-09): a line and a link, not a second button
-    expect(screen.getByTestId('end-saved').textContent).toBe('The one you got wrong is saved in Mistakes. Open Mistakes');
+    expect(screen.getByTestId('end-saved').textContent).toBe('Your mistake is in Mistakes: you review it over the next few days. Open Mistakes');
     expect(screen.getByRole('link', { name: 'Open Mistakes' }).getAttribute('href')).toBe('#/mistakes');
     const back = screen.getByRole('button', { name: 'Back to today' });
     expect(screen.getAllByRole('button')).toHaveLength(1);
@@ -825,7 +825,7 @@ describe('Session (practice)', () => {
     m.getLatestOpenSession.mockReturnValue(sessionView({ stepId: 'review-words', reason: null }));
     render(<Session />);
     await flush();
-    expect(document.querySelector('[data-session-bar] p')?.textContent).toBe('1 of 3Review words');
+    expect(document.querySelector('[data-session-bar] p')?.textContent).toBe('1 of 3Word review');
   });
 
   it('Next goes to the next statement and moves focus to it', async () => {
@@ -872,8 +872,8 @@ describe('Session (practice)', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'This explanation looks wrong' }));
     const sheet = screen.getByRole('dialog', { name: 'This explanation looks wrong' });
-    expect(within(sheet).getByText('It needs a free account. This sends: the question number, the version of the explanations, the language and the app version.')).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Tell us on GitHub' }));
+    expect(within(sheet).getByText('The GitHub page already holds the question number, the version of the explanations, the language and the app version. Nothing is sent until you post it yourself.')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Report the mistake (needs a free GitHub account)' }));
     expect(m.openExternal).toHaveBeenCalledTimes(1);
     const url = String(m.openExternal.mock.calls[0]?.[0]);
     expect(url.startsWith('https://github.com/example/via-libera/issues/new?')).toBe(true);

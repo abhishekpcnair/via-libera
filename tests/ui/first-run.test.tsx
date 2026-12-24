@@ -214,9 +214,9 @@ describe('Welcome', () => {
     h.api.backup.restore.mockResolvedValue({ answersAdded: 412, problems: [] });
     render(<Welcome />);
     // one link per language, each in its own language
-    expect(screen.getByRole('button', { name: 'I have a saved copy' }).getAttribute('lang')).toBe('en');
-    expect(screen.getByRole('button', { name: 'Ho una copia salvata' }).getAttribute('lang')).toBe('it');
-    fireEvent.click(screen.getByRole('button', { name: 'I have a saved copy' }));
+    expect(screen.getByRole('button', { name: 'I have used Via Libera before and saved a copy' }).getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('button', { name: 'Ho già usato Via Libera e ho salvato una copia' }).getAttribute('lang')).toBe('it');
+    fireEvent.click(screen.getByRole('button', { name: 'I have used Via Libera before and saved a copy' }));
     const file = new File(['{"app":"via-libera"}'], 'via-libera-2027-03-03.json', { type: 'application/json' });
     fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [file] } });
     const dialog = await screen.findByRole('dialog', { hidden: true });
@@ -245,7 +245,7 @@ describe('Welcome', () => {
   it('the Italian link opens the dialog in Italian', async () => {
     h.api.backup.preview.mockResolvedValue({ answers: 60, lastAnswerTs: null, problems: [] });
     render(<Welcome />);
-    fireEvent.click(screen.getByRole('button', { name: 'Ho una copia salvata' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ho già usato Via Libera e ho salvato una copia' }));
     fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [new File(['{}'], 'copia.json')] } });
     const dialog = await screen.findByRole('dialog', { hidden: true });
     expect(dialog.getAttribute('lang')).toBe('it');
@@ -483,14 +483,12 @@ describe('Result', () => {
     expect(screen.getByText('A first guess: 14 to 24 hours of study to be ready.')).toBeTruthy();
     // dates follow the interface language (fmtDate)
     // the far date is the safe one, not the forecast (SME w4-r2, D-51)
-    expect(
-      screen.getByText(
-        `At 30 minutes a day: ${fmtDate('2027-03-03', 'en')} at the earliest. Today a date from ${fmtDate('2027-04-14', 'en')} on looks reachable. This narrows as you study.`,
-      ),
-    ).toBeTruthy();
+    // the booking date first, the earliest day on its own line (w6/fix-2 copy)
+    expect(screen.getByText(`Book the exam from ${fmtDate('2027-04-14', 'en')} on: at 30 minutes a day that looks reachable. This narrows as you study.`)).toBeTruthy();
+    expect(screen.getByText(`${fmtDate('2027-03-03', 'en')} at the earliest.`)).toBeTruthy();
     expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
     expect(screen.getByText('At the exam, a blank answer counts as an error.')).toBeTruthy();
-    expect(screen.queryByText('A first guess')).toBeNull();
+    expect(screen.queryByText('First estimate, very uncertain')).toBeNull();
     expect(h.requestPersistOnce).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: "See today's plan" }));
     expect(location.hash).toBe('#/today');
@@ -499,13 +497,13 @@ describe('Result', () => {
   it('gives the h1 focus, the check\'s own count, and one calm line on where the plan starts', async () => {
     noteCheckScore({ wrong: 21, total: 60 });
     render(<Result />);
-    expect(await screen.findByText('In the check: 21 errors out of 60.')).toBeTruthy();
-    expect(screen.getByText('That is where you start. The plan works on your weak topics first.')).toBeTruthy();
+    expect(await screen.findByText('In the check: 21 errors out of 60')).toBeTruthy();
+    expect(screen.getByText('This is only the start: the plan begins here.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     sessionStorage.clear();
     cleanup();
     render(<Result />);
-    await screen.findByText('That is where you start. The plan works on your weak topics first.');
+    await screen.findByText('This is only the start: the plan begins here.');
     expect(screen.queryByText(/In the check:/)).toBeNull();
   });
 
@@ -515,8 +513,9 @@ describe('Result', () => {
     );
     render(<Result />);
     expect(await screen.findByText('First estimate')).toBeTruthy();
-    expect(screen.getByText(`At 30 minutes a day, a date from ${fmtDate('2027-04-14', 'en')} on looks reachable today. This narrows as you study.`)).toBeTruthy();
-    expect(screen.getByText('Fewer than 5 days of study so far, so this is still a wide guess.')).toBeTruthy();
+    expect(screen.getByText(`Book the exam from ${fmtDate('2027-04-14', 'en')} on: at 30 minutes a day that looks reachable. This narrows as you study.`)).toBeTruthy();
+    expect(screen.queryByText(/at the earliest/)).toBeNull();
+    expect(screen.getByText('You have studied only a few days, so the estimate is still uncertain.')).toBeTruthy();
     cleanup();
     // with a date: the one state line carries the tag; no reason, no line
     h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, reasonKey: null, goal: { kind: 'tight', date: '2027-03-01' } }));
@@ -537,10 +536,10 @@ describe('Result', () => {
     expect(await screen.findByText('More than 10 errors. That is normal at the start.')).toBeTruthy();
   });
 
-  it('labels an early end "A first guess" and handles no weak topic and a date', async () => {
+  it('labels an early end "First estimate, very uncertain" and handles no weak topic and a date', async () => {
     h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], goal: { kind: 'hard', date: '2027-03-12' } }));
     render(<Result />);
-    expect(await screen.findByText('A first guess')).toBeTruthy();
+    expect(await screen.findByText('First estimate, very uncertain')).toBeTruthy();
     expect(screen.getByText(/Finish the check for a better one\./)).toBeTruthy();
     expect(screen.getByText('No clear weak topic yet.')).toBeTruthy();
     const date = fmtDate('2027-03-12'); // the nbsp is normalized to a space by the matcher
@@ -558,7 +557,7 @@ describe('Result', () => {
         await screen.findByText(
           lang === 'en'
             ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time. We will check again after a few days of study.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non essere pronto in tempo. Ricontrolliamo dopo qualche giorno di studio.`,
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti. Ricontrolliamo dopo qualche giorno di studio.`,
         ),
       ).toBeTruthy();
       expect(document.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
@@ -610,7 +609,7 @@ describe('Result', () => {
     setLang('it');
     render(<Result />);
     expect(await screen.findByText('Oggi faresti circa 6-9 errori. Si passa con al massimo 3.')).toBeTruthy();
-    expect(screen.getByText('Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
+    expect(screen.getByText('Per andare sul sicuro, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
     expect(screen.getByText("All'esame, una risposta lasciata in bianco conta come errore.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vedi il piano di oggi' })).toBeTruthy();
   });
