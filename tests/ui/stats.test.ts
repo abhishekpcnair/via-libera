@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createEngine } from '../../src/model/engine';
 import { bank, priors } from '../model/engine/fixture';
 import { stressHistory } from '../calibration/sim';
-import { endHarness, freshApi, setNow, type ApiModule } from './apiHarness';
+import { choiceFor, endHarness, freshApi, setNow, type ApiModule } from './apiHarness';
 
 afterEach(endHarness);
 
@@ -117,6 +117,28 @@ describe('Stats facade (D-68)', () => {
     expect(v.bandSince).toBe(day(T0));
     const copy = JSON.parse((await m.api.backup.save()).text);
     expect(copy.data.prefs[0].statsDaily[day(T0)]).toBeTruthy();
+  }, 60_000);
+
+  it('the Exam card and the topic ranges are the held values of the day: same after a bad block, new the next day (D-67, D-70)', async () => {
+    const m = await seeded();
+    const getStats = await loadStats();
+    const pick = (v: Awaited<ReturnType<typeof getStats>>) => ({ today: v.today, chapters: v.chapters.map((c) => c.of10) });
+    const v0 = pick(await getStats());
+    // a practice block with every answer wrong, the same day
+    const today = await m.api.getToday();
+    const step = today.steps.find((x) => x.kind === 'practice' || x.kind === 'due')!;
+    const s = await m.api.startSession({ kind: 'step', stepId: step.id });
+    for (let i = 0; i < s.items.length; i++) await m.api.answer({ sessionId: s.id, index: i, choice: choiceFor(s.items[i]!.qid, false), ms: 20000 }).saved;
+    await m.api.finishSession(s.id, 'done');
+    const v1 = pick(await getStats());
+    expect(v1).toEqual(v0);
+    // the same numbers as Result the same day
+    const r = await m.getCheckResult();
+    expect([v1.today.mid, v1.today.lo, v1.today.hi]).toEqual([r.errors.mid, r.errors.lo, r.errors.hi]);
+    // the next day the value is worked out again, with the wrong answers in it
+    setNow(T0 + DAY);
+    const v2 = pick(await getStats());
+    expect(v2).not.toEqual(v1);
   }, 60_000);
 
   it(`20,000 answers: getStats after Progress well inside the budget (100 ms; ${3 * SCALE}x inside npm test)`, async () => {

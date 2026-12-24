@@ -38,6 +38,7 @@ import {
   minutesToAdd,
   planGoal,
   seededRng,
+  type ERange,
   type GoalReason,
   type GoalStatus as GoalStatusEngine,
   type HoursRange,
@@ -2238,13 +2239,22 @@ interface GoalHold {
   key: string;
   day: string;
   hours: HoursRange;
-  E: { mid: number; lo: number; hi: number; pw: number[] };
+  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-70). */
+  E: ERange;
+}
+
+/** A copy of E that shares no arrays with the engine's, so a held value never moves with a later read. */
+function copyE(e: ERange): ERange {
+  const c: ERange = { ...e, pw: e.pw.slice() };
+  if (e.pwLo) c.pwLo = e.pwLo.slice();
+  if (e.pwHi) c.pwHi = e.pwHi.slice();
+  return c;
 }
 let goalHoldMem: GoalHold | null = null;
 
 function readHold(): GoalHold | null {
   const h = (goalHoldMem ?? prefsDoc.goalHold) as GoalHold | null | undefined;
-  return h && typeof h === 'object' && typeof h.key === 'string' && h.hours && h.E && Array.isArray(h.E.pw) ? h : null;
+  return h && typeof h === 'object' && typeof h.key === 'string' && h.hours && h.E && Array.isArray(h.E.pw) && typeof h.E.pass === 'number' ? h : null;
 }
 
 /** A handed-in mock with more than MOCK_MAX_ERRORS errors on or after `day`. */
@@ -2259,7 +2269,7 @@ function anyMockPassed(): boolean {
 export interface GoalVerdict {
   status: GoalStatusEngine;
   hours: HoursRange;
-  E: { mid: number; lo: number; hi: number; pw: number[] };
+  E: ERange;
   effective: number;
   paceLow: number;
   /** U-03: the first day the learner answers (the day of the check): label the goal "first estimate". */
@@ -2280,17 +2290,17 @@ function goalVerdict(): GoalVerdict {
   const c = clock();
   const today = dayOf(c.now, c);
   let hours = live.hours;
-  let E = { mid: live.E.mid, lo: live.E.lo, hi: live.E.hi, pw: live.E.pw.slice() };
+  let E = copyE(live.E);
   if (prefs.checkState !== 'none') {
     const key = `${today}|${prefs.checkState}`;
     const old = readHold();
     if (old && old.key === key) {
       hours = old.hours;
-      E = old.E;
+      E = copyE(old.E);
     } else {
       if (old && old.day < today && failedMockSince(old.day)) {
         hours = { lo: Math.max(hours.lo, old.hours.lo), mid: Math.max(hours.mid, old.hours.mid), hi: Math.max(hours.hi, old.hours.hi), firstGuess: hours.firstGuess };
-        if (old.E.mid > E.mid) E = { ...old.E, pw: old.E.pw.slice() };
+        if (old.E.mid > E.mid) E = copyE(old.E);
       }
       goalHoldMem = { key, day: today, hours, E };
       const row = goalHoldMem;
@@ -2754,14 +2764,15 @@ export async function markBackupSaved(): Promise<void> {
 // ---------- Stats (D-68): what src/app/stats.ts reads; no other screen uses it ----------
 
 /** The facade state behind the Stats page, read-only: the engine state and bank, E of the day, the answer log, the
- *  mocks and the engine's guesses before each answer. */
+ *  mocks and the engine's guesses before each answer. E is the held value of the day (D-67), the same one Result,
+ *  Progress and Today read, with its pass and per-chapter ranges (D-70). */
 export function statsSource() {
   const d = derived();
   const e = need(eng);
   return {
     eb: e.eb,
     st: d.st,
-    E: d.goal.E,
+    E: goalVerdict().E,
     open: d.open,
     events: events as readonly EventRow[],
     mocks: handedInMocks(),
