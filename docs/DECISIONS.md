@@ -903,6 +903,17 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - **#29 Mixed order**: the items of a practice block are shuffled across its subtopics, from the plan seed, so the selection and the later blocks are unchanged (`TUNE.mixBlock`). The daily Mixed block (D-32 entry, sim gate) is not in this entry.
   - **`ENGINE_VERSION`** is `v0.9.0`, so the plan is rebuilt on update day (D-21).
   - **Gates**: no gate row or `LIMITS` value changes. #7, #9, #25 and #29 can move gate numbers, so the release gate set is re-run on the tuning bases 1000 and 5000 and on held-out base **9,000,000**, named here before the run and never run before (6 gate personas × 50 learners, all sets, 30 days; goal and book sets 30 per persona). If a blocking row fails, the part that moves it is found by a run per commit and held behind its flag, as in D-58, and a new held-out base is named.
+- **Results** (all six items on, D-62 included; 50 learners per persona, all sets, 30 days; goal and book sets 30 per persona; `docs/test-reports/v0.9-engine-backlog.md`):
+
+  | Base | True E engine vs port | ECE | E MAE d10-30 | "Not reachable" precision / recall | Clear shown "not reachable" / with finite hours | Tight share | Book: true pass (shown) | Blocking rows |
+  |---|---|---|---|---|---|---|---|---|
+  | 1000 | 4.920 vs 5.290 | 0.0139 | 0.531 | 0.750 / 0.704 | 0.757 / 0.961 | 0.419 | 0.971 (41 of 90) | all pass |
+  | 5000 | 4.816 vs 5.178 | 0.0143 | 0.503 | 0.748 / 0.741 | 0.781 / 0.962 | 0.388 | 0.969 (35 of 90) | all pass |
+  | 9,000,000 (held out, run once) | 4.945 vs 5.307 | 0.0149 | 0.512 | 0.746 / 0.715 | 0.758 / 0.959 | 0.415 | 0.977 (37 of 90) | all pass |
+
+  - Nothing is held. Two blocking rows sit close to their limits on bases 1000 and 9,000,000: recall of "not reachable" (0.704 and 0.715, limit 0.7) and clear cases shown "not reachable" (0.757 and 0.758, limit 0.75). D-58 had 0.727 / 0.737 and 0.774 / 0.789. The Tester decides whether that margin needs a look before the RC.
+  - Booking by rule (D-62, report only), D-05 before / ruling #9 / ruling #9 with (c): shown to 42 / 41 / 41 (base 1000), 39 / 35 / 35 (5000), 37 / 37 / 37 (9,000,000) of 90; mean day 35.6 / 39.9 / 40.1, 34.4 / 36.9 / 37.2, 32.7 / 37.7 / 37.8; true pass 0.964 / 0.971 / 0.971, 0.963 / 0.969 / 0.969, 0.970 / 0.977 / 0.977; false ready 0% under all three rules on all three bases. Condition (c) keeps the 0.85 row on these bases, and changes no learner's booking except a later day; a later entry can turn it on (D-62).
+  - Report only: within-learner AUC 0.674 / 0.675 / 0.674 (running accuracy 0.537 / 0.536 / 0.537), calibration slope 1.214 / 1.214 / 1.235, `eceFirst` 0.0091 / 0.0081 / 0.0103; mock freshness 0.76 (strong) to 0.90 per persona; the 20,000-answer timing row 78 to 366 ms with other jobs on the machine.
 - **Why**: these are the ruling's v0.9 engine rows. Each is small, and each is behind a flag or a test, so one that moves a gate can be held without the others.
 - **Acceptance**: provisional until the Tester accepts the gate numbers and the SME accepts the rules step, the rule labels and the weekday rule.
 
