@@ -511,6 +511,30 @@ describe('Help', () => {
     expect(await screen.findByText('The hints will show on Today.')).toBeTruthy();
   });
 
+  it('puts the phone install first and the Windows app second, then booking and the keys with the arrows', () => {
+    render(<Help />);
+    const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(heads.indexOf('Use it on your phone')).toBe(1);
+    expect(heads.indexOf('Use it like an app')).toBe(2);
+    expect(heads.indexOf('Help with Italian')).toBeGreaterThan(2);
+    expect(heads.indexOf('Booking the exam')).toBeGreaterThan(heads.indexOf('Help with Italian'));
+    expect(screen.getByText(/^Android \(Chrome\): open the menu/)).toBeTruthy();
+    expect(screen.getByText(/^iPhone \(Safari\): tap Share/)).toBeTruthy();
+    expect(screen.getByText(/^Your driving school books the theory exam for you/)).toBeTruthy();
+    expect(screen.getByText(/^Arrow keys: after an answer, move between the words/)).toBeTruthy();
+  });
+
+  it('"Help with Italian" is for English users only', () => {
+    render(<Help />);
+    expect(screen.getByText(/^Statements, VERO and FALSO are always in Italian/)).toBeTruthy();
+    cleanup();
+    setLang('it');
+    render(<Help />);
+    expect(screen.queryByRole('heading', { name: "Aiuto con l'italiano" })).toBeNull();
+    expect(screen.getByRole('heading', { name: "Prenotare l'esame" })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Usala sul telefono' })).toBeTruthy();
+  });
+
   it('offers no installer before one is published (v0.5.0), and keeps "Use it like an app"', () => {
     render(<Help />);
     // no download promised and no numbered steps while there is no installer (v05-r2 review)
@@ -558,6 +582,7 @@ describe('Help', () => {
     mocked.isWindowsApp!.mockReturnValue(true);
     render(<Help />);
     expect(screen.queryByRole('heading', { name: 'Use it like an app' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Use it on your phone' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Open an issue on GitHub' }));
     expect(mocked.openExternal).toHaveBeenCalledWith('https://github.com/abhishekpcnair/via-libera/issues');
     mocked.isWindowsApp!.mockReturnValue(false);
