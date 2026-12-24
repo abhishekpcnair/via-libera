@@ -698,6 +698,9 @@ describe('Session (practice)', () => {
     await flush();
     expect(m.finishSession).toHaveBeenCalledWith('p1', 'done');
     expect(screen.getByText('3 done, 2 correct')).toBeTruthy();
+    // where the wrong one went (G1 U-09): a line and a link, not a second button
+    expect(screen.getByTestId('end-saved').textContent).toBe('The one you got wrong is saved in Mistakes. Open Mistakes');
+    expect(screen.getByRole('link', { name: 'Open Mistakes' }).getAttribute('href')).toBe('#/mistakes');
     const back = screen.getByRole('button', { name: 'Back to today' });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(document.activeElement).toBe(back);

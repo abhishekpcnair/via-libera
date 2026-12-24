@@ -344,6 +344,12 @@ export function Session() {
       <Page title="screen.session" strip>
         <Card>
           <p className={styles.endLine}>{t('daily.session.end', { done: summary.answered, right: summary.correct })}</p>
+          {/* where the wrong ones went (G1 U-09): a link, so the card keeps its one button */}
+          {summary.correct < summary.answered && (
+            <p data-testid="end-saved">
+              {t('daily.session.saved', { count: summary.answered - summary.correct })} <a href="#/mistakes">{t('daily.session.toMistakes')}</a>
+            </p>
+          )}
           <div className={styles.endActions}>
             {/* the error review (D-57), only when it is on and the session had errors; never after an error review */}
             {errorReviewOn('practice') && load.view && load.view.reason !== 'errors' && summary.correct < summary.answered && (

@@ -163,7 +163,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 - **"This explanation looks wrong"**: a small link at the end of Why. It opens a sheet:
   - "Hide this explanation for me" (filled; nothing leaves the device).
   - "Tell us on GitHub", with "needs a free account" in the line below. It sends the question number, the version of the explanations, the language and the app version (D-47; Privacy uses the same words).
-- **Primary**: "Next" / "Avanti"; focus moves to it after the answer. Last item: "Finish". End card: "10 done, 8 correct" and exactly one button back to Today (or the next step).
+- **Primary**: "Next" / "Avanti"; focus moves to it after the answer. Last item: "Finish". End card: "10 done, 8 correct" and exactly one button back to Today (or the next step). With errors, a line under it: "The 2 you got wrong are saved in Mistakes." / "Le 2 sbagliate sono salvate in Errori." and an "Open Mistakes" / "Apri Errori" link (G1 U-09).
 
 ### 5.7 Mock
 - **Confirm**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Then, small: "No help means no English meanings and no explanations until you hand in. The statements are in Italian, as at the exam." / "Nessun aiuto: niente spiegazioni fino alla consegna, come all'esame." Before the "All topics" stop is reached, one more line: "It is early for a mock: not every topic is ready yet. Not passing now is normal, and your answers still help the plan." (G1). Primary: "Start the mock" / "Inizia la simulazione".
