@@ -4,7 +4,7 @@ import { applyEvent, DEFAULT_OPTS, replay, type EngineOpts, type EngineState } f
 import { nextCheckItem } from './checkdraw';
 import { expected, expectedMid, type ERange } from './expected';
 import {
-  dailyTarget, effectiveMinutes, hoursNeeded, learningCurve, planGoal, studyDays, type GoalStatus, type HoursRange,
+  dailyTarget, effectiveMinutes, hoursNeeded, learningCurve, paceLow, planGoal, studyDays, type GoalStatus, type HoursRange,
 } from './goals';
 import { engineBank, type EngineBank, type Priors } from './priors';
 import { buildPlan, meanSeconds, type Plan, type PlanCtx } from './select';
@@ -34,7 +34,7 @@ export interface Engine {
   answer(st: EngineState, ev: Ev, clock: Pick<Clock, 'tzOffsetMin'>): EngineState;
   plan(st: EngineState, ctx: PlanCtx, clock: Clock, rng?: Rng): Plan;
   expected(st: EngineState, clock: Clock, rng: Rng, n?: number): ERange;
-  goal(st: EngineState, prefs: GoalPrefs, clock: Clock, rng: Rng): { status: GoalStatus; hours: HoursRange; E: ERange; effective: number; target: { answers: number; minutes: number } };
+  goal(st: EngineState, prefs: GoalPrefs, clock: Clock, rng: Rng): { status: GoalStatus; hours: HoursRange; E: ERange; effective: number; paceLow: number; target: { answers: number; minutes: number } };
   nextCheckItem(st: EngineState, asked: Qid[], rng: Rng, available?: (q: Qid) => boolean): Qid | null;
 }
 
@@ -58,14 +58,15 @@ export function createEngine(bank: any, priors: Priors | null, opts: EngineOpts 
         curve = learningCurve(st.series, studyDays(st.days).length),
         secs = meanSeconds(eb, st),
         hours = hoursNeeded(E, curve, secs),
-        effective = effectiveMinutes(st.days, today, minutes);
+        effective = effectiveMinutes(st.days, today, minutes),
+        low = paceLow(st.days, today, minutes);
       const act = Object.keys(st.days)
         .filter((d) => d < today)
         .sort()
         .map((d) => st.days[d]!.ms / 60000);
       return {
-        status: planGoal({ today, examDate: prefs.examDate ?? null, minutes, effective, hours }),
-        hours, E, effective, target: dailyTarget(act, minutes, secs),
+        status: planGoal({ today, examDate: prefs.examDate ?? null, minutes, effective, paceLow: low, hours }),
+        hours, E, effective, paceLow: low, target: dailyTarget(act, minutes, secs),
       };
     },
     nextCheckItem: (st, asked, rng, available) => nextCheckItem(eb, st.a, asked, rng, available),
