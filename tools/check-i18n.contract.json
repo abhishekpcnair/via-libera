@@ -10,6 +10,10 @@
     "review.goal.noDateGuessEarliest": "Progress goal card: optional secondary line under noDateGuess, same as on Result",
     "daily.size.check": "Today: size line of the check step (step.checkStart / step.check), instead of a computed minute figure",
     "first-run.check.firstResult": "Check intro and Today check step: second line after the 15-25 minute estimate",
-    "daily.today.mockErrors": "Today: note line after a failed mock (last mock not passed)"
+    "daily.today.mockErrors": "Today: note line after a failed mock (last mock not passed)",
+    "first-run.setup.checkNote": "Setup: line above the Start the check button",
+    "first-run.check.notExam": "Check intro: first line",
+    "first-run.check.italian": "Check intro (English UI only) and the Welcome English card",
+    "first-run.check.again": "Check intro: optional line for people trying the exam again"
   }
 }
