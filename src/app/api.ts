@@ -2001,7 +2001,7 @@ export interface CheckResultView {
 
 const CHECK_WEAK_MIN = 3;
 const CHECK_WEAK_WRONG = 2;
-/** U-11 (PO proposal, SME/UX to rule, D-66): a topic counts as weak only when at least this share of its answers is
+/** U-11 (PO proposal, SME/UX to rule, D-67): a topic counts as weak only when at least this share of its answers is
  *  wrong. */
 export const WEAK_SHARE = 1 / 3;
 
@@ -2192,7 +2192,7 @@ export async function hideWhy(qid: string): Promise<void> {
   bump();
 }
 
-// ---------- one goal verdict (U-02, U-03, D-66) ----------
+// ---------- one goal verdict (U-02, U-03, D-67) ----------
 
 /** The hours and E behind the goal, held for the day (U-03): computed at the first read of a day (and again when the
  *  check state changes), then the same for every read that day, so answering more, or worse, never moves the verdict

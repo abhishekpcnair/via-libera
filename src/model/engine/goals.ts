@@ -189,12 +189,12 @@ export function planGoal(g: GoalInput): GoalStatus {
   const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
   const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: nextWeekday(addDay(g.today, move)), ...(reason ? { reason } : {}) };
   const add = minutesToAdd(g, left);
-  // D-09: "Study N minutes a day" only up to MAX_MINUTES; D-64 (PO): and at most the learner's own minutes + ADD_CAP
+  // D-09: "Study N minutes a day" only up to MAX_MINUTES; D-67 (PO): and at most the learner's own minutes + ADD_CAP
   if (add !== null && eff + add <= Math.min(MAX_MINUTES, Math.max(eff, g.minutes) + ADD_CAP)) st.addMinutes = Math.max(5, add);
   return st;
 }
 
-/** D-64 (PO, SME to accept): "Study N minutes a day" is offered only when N is at most the learner's own minutes + 30.
+/** D-67 (PO, SME to accept): "Study N minutes a day" is offered only when N is at most the learner's own minutes + 30.
  *  A bigger jump is not a plan a learner keeps; "Ask to move your exam" is always there (D-09). */
 export const ADD_CAP = 30;
 /** Minutes a day to add to the effective minutes so a date `left` days away passes the on-track test, in steps of 5 (the

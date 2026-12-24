@@ -933,6 +933,40 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: Tester (G1): accepts the method and the base, provisional on the five-base run. SME: to accept (the states and their wording are unchanged; more dates move from tight to not reachable). PO informed.
 - **Why**: the safety row failed on learners whose pace the app had over-read; the fix makes the on-track test more careful exactly where the pace is uncertain and costs steady learners little. k is moved, not the limits, and the judgement is on bases the tuning never saw.
 
+### D-65 Compact mock timer below 560 px of height (D-a; amends UI-SPEC 4 "bar not pinned")
+- **Issue**: UI-SPEC 4 pins the session bar, answer buttons, dot grid and Next only in windows at least 560px high; below that the page scrolls normally. In a mock this hides the clock as soon as the learner scrolls to a long statement or a figure, in the one screen where time is the rule (20 minutes, D-34). Raised in the v0.9 RC fix list (Mock, G4).
+- **Decision**:
+  - Below 560px of height (and at 200% zoom), the mock keeps **one compact timer line** pinned at the top of the column: the time left only ("12:34", the same text and `aria` name as the full bar, its minute announcements unchanged), at most one line of the current text size plus 8px padding. Nothing else is pinned: statement, figure, buttons and dot grid scroll as before, and nothing is clipped or covered.
+  - At 560px and above the full session bar is unchanged.
+  - The compact line uses no colour of its own; the last 2 minutes keep the full bar's warning text, not colour alone.
+  - Practice, review and the check are unchanged (no clock there).
+- **Owners**: FE builds it (G4, Mock), UX updates UI-SPEC 4 and 5.7 in the same branch, before/after captures at 1024×520, 1280×500 and 200% zoom. The Tester checks it in the a11y pass.
+- **Acceptance**: PO (ruling), UX (layout), Tester (a11y, no new blocker). SME: not concerned.
+- **Why**: the exam's own rule is visible time; a pinned single line costs about 32px and keeps the "nothing is covered" rule of UI-SPEC 4 for every other part of the screen.
+
+### D-66 V, F and N while focus is on the statement; the practice tab order as built (D-b; amends UI-SPEC 11)
+- **Issue**: UI-SPEC 11 says the V/F/N keys work only while focus is inside the answer group and gives the tab order VERO → FALSO → I don't know → Pause. In the check, focus moves to the new statement heading (UI-SPEC 11), so a keyboard learner must press Tab before every answer key; raised by the keyboard-only persona run (v0.9 RC fix list). The tab order the app ships in practice differs from the spec's list in places; the spec, not the app, is out of date.
+- **Decision**:
+  - The V and F keys (and N in the check) also work while focus is on the statement (its heading or text block, the element focus moves to). They still do nothing anywhere else on the page, never in a text field, and the Settings switch "Keyboard shortcuts" still turns them all off. No global Enter key.
+  - The practice tab order stays as built. UI-SPEC 11 is updated to list the order the app has (FE writes it down from the build, the keyboard-only persona run confirms it); no code change to the order.
+  - Help's key list adds "also while the statement has focus".
+- **Owners**: FE (G3/G4) for the key handler and Help text (IT and EN via t()), UX for UI-SPEC 11, Tester for the keyboard e2e spec.
+- **Acceptance**: PO (ruling), UX, Tester. SME: not concerned.
+- **Why**: focus already lands on the statement by design; making the keys work there removes a dead key press per statement without a global shortcut.
+
+### D-67 One goal state, "first estimate", held for the day, and a cap on "Study N minutes" (D-c; amends D-09, D-41, D-49, D-50)
+- **Issue**: the v0.9 persona round (5 personas) found Result and Progress giving different verdicts for the same learner on the same day, a verdict that improved after a worse practice block or a failed mock (the estimate was recomputed on every answer, with a seed that changed with each answer), a no-date "earliest" day before a date later shown tight, suggested minutes far above the learner's own, and day-one weak topics named on a small share of wrong answers.
+- **Decision** (BE in `src/app/api.ts` and `src/model/engine/goals.ts`; screens render, G3 and G5):
+  - **One verdict** (`goalVerdict`): Result, Progress, Today and the goal card read one facade function with the same inputs. The check day and mocks count toward study days the same way everywhere (`studyDays` over the engine's days).
+  - **Held for the day**: the hours and the expected errors behind the goal are computed at the first read of a day (and again when the check state changes) and held until the day rolls; a restore clears the hold. Doing worse can never improve the verdict on the same day. A failed mock never moves a date earlier: at the next day roll the hours are not below the held ones. Changing the exam date or the minutes still applies at once.
+  - **No earliest day before a passed mock**: until a mock has 3 errors or fewer the no-date window gives its end only ("ready by about …"; the facade sets `lo` to `hi`, `earliest: false`).
+  - **"First estimate"**: on the first day with answers the goal carries `firstEstimate: true`; Result and Progress label it (EN "First estimate" / IT "Prima stima", G3 and G5 own the strings via t()).
+  - **"Study N minutes a day"** is offered only when N is at most the learner's own minutes + 30 (`ADD_CAP`) and at most 120 (D-09). "Ask to move your exam" is always there, so a card never has zero options.
+  - **Reason line** (U-04, D-64): `reasonKey` `studyDays` | `gaps` | `margin` for a one-line reason; the strings are the SME's.
+  - **Weak topics** (U-11, PO proposal): a topic is weak only with at least 3 answers, 2 wrong and at least a third of them wrong (`isWeak`). Result's "Likely weak so far" and Progress's "weakest first" use one ranking (`rankTopics`: wrong share, then the engine's chapter rank, then exam weight); the day-one plan follows the Result's order (D-41).
+- **Acceptance**: PO (ruling, the +30 cap and the 1/3 share are PO proposals). SME: to accept the cap, the 1/3 share, the "first estimate" label and the hidden earliest day (content veto). Tester: accepts the facade tests (`tests/ui/rcFacade.test.ts`), including "Result, then practice 3 of 10, then a failed mock: the same or a worse state".
+- **Why**: one learner, one day, one answer to "will I be ready?". An estimate that wobbles with every answer, or gets better after a failed mock, is not honest (D-09), and an option nobody can keep is not an option.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

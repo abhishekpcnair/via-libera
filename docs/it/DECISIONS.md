@@ -883,6 +883,40 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: Tester (G1): accetta il metodo e la base, in via provvisoria fino all'esecuzione sulle cinque basi. SME: da accettare (gli stati e il testo non cambiano; più date passano da "tempi stretti" a "non raggiungibile"). PO informato.
 - **Perché**: la riga di sicurezza falliva su studenti di cui l'app sopravvalutava il ritmo; la correzione rende il test più prudente proprio dove il ritmo è incerto e costa poco agli studenti regolari. Si sposta k, non i limiti, e il giudizio è su basi che la taratura non ha mai visto.
 
+### D-65 Timer compatto della simulazione sotto i 560 px di altezza (D-a; modifica UI-SPEC 4 "barra non fissata")
+- **Problema**: UI-SPEC 4 fissa la barra della sessione, i pulsanti di risposta, la griglia dei punti e Avanti solo nelle finestre alte almeno 560px; sotto, la pagina scorre normalmente. In una simulazione questo nasconde l'orologio appena lo studente scorre fino a un enunciato lungo o a una figura, proprio nella schermata in cui il tempo è la regola (20 minuti, D-34). Segnalato nell'elenco delle correzioni per la v0.9 RC (Simulazione, G4).
+- **Decisione**:
+  - Sotto i 560px di altezza (e con zoom al 200%) la simulazione tiene **una riga compatta con il timer** fissata in cima alla colonna: solo il tempo rimasto ("12:34", stesso testo e stesso nome `aria` della barra completa, annunci dei minuti invariati), al massimo una riga della dimensione del testo attuale più 8px di margine interno. Nient'altro è fissato: enunciato, figura, pulsanti e griglia scorrono come prima, e nulla viene tagliato o coperto.
+  - Da 560px in su la barra completa è invariata.
+  - La riga compatta non ha un colore proprio; negli ultimi 2 minuti tiene il testo di avviso della barra completa, non solo il colore.
+  - Esercitazione, ripasso e test iniziale non cambiano (lì non c'è orologio).
+- **Responsabili**: FE lo realizza (G4, Simulazione), UX aggiorna UI-SPEC 4 e 5.7 nello stesso branch, catture prima/dopo a 1024×520, 1280×500 e zoom 200%. Il Tester lo controlla nel giro di accessibilità.
+- **Accettazione**: PO (decisione), UX (layout), Tester (accessibilità, nessun nuovo bloccante). SME: non coinvolto.
+- **Perché**: la regola dell'esame è il tempo visibile; una sola riga fissata costa circa 32px e mantiene per il resto dello schermo la regola di UI-SPEC 4 "nulla è coperto".
+
+### D-66 V, F e N con il focus sull'enunciato; ordine di tabulazione dell'esercitazione come costruito (D-b; modifica UI-SPEC 11)
+- **Problema**: UI-SPEC 11 dice che i tasti V/F/N funzionano solo con il focus nel gruppo delle risposte e dà l'ordine VERO → FALSO → Non lo so → Pausa. Nel test iniziale il focus passa al titolo del nuovo enunciato (UI-SPEC 11), quindi chi usa la tastiera deve premere Tab prima di ogni tasto di risposta; segnalato dal giro della persona solo tastiera (elenco delle correzioni per la v0.9 RC). L'ordine di tabulazione che l'app ha nell'esercitazione differisce in alcuni punti dall'elenco della specifica; è la specifica a non essere aggiornata, non l'app.
+- **Decisione**:
+  - I tasti V e F (e N nel test iniziale) funzionano anche con il focus sull'enunciato (il suo titolo o blocco di testo, dove va il focus). Altrove nella pagina continuano a non fare nulla, mai in un campo di testo, e l'opzione "Scorciatoie da tastiera" delle Impostazioni li disattiva tutti. Nessun tasto Invio globale.
+  - L'ordine di tabulazione dell'esercitazione resta come costruito. UI-SPEC 11 si aggiorna con l'ordine che l'app ha (FE lo trascrive dalla build, il giro della persona solo tastiera lo conferma); nessuna modifica al codice dell'ordine.
+  - L'elenco dei tasti nell'Aiuto aggiunge "anche quando l'enunciato ha il focus".
+- **Responsabili**: FE (G3/G4) per il gestore dei tasti e il testo dell'Aiuto (IT ed EN tramite t()), UX per UI-SPEC 11, Tester per lo spec e2e da tastiera.
+- **Accettazione**: PO (decisione), UX, Tester. SME: non coinvolto.
+- **Perché**: il focus va già sull'enunciato per scelta di progetto; far funzionare lì i tasti toglie una pressione inutile per enunciato senza una scorciatoia globale.
+
+### D-67 Un solo stato dell'obiettivo, "prima stima", tenuto per il giorno, e un limite a "Studia N minuti" (D-c; modifica D-09, D-41, D-49, D-50)
+- **Problema**: il giro di persona della v0.9 (5 persone) ha trovato Risultato e Progressi con verdetti diversi per lo stesso studente nello stesso giorno, un verdetto che migliorava dopo un blocco di esercitazione peggiore o una simulazione non superata (la stima si ricalcolava a ogni risposta, con un seme che cambiava a ogni risposta), un giorno "al più presto" senza data prima di una data poi mostrata con tempi stretti, minuti proposti molto sopra quelli dello studente, e argomenti deboli del primo giorno indicati con una piccola quota di risposte sbagliate.
+- **Decisione** (BE in `src/app/api.ts` e `src/model/engine/goals.ts`; le schermate li mostrano, G3 e G5):
+  - **Un solo verdetto** (`goalVerdict`): Risultato, Progressi, Oggi e la scheda dell'obiettivo leggono una sola funzione della facciata con gli stessi dati. Il giorno del test iniziale e le simulazioni contano come giorni di studio allo stesso modo ovunque (`studyDays` sui giorni del motore).
+  - **Tenuto per il giorno**: le ore e gli errori attesi dietro l'obiettivo si calcolano alla prima lettura del giorno (e di nuovo quando cambia lo stato del test iniziale) e restano fino al cambio di giorno; un ripristino azzera la tenuta. Fare peggio non può mai migliorare il verdetto nello stesso giorno. Una simulazione non superata non anticipa mai una data: al cambio di giorno le ore non scendono sotto quelle tenute. Cambiare la data dell'esame o i minuti si applica subito.
+  - **Nessun giorno "al più presto" prima di una simulazione superata**: finché una simulazione non ha 3 errori o meno, la finestra senza data dà solo la fine ("pronto verso il …"; la facciata pone `lo` uguale a `hi`, `earliest: false`).
+  - **"Prima stima"**: nel primo giorno con risposte l'obiettivo porta `firstEstimate: true`; Risultato e Progressi lo etichettano (IT "Prima stima" / EN "First estimate", testi di G3 e G5 tramite t()).
+  - **"Studia N minuti al giorno"** si propone solo se N è al massimo i minuti dello studente + 30 (`ADD_CAP`) e al massimo 120 (D-09). "Chiedi di spostare l'esame" c'è sempre, quindi una scheda non resta mai senza opzioni.
+  - **Riga del motivo** (U-04, D-64): `reasonKey` `studyDays` | `gaps` | `margin` per un motivo in una riga; i testi sono dell'SME.
+  - **Argomenti deboli** (U-11, proposta del PO): un argomento è debole solo con almeno 3 risposte, 2 sbagliate e almeno un terzo sbagliate (`isWeak`). "Probabilmente deboli" del Risultato e "prima i più deboli" di Progressi usano un solo ordinamento (`rankTopics`: quota sbagliata, poi il rango del capitolo nel motore, poi il peso all'esame); il piano del primo giorno segue l'ordine del Risultato (D-41).
+- **Accettazione**: PO (decisione; il limite +30 e la quota di un terzo sono proposte del PO). SME: da accettare il limite, la quota di un terzo, l'etichetta "prima stima" e il giorno "al più presto" nascosto (veto sui contenuti). Tester: accetta i test della facciata (`tests/ui/rcFacade.test.ts`), compreso "Risultato, poi esercitazione 3 su 10, poi una simulazione non superata: stesso stato o peggiore".
+- **Perché**: uno studente, un giorno, una risposta a "sarò pronto?". Una stima che oscilla a ogni risposta, o migliora dopo una simulazione non superata, non è onesta (D-09), e un'opzione che nessuno può mantenere non è un'opzione.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
