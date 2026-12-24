@@ -9,6 +9,7 @@ import { STATS_TOPICS_PATH, go, useRoute } from '../../app/router';
 import { type Key, type Translator, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { Page } from '../shared/Page';
@@ -196,7 +197,9 @@ function TopicRow({ c }: { c: StatsChapter }) {
   return (
     <li className={styles.topic}>
       <div className={styles.topicLine}>
-        <span className={styles.topicName}>{c.name}</span>
+        <span className={styles.topicName}>
+          <ChapterName name={c.name} />
+        </span>
         <span className={styles.meta}>
           {t('review.topics.weight', { count: c.weight })}
           {' · '}
@@ -212,7 +215,7 @@ function TopicRow({ c }: { c: StatsChapter }) {
             {c.rules.map((r) => (
               <li key={r.key} className={styles.rule}>
                 <span className={styles.topicLine}>
-                  <span lang={r.name ? 'it' : undefined}>{r.name ?? c.name}</span>
+                  {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={c.name} />}
                   <span className={styles.meta}>
                     {t('stats.answers', { count: r.answers })}
                     {' · '}
@@ -241,8 +244,8 @@ function TopicsCard({ v }: { v: StatsView }) {
   }, [atTopics]);
   const cell = (r: { of10: { lo: number; mid: number; hi: number }; sure: HowSure }) => (r.sure === 'few' ? t('stats.none') : String(r.of10.mid));
   const rows = v.chapters.flatMap((c) => [
-    [c.name, t('stats.none'), cell(c), c.sure === 'few' ? t('stats.none') : range(t, c.of10.lo, c.of10.hi), t(SURE[c.sure]), c.answers],
-    ...c.rules.map((r) => [c.name, r.name ?? c.name, cell(r), r.sure === 'few' ? t('stats.none') : range(t, r.of10.lo, r.of10.hi), t(SURE[r.sure]), r.answers]),
+    [<ChapterName name={c.name} />, t('stats.none'), cell(c), c.sure === 'few' ? t('stats.none') : range(t, c.of10.lo, c.of10.hi), t(SURE[c.sure]), c.answers],
+    ...c.rules.map((r) => [<ChapterName name={c.name} />, r.name ? <span lang="it">{r.name}</span> : <ChapterName name={c.name} />, cell(r), r.sure === 'few' ? t('stats.none') : range(t, r.of10.lo, r.of10.hi), t(SURE[r.sure]), r.answers]),
   ]);
   return (
     <StatsCard id="stats-topics" title="stats.topics.title">

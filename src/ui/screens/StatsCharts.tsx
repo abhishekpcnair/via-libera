@@ -22,7 +22,7 @@ export function ChartFrame({ title, legend, children, table }: { title: string; 
 }
 
 /** "Show as a table": a real table (caption, th scope) in a focusable, labelled scroll region. */
-export function StatsTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
+export function StatsTable({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
   const { t } = useT();
   return (
     <details className={styles.details}>
