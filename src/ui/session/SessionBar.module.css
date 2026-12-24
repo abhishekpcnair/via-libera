@@ -114,6 +114,23 @@
   color: var(--giallo);
 }
 
+/* below 560px high the bar scrolls away (UI-SPEC 4): the timer alone stays, small, at the top centre (D-a) */
+@media (max-height: 559px) {
+  .timer {
+    position: fixed;
+    top: var(--s-1);
+    left: 50%;
+    z-index: 10;
+    transform: translateX(-50%);
+    padding: 0 var(--s-3);
+    background: var(--panel);
+    border: 1px solid var(--line-ctl);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-meta);
+    line-height: 1.8;
+  }
+}
+
 .track {
   height: 3px;
   background: var(--sunk);

@@ -173,6 +173,8 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const textRef = useRef<HTMLParagraphElement>(null);
   const handInDialog = useRef<HTMLDialogElement>(null);
   const pinned = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const handInRef = useRef<HTMLButtonElement>(null);
   const finishing = useRef(false);
 
   useEffect(() => {
@@ -227,6 +229,9 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       const r = api.answer({ sessionId: session.id, index, choice, ms: performance.now() - shownAt.current });
       setAnswers((prev) => prev.map((a, i) => (i === index ? choice : a)));
       r.saved.catch((e: unknown) => onSaveError(errText(e)));
+      // as in practice: after the answer focus goes to "Next" (to "Hand in" on the last statement); the answer can still
+      // be changed with Shift+Tab or a click
+      requestAnimationFrame(() => (last ? handInRef : nextRef).current?.focus());
     } catch (e) {
       onSaveError(errText(e));
     }
@@ -306,11 +311,11 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             <AnswerButtons mode="mock" chosen={answers[index] ?? null} onAnswer={choose} disabled={busy} keys={api.prefs.get().keys} />
             <div className={styles.actions}>
               {!last && (
-                <Button variant={all ? 'outlined' : 'filled'} onClick={() => open(index + 1)} disabled={busy}>
+                <Button ref={nextRef} variant={all ? 'outlined' : 'filled'} onClick={() => open(index + 1)} disabled={busy}>
                   {t('common.next')}
                 </Button>
               )}
-              <Button variant={all ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.showModal()} disabled={busy}>
+              <Button ref={handInRef} variant={all ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.showModal()} disabled={busy}>
                 {t('mock.handIn')}
               </Button>
             </div>
