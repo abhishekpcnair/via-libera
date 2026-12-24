@@ -415,6 +415,28 @@ describe('Debrief', () => {
     }
   });
 
+  it('names no topic when the errors are spread, and reassures an early fail with a link to the plan (U-05, G1)', async () => {
+    h.api.getProgress.mockResolvedValue({ stops: [{ id: 'M2', state: 'now', progress: 0.3, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 2 });
+    const wrong = Array.from({ length: 6 }, (_, i) => ({ item: stmt(i + 1, i), choice: 'F' as const, answerTrue: true, why: null, topic: `T${i}` }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false, wrong, weakest: { chapter: 0, name: 'T0', errors: 1 } }));
+    render(<Debrief />);
+    expect(await screen.findByTestId('debrief-spread')).toBeTruthy();
+    expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
+    const early = await screen.findByTestId('debrief-early');
+    expect(within(early).getByRole('link', { name: 'See the plan' }).getAttribute('href')).toBe('#/today');
+    h.api.getProgress.mockResolvedValue({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 });
+  });
+
+  it('"Show all" moves focus to the first row it added; English users get the meaning in each row', async () => {
+    const wrong = Array.from({ length: 7 }, (_, i) => ({ item: stmt(i + 1, 2), choice: 'F' as const, answerTrue: true, why: 'Perché sì.', topic: 'T', meaning: `Meaning ${i + 1}` }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 7, passed: false, wrong, weakest: { chapter: 2, name: 'T', errors: 7 } }));
+    render(<Debrief />);
+    expect(await screen.findByText('Meaning 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7 wrong' }));
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Frase numero 6'));
+    expect(document.activeElement?.tagName).toBe('LI');
+  });
+
   it('says Non superato in Italian with the exam term once', async () => {
     setLang('it');
     const wrong = Array.from({ length: 6 }, (_, i) => ({ item: stmt(i + 1, 2), choice: 'F' as const, answerTrue: true, why: null }));
