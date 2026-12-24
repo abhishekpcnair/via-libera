@@ -35,6 +35,16 @@ export function Welcome() {
   const dialog = useRef<HTMLDialogElement>(null);
   const ver = useSyncExternalStore(api.subscribe, api.version);
   const pickedAt = useRef(0);
+  // this Welcome is still on screen, and which pick is the latest: a pack that lands after the learner went on to
+  // Setup and came Back to a new Welcome never moves them again (DEF-43)
+  const alive = useRef(true);
+  const pickId = useRef(0);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   // Setup opens as soon as the language is saved, not when its help pack has loaded (DEF-43)
   useEffect(() => {
@@ -43,14 +53,16 @@ export function Welcome() {
 
   const pick = async (lang: Lang) => {
     pickedAt.current = api.version();
+    const id = ++pickId.current;
     setBusy(lang);
     setFailed(null);
     try {
       // saving the language also loads its help pack, which may come late; by then the learner may have moved on.
       // Only a learner still on Welcome is moved (DEF-43). Setup keeps its draft across a language change (D-72)
       await api.prefs.set({ lang });
-      goFrom('welcome', '/setup');
+      if (alive.current && id === pickId.current) goFrom('welcome', '/setup');
     } catch {
+      if (!alive.current) return;
       setFailed(lang);
       setBusy(null);
     }

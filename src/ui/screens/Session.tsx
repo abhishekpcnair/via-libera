@@ -258,17 +258,45 @@ export function Session() {
     // two lines cannot clear the fade, it starts below the fade and the fade says there is more (w6 G4)
     const card = v.querySelector('[data-same-rule]');
     if (card) {
+      if (card instanceof HTMLElement) card.style.marginTop = ''; // a push left from an earlier verdict
       const c = card.getBoundingClientRect();
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
-      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
       const head = Math.min((card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24, c.bottom);
       if (c.top - by < floor && head - by > floor + 1) {
         const below = c.top - floor;
         if (below >= Math.max(lineMin, 0)) by = Math.min(by, below);
-        // the card already starts above the fade with no scroll at all: it cannot go below it, so its heading and two
-        // lines are brought clear, as far as the verdict line under the bar (w5-r1-ux M1); here only, the statement
-        // may go under the bar
-        else by = Math.max(by, Math.min(head - floor, lineTop - bar - 8));
+        else {
+          // the card already starts above the fade with no scroll at all. Its heading and two lines are brought clear
+          // as far as the statement allows (w5-r1-ux M1); a short statement never goes under the bar for it (D-45,
+          // D-77). When that is not enough, the card moves down to start below the fade, which says there is more
+          by = Math.max(by, Math.min(head - floor, Math.max(keepTop, lineMin)));
+          if (head - by > floor + 1 && card instanceof HTMLElement) {
+            // once scrolled, its top sits at the top of the fade. Measured again after each change, and on the next
+            // frames, as its margin may collapse with the one above it and the pinned bar may still settle
+            const push = (target: number) => {
+              const pin = pinRef.current;
+              const fadeTop = pin && getComputedStyle(pin).position === 'fixed' ? pin.getBoundingClientRect().top - FADE : window.innerHeight;
+              let mt = parseFloat(getComputedStyle(card).marginTop) || 0;
+              for (let k = 0; k < 3; k++) {
+                const gap = fadeTop + 1 - (card.getBoundingClientRect().top + window.scrollY - target);
+                if (gap <= 0.5) break;
+                mt += gap;
+                card.style.marginTop = `${Math.ceil(mt)}px`;
+              }
+            };
+            push(window.scrollY + by);
+            // and again where the scroll came to rest
+            let done = false;
+            const settle = () => {
+              if (done) return;
+              done = true;
+              window.removeEventListener('scrollend', settle);
+              if (card.isConnected) push(window.scrollY);
+            };
+            window.addEventListener('scrollend', settle);
+            setTimeout(settle, 450);
+          }
+        }
       }
     }
     if (by > 0) {

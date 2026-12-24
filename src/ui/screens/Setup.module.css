@@ -52,6 +52,11 @@
   background: var(--ground);
 }
 
+/* a control that takes focus is scrolled clear of the sticky bar, so its focus ring is never under it (WCAG 2.4.11) */
+:global(html):has(.submit) {
+  scroll-padding-bottom: calc(var(--tap) + 2 * var(--s-3) + var(--s-2));
+}
+
 /* short layout: both cards and the button fit in 640px with the date lists open */
 @media (max-height: 700px) {
   .group {

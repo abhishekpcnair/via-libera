@@ -9,6 +9,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* focus moved up the page lands clear of the sticky top bar (WCAG 2.4.11, 2.4.12) */
+  scroll-padding-top: calc(var(--bar-h) + var(--s-2));
 }
 
 body {

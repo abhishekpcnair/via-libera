@@ -336,17 +336,17 @@ describe('Debrief', () => {
     );
     render(<Debrief />);
     const rules = await screen.findByTestId('debrief-rules');
-    expect(rules.textContent).toBe('The rules behind most of your errors: Incrocio con semaforo (2 errors); Right of way (Precedenza e incroci).');
+    expect(rules.textContent).toBe('The rules you got wrong most: Incrocio con semaforo (2 errors); Right of way (Precedenza e incroci).');
     expect(within(rules).getByText('Incrocio con semaforo').getAttribute('lang')).toBe('it');
     expect(screen.getAllByText('Rule:').length).toBe(1);
     expect(screen.getByText('Topic: Right of way (Precedenza e incroci)')).toBeTruthy();
   });
 
-  it('a third mock on one day says it is scored but not counted (ruling #10), in EN and IT', async () => {
+  it('a mock past the first 2 of a day says it is scored but not counted, with no ordinal (ruling #10, D-77), in EN and IT', async () => {
     h.getMockDebrief.mockResolvedValue(debrief({ counted: false }));
     const { unmount } = render(<Debrief />);
     expect((await screen.findByTestId('debrief-not-counted')).textContent).toBe(
-      'This was your third mock today. It is scored, but only the first 2 mocks of a day count toward “Mock-ready” and “Book the exam”.',
+      'This mock is scored, but it does not count: only the first 2 mocks of a day count toward “Mock-ready” and “Book the exam”.',
     );
     unmount();
     setLang('it');
@@ -432,6 +432,15 @@ describe('Debrief', () => {
     h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false, wrong, weakest: null, spread: true }));
     render(<Debrief />);
     expect(await screen.findByTestId('debrief-spread')).toBeTruthy();
+    expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
+  });
+
+  it('one error: no topic line and no spread line, the rule line names its rule (D-77)', async () => {
+    const wrong = [{ item: { ...stmt(3, 1), sub: 'Incrocio con semaforo' }, choice: 'V' as const, answerTrue: false, why: null, topic: 'Right of way (Precedenza e incroci)' }];
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 1, wrong, weakest: null, spread: false }));
+    render(<Debrief />);
+    await screen.findByTestId('verdict');
+    expect(screen.queryByTestId('debrief-spread')).toBeNull();
     expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
   });
 

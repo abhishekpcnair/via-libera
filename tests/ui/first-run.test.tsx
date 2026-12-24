@@ -484,7 +484,7 @@ describe('Result', () => {
     // dates follow the interface language (fmtDate)
     // the far date is the safe one, not the forecast (SME w4-r2, D-51)
     // the booking date first, the earliest day on its own line (w6/fix-2 copy)
-    expect(screen.getByText(`Book the exam from ${fmtDate('2027-04-14', 'en')} on: at 30 minutes a day that looks reachable. This narrows as you study.`)).toBeTruthy();
+    expect(screen.getByText(`An exam date from ${fmtDate('2027-04-14', 'en')} on looks reachable at 30 minutes a day. This narrows as you study.`)).toBeTruthy();
     expect(screen.getByText(`${fmtDate('2027-03-03', 'en')} at the earliest.`)).toBeTruthy();
     expect(screen.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeTruthy();
     expect(screen.getByText('At the exam, a blank answer counts as an error.')).toBeTruthy();
@@ -513,7 +513,7 @@ describe('Result', () => {
     );
     render(<Result />);
     expect(await screen.findByText('First estimate')).toBeTruthy();
-    expect(screen.getByText(`Book the exam from ${fmtDate('2027-04-14', 'en')} on: at 30 minutes a day that looks reachable. This narrows as you study.`)).toBeTruthy();
+    expect(screen.getByText(`An exam date from ${fmtDate('2027-04-14', 'en')} on looks reachable at 30 minutes a day. This narrows as you study.`)).toBeTruthy();
     expect(screen.queryByText(/at the earliest/)).toBeNull();
     expect(screen.getByText('You have studied only a few days, so the estimate is still uncertain.')).toBeTruthy();
     cleanup();
@@ -700,12 +700,12 @@ describe('Back in first run', () => {
     h.prefs.lang = null;
     render(<Welcome />);
     expect(screen.queryByText('Current')).toBeNull();
-    expect(screen.queryByText('Attuale')).toBeNull();
+    expect(screen.queryByText('In uso')).toBeNull();
     cleanup();
     h.prefs.lang = 'it';
     render(<Welcome />);
     const it_ = screen.getByRole('button', { name: /Italiano/ });
-    expect(it_.textContent).toContain('Attuale');
+    expect(it_.textContent).toContain('In uso');
     expect(it_.getAttribute('aria-describedby')).toBe('lang-current');
     expect(screen.getByRole('button', { name: /English/ }).textContent).not.toContain('Current');
   });

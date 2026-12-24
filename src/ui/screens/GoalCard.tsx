@@ -6,7 +6,7 @@
 // "Start" stays in view under the card at 1024x640 in both languages, and the state word leads the sentence.
 // The state is the facade's one verdict (D-70, U-02); on the first day the state carries "First estimate" (U-03), and
 // the one-line reason follows the sentence (U-04).
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { api, keepGoalPlan, type GoalStatus } from '../../app/api';
 import { type Translator } from '../../i18n/t';
 import { Button } from '../shared/Button';
@@ -56,8 +56,10 @@ export function GoalCard({
       {t('review.goal.keep')}
     </Button>
   );
+  // the caution about moving the date is tied to the move button, wherever it sits in the reading order (D-77)
+  const helpId = useId();
   const move = goal.moveTo && (
-    <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
+    <Button variant="outlined" disabled={busy} aria-describedby={helpId} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
       {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
     </Button>
   );
@@ -105,7 +107,7 @@ export function GoalCard({
           {goal.needMinutes === null && !compact && <p className={styles.helper}>{t('review.goal.noMinutes')}</p>}
           <div className={styles.under}>
             {(goal.moveTo || (compact && goal.needMinutes === null)) && (
-              <p className={styles.helper}>
+              <p className={styles.helper} id={helpId}>
                 {[compact && goal.needMinutes === null ? t('review.goal.noMinutes') : null, goal.moveTo ? t('review.goal.moveHelp') : null]
                   .filter(Boolean)
                   .join(' ')}

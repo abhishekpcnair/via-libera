@@ -1,7 +1,7 @@
 // First run, Back (D-72): from Setup back to the language choice and from the check's start card back to Setup, with
 // what was entered kept. A language change on the way back switches the whole interface.
 import { type Page, expect, test } from '@playwright/test';
-import { NET_WAIT, watchErrors, welcome } from './flows';
+import { NET_WAIT, setup, watchErrors, welcome } from './flows';
 
 /** Press Tab until the focused element is the one wanted (keyboard only, no click). */
 async function tabTo(page: Page, role: 'button' | 'link' | 'radio', name: string | RegExp, max = 20): Promise<void> {
@@ -24,7 +24,7 @@ test('Back from Setup to the language: Italian after English keeps the choices, 
   await expect(page).toHaveURL(/#\/welcome$/);
   // the language already chosen is marked, in its own language
   await expect(page.getByRole('button', { name: /^English/ })).toContainText('Current');
-  await expect(page.getByRole('button', { name: /^Italiano/ })).not.toContainText('Attuale');
+  await expect(page.getByRole('button', { name: /^Italiano/ })).not.toContainText('In uso');
 
   await page.getByRole('button', { name: /^Italiano/ }).click();
   await expect(page).toHaveURL(/#\/setup$/);
@@ -37,7 +37,7 @@ test('Back from Setup to the language: Italian after English keeps the choices, 
   // the browser's Back does the same, and a reload keeps the draft
   await page.goBack();
   await expect(page).toHaveURL(/#\/welcome$/);
-  await expect(page.getByRole('button', { name: /^Italiano/ })).toContainText('Attuale');
+  await expect(page.getByRole('button', { name: /^Italiano/ })).toContainText('In uso');
   await page.goForward();
   await expect(page).toHaveURL(/#\/setup$/);
   await page.reload();
@@ -112,5 +112,41 @@ test('Back in first run by keyboard only @full', async ({ page }) => {
   await expect(page).toHaveURL(/#\/setup$/);
   await expect(page.getByRole('radio', { name: '45 minuti', exact: true })).toBeChecked();
 
+  noErrors();
+});
+
+test('Setup at 390x844: a focused choice is never under the sticky "Start the check" bar (WCAG 2.4.11) @full', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await welcome(page, 'en');
+  await page.getByRole('radio', { name: 'Pick a date' }).check();
+  await page.getByRole('radio', { name: 'Pick a date' }).focus();
+  await tabTo(page, 'radio', '30 minutes');
+  await page.waitForTimeout(300); // the focus scroll, if any
+  const place = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const bar = document.querySelector('form button[type=submit]')!.parentElement!.getBoundingClientRect();
+    return { bottom: el.getBoundingClientRect().bottom, barTop: bar.top };
+  });
+  expect(place.bottom, `focused tile ${JSON.stringify(place)}`).toBeLessThanOrEqual(place.barTop);
+  noErrors();
+});
+
+test('Check: V, F and N work on the statement right after Begin, with no Tab (D-69) @full', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await welcome(page, 'en');
+  await setup(page);
+  const begin = page.getByRole('button', { name: 'Begin' });
+  await expect(begin).toBeEnabled({ timeout: NET_WAIT.begin });
+  await begin.click();
+  await expect(page.getByText('1 of 60', { exact: true }).first()).toBeAttached();
+  await expect(page.locator('main p[lang=it]').first()).toBeFocused();
+  await page.keyboard.press('v');
+  await expect(page.getByText('2 of 60', { exact: true }).first()).toBeAttached();
+  await expect(page.locator('main p[lang=it]').first()).toBeFocused();
+  await page.keyboard.press('f');
+  await expect(page.getByText('3 of 60', { exact: true }).first()).toBeAttached();
+  await page.keyboard.press('n');
+  await expect(page.getByText('4 of 60', { exact: true }).first()).toBeAttached();
   noErrors();
 });

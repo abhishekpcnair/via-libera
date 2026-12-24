@@ -486,7 +486,7 @@ describe('Progress', () => {
     // the booking date first, then the earliest day (w6/fix-2 copy)
     expect(
       await screen.findByText(
-        `Book the exam from ${fmtDate('2027-04-02')} on: at 30 minutes a day that looks reachable. This narrows as you study. ${fmtDate('2027-03-10')} at the earliest.`,
+        `An exam date from ${fmtDate('2027-04-02')} on looks reachable at 30 minutes a day. This narrows as you study. ${fmtDate('2027-03-10')} at the earliest.`,
       ),
     ).toBeTruthy();
     cleanup();

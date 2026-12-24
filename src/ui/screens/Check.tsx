@@ -12,7 +12,7 @@ import { RoadStrip } from '../../app/AppShell';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -235,7 +235,17 @@ export function Check() {
       />
       <Page title="screen.check" session>
         {item && (
-          <div className={styles.stage}>
+          <div
+            className={styles.stage}
+            onKeyDown={(e) => {
+              // V / F / N on the statement text, where focus lands on each new statement (D-69), as in Practice and Mock
+              if (held !== null || e.target !== statementRef.current) return;
+              const c = answerKey(e, 'check', api.prefs.get().keys);
+              if (!c) return;
+              e.preventDefault();
+              onAnswer(c);
+            }}
+          >
             <p className="sr-only" aria-live="off">
               {t('session.progress', { n: index + 1, total: run.items.length })}
             </p>

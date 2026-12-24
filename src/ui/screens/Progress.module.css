@@ -342,6 +342,11 @@
   background: var(--panel-2);
 }
 
+/* the list clips what lies outside it, so the ring is drawn inside the row and shows on all four sides */
+.topicButton:focus-visible {
+  outline-offset: -3px;
+}
+
 /* name, then the count line under it, the same in every row */
 .topicLine {
   display: flex;

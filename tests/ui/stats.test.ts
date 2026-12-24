@@ -122,8 +122,15 @@ describe('Stats facade (D-71)', () => {
   it('the Exam card and the topic ranges are the held values of the day: same after a bad block, new the next day (D-70, D-73)', async () => {
     const m = await seeded();
     const getStats = await loadStats();
-    const pick = (v: Awaited<ReturnType<typeof getStats>>) => ({ today: v.today, chapters: v.chapters.map((c) => c.of10) });
+    const pick = (v: Awaited<ReturnType<typeof getStats>>) => ({ today: v.today, chapters: v.chapters.map((c) => c.of10), rules: v.chapters.map((c) => c.rules.map((r) => [r.key, r.of10])) });
+    // Progress' stop numbers read the same held E (D-77)
+    const stopE = async () => {
+      const p = await m.api.getProgress();
+      const pick1 = (id: string, key: string) => p.stops.find((x) => x.id === id)!.checks.find((c) => c.key === key)!.have;
+      return { m3: pick1('M3', 'expected'), m5: pick1('M5', 'bookExpected') };
+    };
     const v0 = pick(await getStats());
+    const p0 = await stopE();
     // a practice block with every answer wrong, the same day
     const today = await m.api.getToday();
     const step = today.steps.find((x) => x.kind === 'practice' || x.kind === 'due')!;
@@ -132,6 +139,9 @@ describe('Stats facade (D-71)', () => {
     await m.api.finishSession(s.id, 'done');
     const v1 = pick(await getStats());
     expect(v1).toEqual(v0);
+    const p1 = await stopE();
+    expect(p1).toEqual(p0);
+    expect(Math.round(p1.m3)).toBe(v1.today.mid);
     // the same numbers as Result the same day
     const r = await m.getCheckResult();
     expect([v1.today.mid, v1.today.lo, v1.today.hi]).toEqual([r.errors.mid, r.errors.lo, r.errors.hi]);

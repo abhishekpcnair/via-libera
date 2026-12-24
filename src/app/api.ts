@@ -43,6 +43,7 @@ import {
   type GoalStatus as GoalStatusEngine,
   type HoursRange,
   seenOf,
+  subSkill,
   studyDays as engineStudyDays,
 } from '../model/engine';
 import { type EventRow, type PrefsDoc, type SessionRow, type Store, type TestRow, openStore } from '../store/db';
@@ -763,7 +764,8 @@ function derived(): Derived {
   let open = 0;
   for (const it of st.items.values()) if (it.tracked && !it.closed) open++;
   derivedCache = { key, st, goal, open, miles: milestones(st, goal.E, open) };
-  keepSnapshot(day, st, goal.E, open);
+  // once the check has begun the day's snapshot is the held E, written by goalVerdict (D-77)
+  if (prefs.checkState === 'none') keepSnapshot(day, st, goal.E, open);
   return derivedCache;
 }
 
@@ -872,7 +874,7 @@ async function currentPlan(): Promise<StoredPlan> {
   // day one: the check's minutes count against the day, and no full mock on the day the check is done
   const checkMin = checkMinutesToday(day);
   const minutes = Math.max(5, prefs.minutes - checkMin);
-  const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(derived().miles);
+  const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(heldMiles());
   // the readings shown today stay out of today's plan; the mock draw counts them as seen (D-56)
   const shown = shownToday();
   // ruling #7: the rules missed in 2 of the last 5 mocks. Their block (and the rules step before it) waits while the
@@ -1555,10 +1557,12 @@ export const api: Api = {
 
   async getProgress() {
     const d = derived();
+    // the stops read the held E of the day, as Stats and Result do (D-77)
+    const miles = heldMiles();
     // the road reads in order: stops are ticked only up to "You are here". A later stop already reached on its own
     // stays open until the ones before it are done (w4-r1 review: "Mistakes under control" ticked before "Trap words")
-    const cur = d.miles.findIndex((y) => !y.done);
-    const stops = d.miles.map((x, i) => ({
+    const cur = miles.findIndex((y) => !y.done);
+    const stops = miles.map((x, i) => ({
       id: x.id,
       state: cur === -1 || i < cur ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const),
       progress: x.progress,
@@ -1764,6 +1768,8 @@ export function weakestOf(per: Map<number, number>): { weakest: MockDebriefView[
   const rows = [...per.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const top = rows[0];
   if (!top) return { weakest: null, spread: false };
+  // one error is neither a weak topic nor spread: no line, the rule line names its rule (D-77)
+  if (rows.length === 1 && top[1] === 1) return { weakest: null, spread: false };
   if (top[1] < WEAKEST_MIN || (rows[1] && rows[1][1] === top[1])) return { weakest: null, spread: true };
   return { weakest: { chapter: top[0], name: topicName(top[0]), errors: top[1] }, spread: false };
 }
@@ -2241,6 +2247,21 @@ interface GoalHold {
   hours: HoursRange;
   /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-73). */
   E: ERange;
+  /** Stats' rule rows, held with E (D-77): rule key → [p, lo, hi] from subSkill. Older holds lack it. */
+  subs?: HeldSubs;
+}
+type HeldSubs = Record<string, [number, number, number]>;
+
+/** Every rule's chance right and range (subSkill), rounded, as Stats shows them under each topic (D-71, D-77). */
+function subsNow(st: EngineState): HeldSubs {
+  const eb = need(eng).eb;
+  const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+  const out: HeldSubs = {};
+  for (const key of eb.bySub.keys()) {
+    const k = subSkill(st.a, eb, key, st.opts);
+    out[key] = [r4(k.p), r4(k.lo), r4(k.hi)];
+  }
+  return out;
 }
 
 /** A copy of E that shares no arrays with the engine's, so a held value never moves with a later read. */
@@ -2270,6 +2291,8 @@ export interface GoalVerdict {
   status: GoalStatusEngine;
   hours: HoursRange;
   E: ERange;
+  /** The rule values held with E (D-77); null before the check, when Stats reads them live. */
+  subs: HeldSubs | null;
   effective: number;
   paceLow: number;
   /** U-03: the first day the learner answers (the day of the check): label the goal "first estimate". */
@@ -2291,18 +2314,29 @@ function goalVerdict(): GoalVerdict {
   const today = dayOf(c.now, c);
   let hours = live.hours;
   let E = copyE(live.E);
+  let subs: HeldSubs | null = null;
   if (prefs.checkState !== 'none') {
     const key = `${today}|${prefs.checkState}`;
     const old = readHold();
     if (old && old.key === key) {
       hours = old.hours;
       E = copyE(old.E);
+      // a hold stored before D-77 has no rule values: they are held from this read on
+      if (!old.subs || typeof old.subs !== 'object') {
+        goalHoldMem = { ...old, subs: subsNow(d.st) };
+        if (store) void store.savePrefs({ goalHold: goalHoldMem }).catch(() => undefined);
+      } else if (goalHoldMem !== old) goalHoldMem = old;
+      subs = (goalHoldMem as GoalHold).subs as HeldSubs;
     } else {
+      subs = subsNow(d.st);
       if (old && old.day < today && failedMockSince(old.day)) {
         hours = { lo: Math.max(hours.lo, old.hours.lo), mid: Math.max(hours.mid, old.hours.mid), hi: Math.max(hours.hi, old.hours.hi), firstGuess: hours.firstGuess };
-        if (old.E.mid > E.mid) E = copyE(old.E);
+        if (old.E.mid > E.mid) {
+          E = copyE(old.E);
+          if (old.subs && typeof old.subs === 'object') subs = old.subs;
+        }
       }
-      goalHoldMem = { key, day: today, hours, E };
+      goalHoldMem = { key, day: today, hours, E, subs };
       const row = goalHoldMem;
       // stored so a reload the same day reads the same verdict; a failed write only loses the hold, never the answers
       if (store)
@@ -2314,13 +2348,28 @@ function goalVerdict(): GoalVerdict {
         );
     }
   }
+  // the day's snapshot is the E shown today, held or (before the check) live (D-71, D-77)
+  if (prefs.checkState !== 'none') keepSnapshot(today, d.st, E, d.open);
   const status = planGoal({ today, examDate: prefs.examDate, minutes: prefs.minutes, effective: live.effective, paceLow: live.paceLow, hours });
   const active = Object.keys(d.st.days);
   return {
-    status, hours, E, effective: live.effective, paceLow: live.paceLow,
+    status, hours, E, subs, effective: live.effective, paceLow: live.paceLow,
     firstEstimate: active.length > 0 && active.every((x) => x >= today),
     earliest: anyMockPassed(),
   };
+}
+
+/** The milestones over the held E of the day (D-77): Progress' stops, their numbers and "Book the exam" read the same
+ *  E as Result, Today and Stats, so a bad block never moves them within a day. Before the check: the live ones. */
+let heldMilesCache: { key: string; d: Derived; E: ERange; miles: Mile[] } | null = null;
+function heldMiles(): Mile[] {
+  const d = derived();
+  if (prefs.checkState === 'none') return d.miles;
+  const v = goalVerdict();
+  const key = `${d.key}|${v.E.mid}|${v.E.hi}`;
+  if (heldMilesCache && heldMilesCache.key === key && heldMilesCache.d === d) return heldMilesCache.miles;
+  heldMilesCache = { key, d, E: v.E, miles: milestones(d.st, v.E, d.open) };
+  return heldMilesCache.miles;
 }
 
 // ---------- review screens: Mistakes, Words, Progress (added for UI-SPEC 5.9 / 5.10 / 5.11) ----------
@@ -2389,7 +2438,7 @@ function reviewGoal(): GoalStatus & { gap: number } {
   // D-09: after 5 study days the effective minutes (lower of the setting and the 14-day mean) drive the goal
   if (engineStudyDays(d.st.days).length >= 5 && g.effective < prefs.minutes) base.studied = Math.max(1, Math.round(g.effective));
   // "Book the exam" reached (D-05)
-  if (d.miles.find((x) => x.id === 'M5')?.done) return { ...base, kind: 'ready' };
+  if (heldMiles().find((x) => x.id === 'M5')?.done) return { ...base, kind: 'ready' };
   // the ready window at the current pace, as with no date
   const win = planGoal({ today, examDate: null, minutes: prefs.minutes, effective: g.effective, paceLow: g.paceLow, hours: g.hours });
   if (win.kind === 'noDate') {
@@ -2769,10 +2818,13 @@ export async function markBackupSaved(): Promise<void> {
 export function statsSource() {
   const d = derived();
   const e = need(eng);
+  const v = goalVerdict();
   return {
     eb: e.eb,
     st: d.st,
-    E: goalVerdict().E,
+    E: v.E,
+    /** The rule values held with E (D-77); null before the check (live). */
+    subs: v.subs,
     open: d.open,
     events: events as readonly EventRow[],
     mocks: handedInMocks(),

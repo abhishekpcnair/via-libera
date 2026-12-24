@@ -58,7 +58,7 @@ async function cardReadable(page: Page): Promise<void> {
     const line = c.closest('section')!.querySelector('p')!.getBoundingClientRect();
     const r = c.getBoundingClientRect();
     const stage = c.closest('section')!.parentElement!.parentElement!.getBoundingClientRect();
-    return { whole: r.bottom <= fade + 1, head: Math.min(head.bottom + 48, r.bottom) <= fade + 1 && line.top >= bar - 1, below: r.top >= fade - 1 && stage.top >= bar - 5, top: Math.round(r.top), bottom: Math.round(r.bottom), fade: Math.round(fade), fig: !!c.querySelector('img') };
+    return { whole: r.bottom <= fade + 1, head: Math.min(head.bottom + 48, r.bottom) <= fade + 1 && line.top >= bar - 1, below: r.top >= fade - 1 && stage.top >= bar - 5, top: Math.round(r.top), bottom: Math.round(r.bottom), fade: Math.round(fade), fig: !!c.querySelector('img'), mt: getComputedStyle(c).marginTop, y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight };
   });
   if (process.env.VL_FIT_LOG) console.log('same-rule card', JSON.stringify(place));
   expect(place.whole || place.head || place.below, `the card is readable: ${JSON.stringify(place)}`).toBe(true);
@@ -97,6 +97,7 @@ test('normal text 1024x640, English: the same-rule card is reached by the verdic
 for (const [width, height] of [[1280, 800], [1024, 640]] as const)
   test(`largest text ${width}x${height}: mock and practice fit @full`, async ({ page }) => {
     const noErrors = watchErrors(page);
+    test.setTimeout(420_000); // a whole mock, then practice until a same-rule card comes
     await page.setViewportSize({ width, height });
     await welcome(page);
     await setup(page);
@@ -135,21 +136,38 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page).toHaveURL(/#\/today$/);
 
-    // practice: after a wrong answer the statement and the verdict are both on screen
-    await page.goto('./#/practice');
-    await page.getByRole('button', { name: 'Practise this topic' }).click();
-    await expect(page).toHaveURL(/#\/session$/);
-    expect(await answerUntilWrong(page, EN)).toBe(true);
-    await page.waitForTimeout(400); // the smooth scroll, if any
-    const seen = await page.evaluate(() => {
-      const bar = document.querySelector('[data-session-bar]')!.getBoundingClientRect().bottom;
-      return document.querySelector('main p[lang=it]')!.getBoundingClientRect().top >= bar;
-    });
-    expect(seen, 'the statement is still on screen').toBe(true);
-    await expect(page.locator('main').getByText(EN.wrong)).toBeInViewport({ ratio: 1 });
-    // the "true on the same rule" card (D-56) sits under the Why: Italian statement, VERO in ink, never wider than the panel
+    // practice: after every wrong answer the statement and the verdict are both on screen (D-45), and the run goes on
+    // until a wrong answer brings a same-rule card, so the card case is always tried (D-77), not left to the draw
     const card = page.locator('[data-same-rule]');
-    if ((await card.count()) > 0) {
+    let found = false;
+    let wrongs = 0;
+    for (let block = 0; block < 8 && !found; block++) {
+      await page.goto('./#/practice');
+      await page.getByRole('button', { name: 'Practise this topic' }).click();
+      await expect(page).toHaveURL(/#\/session$/);
+      while (await answerUntilWrong(page, EN)) {
+        wrongs++;
+        await page.waitForTimeout(500); // the smooth scroll, if any
+        const seen = await page.evaluate(() => {
+          const bar = document.querySelector('[data-session-bar]')!.getBoundingClientRect().bottom;
+          const p = document.querySelector('main p[lang=it]')!;
+          return { top: Math.round(p.getBoundingClientRect().top), bar: Math.round(bar), text: p.textContent };
+        });
+        expect(seen.top >= seen.bar, `the statement is still on screen: ${JSON.stringify(seen)}`).toBe(true);
+        await expect(page.locator('main').getByText(EN.wrong)).toBeInViewport({ ratio: 1 });
+        if ((await card.count()) > 0) {
+          found = true;
+          break;
+        }
+        const go = page.getByRole('button', { name: 'Next', exact: true });
+        if (!(await go.isVisible())) break;
+        await go.click();
+      }
+    }
+    expect(wrongs, 'a wrong answer was tried').toBeGreaterThan(0);
+    expect(found, 'a wrong answer brought a same-rule card').toBe(true);
+    // the "true on the same rule" card (D-56) sits under the Why: Italian statement, VERO in ink, never wider than the panel
+    {
       await expect(card.getByText('Another statement on the same rule')).toBeVisible();
       await expect(card.locator('p[lang=it]')).toHaveCount(1);
       const fits = await card.evaluate((c) => {

@@ -6,6 +6,7 @@ import { api, errorReviewOn, getMockDebrief, startErrorReview, startMockReview, 
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
+import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { Lightbox } from '../shared/Lightbox';
@@ -258,9 +259,9 @@ export function Debrief() {
           )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05).
-              The facade names no topic and sets `spread` then (weakestOf), so read both */}
-          {state.d.wrong.length > 0 &&
-            (state.d.weakest && (state.d.weakest.errors >= 2 || state.d.wrong.length === 1) ? (
+              The facade names no topic and sets `spread` then (weakestOf), so read both. One error: neither line (D-77) */}
+          {state.d.wrong.length > 1 &&
+            (state.d.weakest && state.d.weakest.errors >= 2 ? (
               <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>
             ) : state.d.weakest || state.d.spread ? (
               <p data-testid="debrief-spread">{t('mock.weakestSpread')}</p>
@@ -272,7 +273,7 @@ export function Debrief() {
               {state.d.weakRules.map((r, k) => (
                 <span key={r.key}>
                   {k > 0 && '; '}
-                  {r.name ? <span lang="it">{r.name}</span> : r.topic}
+                  {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={r.topic} />}
                   {r.errors > 1 && ` (${t('mock.ruleErrors', { count: r.errors })})`}
                 </span>
               ))}

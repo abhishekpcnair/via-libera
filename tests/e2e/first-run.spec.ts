@@ -20,7 +20,7 @@ test('first run in English: welcome, setup skipped, check of 60, result, today a
   await expect(page.getByText(/^In the check: \d+ errors? out of 60$/)).toBeVisible();
   await expect(page.getByText('First estimate', { exact: true })).toBeVisible();
   // no exam date: the Result gives the days instead of a verdict on a date; before a passed mock no earliest day (D-70)
-  await expect(page.getByText(/^Book the exam from .+ on: at 30 minutes a day that looks reachable\. This narrows as you study\.$/)).toBeVisible();
+  await expect(page.getByText(/^An exam date from .+ on looks reachable at 30 minutes a day\. This narrows as you study\.$/)).toBeVisible();
   await expect(page.getByText(/ at the earliest\.$/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Likely weak so far' })).toBeVisible();
 

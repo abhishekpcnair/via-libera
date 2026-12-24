@@ -57,7 +57,8 @@ describe(`calibration gates (${N} learners per gate persona, seed base ${BASE}${
   }
   it('report', () => {
     r = summarize(rows, { goal, book, bookBy });
-    console.log(formatReport(r));
+    // a reduced run: its table is for reading only; the release gate is tools/simulate.mjs --strict (release.yml)
+    console.log(`Reduced run, ${N} learners per persona: REPORT ONLY, the FAIL marks here are not gate results.\n` + formatReport(r));
     expect(r.learners).toBe(GATE_PERSONAS.length * N);
   });
   it('equal minutes: the two policies study within 10% of each other over the same 30 days', () => {

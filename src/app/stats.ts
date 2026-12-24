@@ -69,7 +69,9 @@ export async function getStats(): Promise<StatsView> {
     const r = of10(1 - pw, 1 - (E.pwHi?.[c] ?? pw), 1 - (E.pwLo?.[c] ?? pw));
     const answers = perCh[c] ?? 0;
     const rules = (subsOf.get(c) ?? []).map((key) => {
-      const k = subSkill(st.a, eb, key, st.opts);
+      // held with E for the day (D-77), so a rule's range never moves under its topic's; live before the check
+      const h = src.subs?.[key];
+      const k = h ? { p: h[0], lo: h[1], hi: h[2] } : subSkill(st.a, eb, key, st.opts);
       const n = perSub.get(key) ?? 0;
       const rr = of10(k.p, k.lo, k.hi);
       return { key, name: src.ruleName(key).name, answers: n, of10: rr, sure: howSure(rr, n), wrong: 1 - k.p };

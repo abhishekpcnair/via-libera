@@ -48,7 +48,8 @@ describe('mock debrief: weakest topic only when one stands out (U-05)', () => {
     now = T0;
     const m = await freshApi(T0, 'en');
     expect(m.weakestOf(new Map())).toEqual({ weakest: null, spread: false });
-    expect(m.weakestOf(new Map([[4, 1]]))).toEqual({ weakest: null, spread: true });
+    // one error: no topic line and no spread line (D-77)
+    expect(m.weakestOf(new Map([[4, 1]]))).toEqual({ weakest: null, spread: false });
     expect(m.weakestOf(new Map([[4, 2], [5, 2]]))).toEqual({ weakest: null, spread: true });
     expect(m.weakestOf(new Map([[4, 1], [5, 1], [6, 1]]))).toEqual({ weakest: null, spread: true });
     const w = m.weakestOf(new Map([[4, 3], [5, 2]]));
