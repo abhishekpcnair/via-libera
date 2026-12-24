@@ -181,13 +181,27 @@ export interface BookingMock {
   errors: number;
 }
 /** The mocks that count toward "Book the exam" (D-34, D-55), in the order they were taken: abandoned mocks are left
- *  out. The app's M5 and the simulator both call bookTheExam on this list, so the gates test the shipped rule. */
+ *  out, and so is a third mock on one day (ruling #10). The app's M5 and the simulator both call bookTheExam on this list, so the gates test the shipped rule. */
 export function bookingMocks(rows: (BookingMock & { abandoned?: boolean })[]): BookingMock[] {
-  return rows
-    .map((r, k) => ({ r, k }))
-    .filter(({ r }) => !r.abandoned)
-    .sort((a, b) => (a.r.day < b.r.day ? -1 : a.r.day > b.r.day ? 1 : a.k - b.k))
-    .map(({ r }) => ({ day: r.day, n: r.n, errors: r.errors }));
+  return countedPerDay(
+    rows
+      .map((r, k) => ({ r, k }))
+      .filter(({ r }) => !r.abandoned)
+      .sort((a, b) => (a.r.day < b.r.day ? -1 : a.r.day > b.r.day ? 1 : a.k - b.k))
+      .map(({ r }) => r),
+  ).map((r) => ({ day: r.day, n: r.n, errors: r.errors }));
+}
+/** At most this many mocks a day count toward M4 and M5 (ruling #10): a third one that day is scored and debriefed,
+ *  but a learner who sits mock after mock until one passes does not book on it. */
+export const MOCKS_PER_DAY = 2;
+/** The mocks that count, from a list in the order taken: the first MOCKS_PER_DAY of each day. */
+export function countedPerDay<T extends { day: string }>(rows: T[]): T[] {
+  const per = new Map<string, number>();
+  return rows.filter((r) => {
+    const n = per.get(r.day) ?? 0;
+    per.set(r.day, n + 1);
+    return n < MOCKS_PER_DAY;
+  });
 }
 export function bookTheExam(E: { mid: number; hi: number }, mocks: { day: string; n: number; errors: number }[], targetE = TARGET_E): boolean {
   const last3 = mocks.filter((m) => m.n >= 30).slice(-3);

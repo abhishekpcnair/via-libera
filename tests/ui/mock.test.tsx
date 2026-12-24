@@ -282,6 +282,8 @@ function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
     ],
     weakest: { chapter: 1, name: 'Right of way (Precedenza e incroci)', errors: 2 },
     changed: { n: 0, rightToWrong: 0 },
+    counted: true,
+    perDay: 2,
     ...over,
   };
 }
@@ -304,6 +306,24 @@ describe('Debrief', () => {
     render(<Debrief />);
     await screen.findByTestId('verdict');
     expect(screen.queryByTestId('debrief-changed')).toBeNull();
+  });
+
+  it('a third mock on one day says it is scored but not counted (ruling #10), in EN and IT', async () => {
+    h.getMockDebrief.mockResolvedValue(debrief({ counted: false }));
+    const { unmount } = render(<Debrief />);
+    expect((await screen.findByTestId('debrief-not-counted')).textContent).toBe(
+      'This was your third mock today. It is scored, but only the first 2 mocks of a day count toward “Mock-ready” and “Book the exam”.',
+    );
+    unmount();
+    setLang('it');
+    render(<Debrief />);
+    expect((await screen.findByTestId('debrief-not-counted')).textContent).toContain('contano solo le prime 2 simulazioni del giorno');
+    cleanup();
+    setLang('en');
+    h.getMockDebrief.mockResolvedValue(debrief());
+    render(<Debrief />);
+    await screen.findByTestId('verdict');
+    expect(screen.queryByTestId('debrief-not-counted')).toBeNull();
   });
 
   it('shows the verdict in words, the fixed line, the wrong statements and the weakest topic', async () => {

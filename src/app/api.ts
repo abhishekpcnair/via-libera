@@ -18,6 +18,8 @@ import {
   TARGET_E,
   addDay,
   bookTheExam,
+  countedPerDay,
+  MOCKS_PER_DAY,
   chapterRanks,
   createEngine,
   dayOf,
@@ -541,13 +543,18 @@ interface Derived {
 }
 let derivedCache: Derived | null = null;
 
-/** Mocks that count (handed in, not left), oldest first. */
-function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
+/** Mocks handed in (not left), oldest first: the chart's list. */
+function handedInMocks(): { id: string; day: string; errors: number; secs?: number }[] {
   const abandoned = new Set(sessions.filter((s) => s.abandoned).map((s) => s.id));
   return tests
     .filter((t) => !abandoned.has(t.id))
-    .map((t) => ({ id: t.id, day: typeof t.date === 'number' ? dayAt(t.date) : String(t.date), errors: t.errors, secs: t.secs }))
-    .sort((a, b) => a.day.localeCompare(b.day));
+    .map((t) => ({ id: t.id, day: typeof t.date === 'number' ? dayAt(t.date) : String(t.date), at: typeof t.date === 'number' ? t.date : 0, errors: t.errors, secs: t.secs }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at)
+    .map(({ at: _at, ...m }) => m);
+}
+/** Mocks that count toward M4 and M5: handed in, and at most MOCKS_PER_DAY a day (ruling #10), oldest first. */
+function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
+  return countedPerDay(handedInMocks());
 }
 
 const REVIEW_MODES = new Set(['r', 's', 'k']);
@@ -1347,7 +1354,7 @@ export const api: Api = {
     const topics = per
       .map((c: { right: number; total: number }, chapter: number) => ({ chapter, name: topicName(chapter), ...c, weight: Math.round(B.quota[chapter]) }))
       .sort((a: { right: number; total: number }, b: { right: number; total: number }) => a.right / (a.total || 1) - b.right / (b.total || 1));
-    const mocks = countedMocks().map(({ id, day, errors }) => ({ id, day, errors }));
+    const mocks = handedInMocks().map(({ id, day, errors }) => ({ id, day, errors }));
     return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length };
   },
 
@@ -1499,6 +1506,10 @@ export interface MockDebriefView {
   weakest: { chapter: number; name: string; errors: number } | null;
   /** Answers changed before hand-in, and how many of them went from right to wrong (D-55); 0 for older mocks. */
   changed: { n: number; rightToWrong: number };
+  /** False for a third mock on one day: scored, but not counted toward M4 and M5 (ruling #10). */
+  counted: boolean;
+  /** Mocks a day that count (MOCKS_PER_DAY). */
+  perDay: number;
 }
 
 /**
@@ -1538,7 +1549,8 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (!weakest || n > weakest.errors || (n === weakest.errors && (B.quota[chapter] ?? 0) > (B.quota[weakest.chapter] ?? 0)))
       weakest = { chapter, name: topicName(chapter), errors: n };
   }
-  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed };
+  const counted = !tests.some((t) => t.id === r.id) || countedMocks().some((m) => m.id === r.id);
+  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, changed, counted, perDay: MOCKS_PER_DAY };
 }
 
 /** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57);

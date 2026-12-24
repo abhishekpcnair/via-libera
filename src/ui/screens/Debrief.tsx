@@ -210,6 +210,8 @@ export function Debrief() {
               {state.d.changed.rightToWrong > 0 ? t('mock.changedBad', { count: state.d.changed.rightToWrong }) : t('mock.changedNone')}
             </p>
           )}
+          {/* a third mock on one day is scored but not counted (ruling #10): say so, once, under the verdict */}
+          {!state.d.counted && <p data-testid="debrief-not-counted">{t('mock.notCounted', { count: state.d.perDay })}</p>}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {state.d.weakest && state.d.wrong.length > 0 && <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>}
 

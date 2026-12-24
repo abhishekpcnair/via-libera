@@ -161,6 +161,7 @@
   "mock.changedBad_other": "{count} of the changes made a right answer wrong.",
   "mock.changedNone": "None of the changes made a right answer wrong.",
   "mock.weakest": "Most of your errors were in: {topic}.",
+  "mock.notCounted": "This was your third mock today. It is scored, but only the first {count} mocks of a day count toward “Mock-ready” and “Book the exam”.",
   "mock.practise_one": "Practise this one",
   "mock.practise_other": "Practise these {count}",
   "errors.practise": "Practise the rules you missed",

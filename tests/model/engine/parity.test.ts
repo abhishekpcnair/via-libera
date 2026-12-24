@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appBookingMocks, MOCK_STATEMENTS } from '../../../src/app/booking';
-import { addDay, bookingMocks, bookTheExam, seededRng, type Rng } from '../../../src/model/engine';
+import { addDay, bookingMocks, bookTheExam, countedPerDay, MOCKS_PER_DAY, seededRng, type Rng } from '../../../src/model/engine';
 import { indexBank, REVIEW_MODES } from '../../../src/model/bank';
 import { chapterRates } from '../../../src/model/rates';
 import type { SessionRow, TestRow } from '../../../src/store/db';
@@ -62,14 +62,14 @@ describe('M5 parity (D-55)', () => {
     for (let k = 0; k < 2000; k++) {
       const m = randomHistory(r);
       const E = { mid: r() < 0.7 ? 1.2 + r() * 0.8 : 3, hi: r() < 0.8 ? 2 + r() * 1.2 : 4 };
-      const reference = bookTheExam(E, m.truth.filter((x) => !x.abandoned));
+      const reference = bookTheExam(E, countedPerDay(m.truth.filter((x) => !x.abandoned)));
       const app = bookTheExam(E, appBookingMocks(m.tests, m.sessions, dayAt));
       expect(app, `history ${k}`).toBe(reference);
       if (app) ready++;
       if (oldM5(E, m) !== app) differ++;
     }
     // both outcomes occur, and the old copy really differed on some of these histories (short and abandoned mocks)
-    expect(ready).toBeGreaterThan(20);
+    expect(ready).toBeGreaterThan(10);
     expect(differ).toBeGreaterThan(0);
   });
 
@@ -83,6 +83,18 @@ describe('M5 parity (D-55)', () => {
     expect(bookTheExam(E, bookingMocks(sim))).toBe(false);
     sim[2]!.n = 30;
     expect(bookTheExam(E, bookingMocks(sim))).toBe(true);
+  });
+
+  it('at most 2 mocks a day count (ruling #10): a third one that day is left out, in the app and in the simulator', () => {
+    expect(MOCKS_PER_DAY).toBe(2);
+    const days = ['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-03', '2027-03-03'];
+    const sessions: SessionRow[] = days.map((day, k) => ({ id: `m${k}`, day, start: k, activeMs: 0, n: 30, kind: 'mock', qids: Array.from({ length: 30 }, (_, i) => `q${i}`) }));
+    const tests: TestRow[] = sessions.map((s, k) => ({ id: s.id, date: Date.parse(s.day + 'T09:00:00Z') + k * 3600000, errors: k === 4 ? 0 : 1 }));
+    const app = appBookingMocks(tests, sessions, dayAt);
+    expect(app.map((m) => m.day)).toEqual(days.slice(0, 4));
+    expect(bookingMocks(days.map((day) => ({ day, n: 30, errors: 1 }))).length).toBe(4);
+    // the third mock of a day never turns M5 on: here the counted last 3 are on 2 days
+    expect(bookTheExam({ mid: 1, hi: 2 }, app)).toBe(false);
   });
 
   it('an abandoned mock never counts, also when a test row exists for it', () => {
