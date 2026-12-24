@@ -83,6 +83,9 @@ export interface Prefs {
   setupDone: boolean;
   checkState: CheckState;
   hintsSeen: boolean;
+  /** U-08: first-run hints closed so far ("Ho capito" / "Got it"), 0 to HINT_STEPS; stored after each one, so a
+   *  reload resumes at the next hint. Always set by the facade (0 when never stored). */
+  hintStep?: number;
 }
 
 /** One reason sentence per code (i18n key `reason.<code>`). */
@@ -211,6 +214,9 @@ export interface SessionSummary {
   errors: number;
   passed: boolean | null;
   wrong: { item: StatementView; choice: Choice | null; answerTrue: boolean }[];
+  /** Practice and mock (U-09): statements of this session now open in Mistakes (answered wrong or "Non lo so"); set
+   *  by finishSession, so the end summary can say "N saved to Mistakes". Blanks in a mock are not saved. */
+  mistakesSaved?: number;
 }
 
 /** A rule (subtopic) by name (ruling #8): the bank's Italian subtopic label, and its topic in the interface language. */
@@ -314,7 +320,10 @@ const DEFAULT_PREFS: Prefs = {
   setupDone: false,
   checkState: 'none',
   hintsSeen: false,
+  hintStep: 0,
 };
+/** U-08: the first-run tour has this many hints (UI-SPEC section 8). */
+export const HINT_STEPS = 3;
 
 // ---------- figures ----------
 
@@ -456,6 +465,7 @@ function readPrefs(doc: PrefsDoc): Prefs {
   if (typeof doc.setupDone === 'boolean') p.setupDone = doc.setupDone;
   if (doc.checkState === 'none' || doc.checkState === 'partial' || doc.checkState === 'done') p.checkState = doc.checkState;
   if (typeof doc.hintsSeen === 'boolean') p.hintsSeen = doc.hintsSeen;
+  if (typeof doc.hintStep === 'number' && Number.isFinite(doc.hintStep)) p.hintStep = Math.max(0, Math.min(HINT_STEPS, Math.floor(doc.hintStep)));
   return p;
 }
 
@@ -1222,6 +1232,19 @@ function mockEvents(l: Live): EventRow[] {
   });
 }
 
+/** U-09: distinct statements answered wrong (or "Non lo so") in a session that are open mistakes now. */
+function mistakesSavedOf(qids: string[], answers: (Choice | null)[]): number {
+  const st = engState();
+  const seen = new Set<string>();
+  qids.forEach((qid, i) => {
+    const c = answers[i];
+    if (!c || (c !== 'N' && ok(qid, c))) return;
+    const it = st.items.get(qid);
+    if (it && it.tracked && !it.closed) seen.add(qid);
+  });
+  return seen.size;
+}
+
 function summary(l: Live): SessionSummary {
   const r = l.row;
   let correct = 0;
@@ -1458,6 +1481,7 @@ export const api: Api = {
     const sum = summary(l);
     syncMemory(l);
     await persist(l);
+    if (l.row.kind !== 'check') sum.mistakesSaved = mistakesSavedOf(l.row.qids, l.answers);
     if (l.row.kind === 'mock' && how !== 'leave') {
       const t: TestRow = {
         id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000),
@@ -1653,8 +1677,11 @@ export interface MockDebriefView {
   passed: boolean;
   /** Wrong and blank statements, in exam order. */
   wrong: MockDebriefItem[];
-  /** The topic with most errors in this mock, or null with no errors. */
+  /** The topic with most errors in this mock: only when it has 2 errors or more and strictly more than any other
+   *  topic (U-05); else null. */
   weakest: { chapter: number; name: string; errors: number } | null;
+  /** The errors are spread: no single topic stands out (U-05). False with no errors. Always set by the facade. */
+  spread?: boolean;
   /** The rules (subtopics) missed in this mock, most errors first, then exam weight; at most 3 (ruling #8). */
   weakRules: (RuleName & { errors: number })[];
   /** Answers changed before hand-in, and how many of them went from right to wrong (D-55); 0 for older mocks. */
@@ -1663,6 +1690,22 @@ export interface MockDebriefView {
   counted: boolean;
   /** Mocks a day that count (MOCKS_PER_DAY). */
   perDay: number;
+  /** U-09: "Mock-ready" (M4) is not reached yet, so the debrief reads as practice for the form, not a verdict.
+   *  Always set by the facade. */
+  early?: boolean;
+  /** U-09: wrong statements of this mock now open in Mistakes. Always set by the facade. */
+  mistakesSaved?: number;
+}
+
+/** U-05: the topic with most errors, only when it has at least WEAKEST_MIN errors and strictly more than every other
+ *  topic. Otherwise no topic is named and, when there are errors, they are `spread`. */
+export const WEAKEST_MIN = 2;
+export function weakestOf(per: Map<number, number>): { weakest: MockDebriefView['weakest']; spread: boolean } {
+  const rows = [...per.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const top = rows[0];
+  if (!top) return { weakest: null, spread: false };
+  if (top[1] < WEAKEST_MIN || (rows[1] && rows[1][1] === top[1])) return { weakest: null, spread: true };
+  return { weakest: { chapter: top[0], name: topicName(top[0]), errors: top[1] }, spread: false };
 }
 
 /**
@@ -1697,11 +1740,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
   });
   const per = new Map<number, number>();
   for (const w of wrong) per.set(w.item.chapter, (per.get(w.item.chapter) ?? 0) + 1);
-  let weakest: MockDebriefView['weakest'] = null;
-  for (const [chapter, n] of per) {
-    if (!weakest || n > weakest.errors || (n === weakest.errors && (B.quota[chapter] ?? 0) > (B.quota[weakest.chapter] ?? 0)))
-      weakest = { chapter, name: topicName(chapter), errors: n };
-  }
+  const { weakest, spread } = weakestOf(per);
   const counted = !tests.some((t) => t.id === r.id) || countedMocks().some((m) => m.id === r.id);
   const bySub = new Map<string, number>();
   for (const w of wrong) {
@@ -1714,7 +1753,11 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     .sort((a, b) => b.errors - a.errors || (B.quota[b.chapter] ?? 0) - (B.quota[a.chapter] ?? 0) || a.n - b.n)
     .slice(0, 3)
     .map(({ n: _n, ...x }) => x);
-  return { id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, weakRules, changed, counted, perDay: MOCKS_PER_DAY };
+  const early = !derived().miles.find((m) => m.id === 'M4')?.done;
+  const mistakesSaved = mistakesSavedOf(r.qids, r.qids.map((_, i) => given[i] ?? null));
+  return {
+    id: r.id, day: r.day, answered, errors: wrong.length, passed: wrong.length <= MOCK_MAX_ERRORS, wrong, weakest, spread, weakRules, changed, counted, perDay: MOCKS_PER_DAY, early, mistakesSaved,
+  };
 }
 
 /** True when the error review on new statements of the missed rules replaces the re-ask (TUNE.errSiblings, D-57);
@@ -2343,6 +2386,21 @@ export function getTimedOutMock(): { id: string; day: string } | null {
   return best ? { id: best.id, day: best.day } : null;
 }
 
+/**
+ * U-07: the mock that is running now, for the "Mock in progress" card on Today and Esercizi: seconds left on its clock
+ * and when it started (ms since epoch). The clock keeps running while the app is closed (the exam rule), so the time
+ * left is counted from the deadline, not from the time spent in the app. Null with no open mock, or when its time is
+ * up (the Mock screen then hands it in or reports the timeout).
+ */
+export function mockInProgress(now: number = Date.now()): { id: string; remainingSec: number; startedAt: number } | null {
+  const l = findOpen((x) => x.row.kind === 'mock');
+  if (!l) return null;
+  const deadline = l.row.deadline ?? l.row.start + MOCK_MS;
+  const remainingSec = Math.ceil((deadline - now) / 1000);
+  if (remainingSec <= 0) return null;
+  return { id: l.row.id, remainingSec: Math.min(remainingSec, MOCK_MS / 1000), startedAt: l.row.start };
+}
+
 // ---------- the platform seam (S0, D-53): what src/platform/updater.ts needs from the app ----------
 
 /** Resolves once the app has loaded its store. Never rejects; it stays pending if init() fails. */
@@ -2359,6 +2417,14 @@ export function kvGet(key: string): unknown {
 export async function kvSet(key: string, value: unknown): Promise<void> {
   prefsDoc = await need(store).savePrefs({ [key]: value });
   bump();
+}
+
+/** U-08: store the first-run hint index after a hint is closed (0 to HINT_STEPS); at HINT_STEPS hintsSeen is set too.
+ *  `0` restarts the tour ("Show the hints again"). Returns the stored index. */
+export async function saveHintStep(n: number): Promise<number> {
+  const k = Number.isFinite(n) ? Math.max(0, Math.min(HINT_STEPS, Math.floor(n))) : 0;
+  await api.prefs.set(k >= HINT_STEPS ? { hintStep: k, hintsSeen: true } : k === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: k });
+  return k;
 }
 
 /** The local day (YYYY-MM-DD) the app counts in, and whole days from a to b. */
@@ -2432,10 +2498,17 @@ async function storageMayBeCleared(): Promise<boolean> {
   }
 }
 
-/** Days since the last study day before `today` (0 when there is none). */
+/** The last day before `today` with any answer, or null (U-10). Any answer counts, not only a study day of a minute
+ *  or more: a learner who answered quickly is not idle, and one whose earlier days were all short (a fast check, a
+ *  few answers) still gets "Welcome back" after a long break. */
+function lastActiveBefore(today: string): string | null {
+  let last: string | null = null;
+  for (const d of Object.keys(engState().days)) if (d < today && (!last || d > last)) last = d;
+  return last;
+}
+/** Days since the last day with answers before `today` (0 when there is none). */
 function idleBefore(today: string): number {
-  const before = engineStudyDays(engState().days).filter((d) => d < today);
-  const last = before[before.length - 1];
+  const last = lastActiveBefore(today);
   return last ? daysBetween(last, today) : 0;
 }
 
@@ -2445,8 +2518,8 @@ export async function getTodayExtras(): Promise<TodayExtras> {
   const days = engineStudyDays(engState().days);
   const studyDays = days.length;
   const before = days.filter((d) => d < today);
-  const last = before[before.length - 1];
-  const welcomeBack = !!last && daysBetween(last, today) >= IDLE_WELCOME_DAYS;
+  // U-10: idle days are days with no answer at all, the same test as the plan's order after a break
+  const welcomeBack = idleBefore(today) >= IDLE_WELCOME_DAYS;
   const goal = await getGoalStatus();
   const doc = noticeDoc();
 
