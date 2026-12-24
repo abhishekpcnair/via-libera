@@ -317,7 +317,9 @@ They never show again; "Show the hints again" is in Help. No notice is shown whi
 - WCAG 2.1 AA contrast in both themes, proven by a test that reads the tokens (4.5:1 text; 3:1 controls and meaningful graphics).
 - Focus: 2px `--focus` ring, 2px offset, always visible. Anything scrolled into view with focus (controls, and a heading given `tabindex="-1"` such as "Your goal") keeps a top scroll margin of the bar height plus 24px, so the sticky top bar never covers it (D-52). Tab order: VERO → FALSO → I don't know → Pause. The statement is not a tab stop.
 - Targets at least 44px; answer buttons at least 56px (64px by default).
-- **Keys**: V and F (and N in the check) work only while focus is inside the answer group. "Keyboard shortcuts" in Settings turns them off. The keys are listed in Help, not on the buttons. There is no global Enter key.
+- **Keys**: V and F (and N in the check) work while focus is inside the answer group, and in practice and the mock also on the statement text, where focus goes on each new statement (D-b). "Keyboard shortcuts" in Settings turns them off. The keys are listed in Help, not on the buttons. There is no global Enter key.
+- Esc closes only the top layer: the Esc that closes a sheet, the word sheet or the lightbox never goes on to open Pause or "Leave the mock" (w6 G4).
+- The word sheet opens with focus on the word (its heading) and scrolled to the top; adding or removing the word is announced ("“casco” added to your words."). Below 720px wide or 560px high the lightbox figure takes the whole width of the window and the lightbox scrolls.
 - The verdict is an `aria-live="polite"` region, announced once per answer; focus moves to "Next" after the answer. In the check, focus moves to the new statement heading.
 - The timer is announced at 5 minutes and 1 minute left, not every second. At 5 minutes it turns `--giallo` with a clock icon.
 - Mock dots have names ("Statement 12, answered") and are one tab stop moved with the arrow keys.

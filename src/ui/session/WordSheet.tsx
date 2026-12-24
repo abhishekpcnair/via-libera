@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setWordSaved, type WordHelp } from '../../app/api';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
+import { announce } from '../shared/LiveRegion';
 import styles from './WordSheet.module.css';
 
 export interface WordSheetProps {
@@ -22,8 +23,13 @@ export function WordSheet({ help, qid, onClose }: WordSheetProps) {
   const [kept, setKept] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (help && !box.current?.open) box.current?.showModal?.();
+    if (!help || box.current?.open) return;
+    box.current?.showModal?.();
+    // the word first, read from the top: not the "Add" button at the bottom of a long sheet (w6 G4)
+    title.current?.focus({ preventScroll: true });
+    if (box.current) box.current.scrollTop = 0;
   }, [help]);
 
   const on = kept ?? help?.saved ?? false;
@@ -32,6 +38,7 @@ export function WordSheet({ help, qid, onClose }: WordSheetProps) {
       await setWordSaved(word, qid, !on);
       setKept(!on);
       setFailed(false);
+      announce(t(on ? 'word.removed' : 'word.added', { word }));
     } catch {
       setFailed(true);
     }
@@ -50,7 +57,7 @@ export function WordSheet({ help, qid, onClose }: WordSheetProps) {
     >
       {help && (
         <div className={styles.sheet}>
-          <h2 id="word-title" lang="it" className={styles.word}>
+          <h2 ref={title} id="word-title" lang="it" className={styles.word} tabIndex={-1}>
             {help.word}
           </h2>
           {help.meaning && <p lang="en">{help.meaning}</p>}

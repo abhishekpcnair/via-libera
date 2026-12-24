@@ -844,6 +844,30 @@ describe('Session: words, sheets and Esc', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it('the word sheet opens on the word, scrolled to the top, and announces add and remove (w6 G4)', async () => {
+    m.getWordHelp.mockResolvedValue({ word: 'casco', meaning: 'helmet', trap: null, saved: false });
+    m.setWordSaved.mockResolvedValue(undefined);
+    render(<LiveRegion />);
+    await start();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'casco' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'casco' });
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'casco' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add to my words' }));
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe('“casco” added to your words.'));
+  });
+
+  it('V and F answer while focus is on the statement text (D-b)', async () => {
+    await start();
+    const text = screen.getByText('Il casco va sempre allacciato');
+    text.focus();
+    fireEvent.keyDown(text, { key: 'f' });
+    await flush();
+    expect(m.answer).toHaveBeenCalledWith(expect.objectContaining({ choice: 'F' }));
+  });
+
   it('Esc with the lightbox or the report sheet open does not open Pause', async () => {
     await start();
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge the figure' }));
@@ -857,6 +881,10 @@ describe('Session: words, sheets and Esc', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1);
     open().forEach((d) => (d as HTMLDialogElement).close());
+    // the Esc that has just closed a dialog does not go on to open Pause (w6 G4)
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(open()).toHaveLength(0);
+    await act(() => new Promise((r) => setTimeout(r, 450)));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1); // nothing open: Esc is Pause
     expect(open()[0]?.getAttribute('aria-labelledby')).toBe('session-sheet-title');

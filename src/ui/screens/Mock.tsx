@@ -5,7 +5,7 @@ import { api, getOpenSession, getTimedOutMock, type Choice, type SessionView } f
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -308,7 +308,17 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         <div className={more ? `${styles.run} ${styles.cued}` : styles.run} aria-busy={busy}>
           {/* at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements;
               a statement that has to scroll keeps its own box of whole lines (D-47) */}
-          <div className={box === null ? styles.stage : undefined}>
+          <div
+            className={box === null ? styles.stage : undefined}
+            onKeyDown={(e) => {
+              // V / F on the statement text, where focus lands on each statement (D-b)
+              if (busy || e.target !== textRef.current) return;
+              const c = answerKey(e, 'mock', api.prefs.get().keys);
+              if (!c) return;
+              e.preventDefault();
+              choose(c);
+            }}
+          >
             <Statement
               key={item.qid}
               ref={textRef}

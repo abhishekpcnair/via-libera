@@ -589,6 +589,8 @@
   "word.rate": "In the quiz: {rate}.",
   "word.fixed": "Explanation written for this app.",
   "word.saveError": "The word could not be saved. Try again.",
+  "word.added": "“{word}” added to your words.",
+  "word.removed": "“{word}” removed from your words.",
   "mock.blankTitle_one": "1 statement not answered: it counts as an error",
   "mock.blankTitle_other": "{count} statements not answered: they count as errors"
 }

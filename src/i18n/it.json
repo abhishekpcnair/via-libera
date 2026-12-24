@@ -589,6 +589,8 @@
   "word.rate": "Nel quiz: {rate}.",
   "word.fixed": "Spiegazione scritta per questa app.",
   "word.saveError": "Non siamo riusciti a salvare la parola. Riprova.",
+  "word.added": "«{word}» è tra le tue parole.",
+  "word.removed": "«{word}» non è più tra le tue parole.",
   "mock.blankTitle_one": "1 domanda senza risposta: conta come errore",
   "mock.blankTitle_other": "{count} domande senza risposta: contano come errori"
 }

@@ -1,5 +1,7 @@
 .lightbox {
   max-width: calc(100vw - 2 * var(--s-4));
+  max-height: calc(100vh - 2 * var(--s-4));
+  overflow: auto;
 }
 
 .lightbox[open] {
@@ -18,4 +20,20 @@
   object-fit: contain;
   background: var(--fig-ground);
   border-radius: var(--r-2);
+}
+
+/* a narrow or a zoomed window (under 720px wide or 560px high): the figure takes the whole width of the window and the
+   dialog scrolls, rather than a small picture in a 80% box (w6 G4) */
+@media (max-width: 719px), (max-height: 559px) {
+  .lightbox {
+    width: calc(100vw - 2 * var(--s-2));
+    max-width: calc(100vw - 2 * var(--s-2));
+    padding: var(--s-2);
+  }
+
+  .big {
+    width: 100%;
+    height: auto;
+    max-width: none;
+  }
 }

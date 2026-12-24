@@ -1,5 +1,6 @@
 // VERO and FALSO side by side (equal, never green or red), and "Non lo so" below in the check only.
-// Keys V / F (/ N in the check) work only while focus is inside the group, and only when `keys` is on (D-35).
+// Keys V / F (/ N in the check) work while focus is inside the group, and only when `keys` is on (D-35). The session
+// screens also take them on the statement text, where focus goes on each new statement (D-b): see answerKey().
 import type { KeyboardEvent, Ref } from 'react';
 import type { Choice } from '../../app/api';
 import { useT } from '../../i18n/t';
@@ -20,13 +21,18 @@ export interface AnswerButtonsProps {
   firstRef?: Ref<HTMLButtonElement>;
 }
 
+/** The answer a key press stands for (V, F, and N in the check), or null: no key, a modifier held, or keys off. */
+export function answerKey(e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean }, mode: AnswerButtonsProps['mode'], keys = true): Choice | null {
+  if (!keys || e.altKey || e.ctrlKey || e.metaKey) return null;
+  const k = e.key.toLowerCase();
+  return k === 'v' ? 'V' : k === 'f' ? 'F' : k === 'n' && mode === 'check' ? 'N' : null;
+}
+
 export function AnswerButtons({ mode, chosen, onAnswer, disabled = false, keys = true, revealed = false, firstRef }: AnswerButtonsProps) {
   const { t } = useT();
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!keys || disabled || e.altKey || e.ctrlKey || e.metaKey) return;
-    const k = e.key.toLowerCase();
-    const c: Choice | null = k === 'v' ? 'V' : k === 'f' ? 'F' : k === 'n' && mode === 'check' ? 'N' : null;
+    const c = disabled ? null : answerKey(e, mode, keys);
     if (!c) return;
     e.preventDefault();
     onAnswer(c);

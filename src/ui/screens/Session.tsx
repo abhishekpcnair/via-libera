@@ -25,7 +25,7 @@ import { go } from '../../app/router';
 import { type Key, type Translator, useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
 import { WordSheet } from '../session/WordSheet';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -441,7 +441,17 @@ export function Session() {
     <>
       <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={barLabel || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
-        <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
+        <div
+          className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}
+          onKeyDown={(e) => {
+            // V / F on the statement text, where focus lands on each new statement (D-b)
+            if (shown || e.target !== textRef.current) return;
+            const c = answerKey(e, 'practice', keys);
+            if (!c) return;
+            e.preventDefault();
+            onAnswer(c);
+          }}
+        >
           {view.rules?.[index] && <RuleCard r={view.rules[index]!} />}
           <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
           <div className={styles.answers}>
