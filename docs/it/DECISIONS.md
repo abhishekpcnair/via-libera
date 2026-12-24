@@ -819,7 +819,7 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
 - **Accettazione**: `npm test`, typecheck, lint, `tsc -p tests/windows`, `check-i18n` e l'e2e completo locale passano. Lo SME rifà il controllo degli abbinamenti e conferma il titolo D-56 e la riga italiana; UX conferma N1, N2, M1 e M4; il Tester conferma M14, M8, M15 e registra il GO per `v0.6.0`. Fino ad allora la voce è provvisoria.
 - **Perché**: ogni punto era nell'elenco del Tester, dello SME o di UX per `v0.6.0`. Gli hash della prova e le parti che riguardano l'aggiornamento devono stare nella 0.6.0, perché una 0.6.0 pubblicata non cambia più.
 
-### D-62 Cosa hanno trovato le prime esecuzioni rc per Windows (da rc.1 a rc.3)
+### D-62 Cosa hanno trovato le esecuzioni rc per Windows (da rc.1 a rc.9)
 - **Problema**: i tag rc sono le prime esecuzioni dei job Windows. `v0.6.0-rc.1` (esecuzione 51397027995) si è fermata in `web`: `tests/model/content.test.ts` fallisce con `VL_RELEASE=1`, e `network.spec.ts` (`@smoke`) si aspettava la riga di prima della 0.6 "A Windows installer is coming." e una versione senza suffisso. `v0.6.0-rc.2` (51410488222) si è fermata in `windows`: `tauri::generate_context!` richiede `serde_json` come dipendenza diretta. `v0.6.0-rc.3` (51508997844) ha costruito l'installer (3.540.863 byte, `asInvoker`) e si è fermata a W2.3: il 7-Zip attuale non elenca più `[NSIS].nsi` e le intestazioni NSIS sono compresse, quindi il nome `MicrosoftEdgeWebview2Setup` non si vede.
 - **Pareri**: Tester (sono errori del test o della build, nessuno dell'app sul web), BE, PO. Nessun tag spostato; ogni correzione va avanti con il numero rc successivo.
 - **Decisione**:
@@ -829,6 +829,9 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - Trovato: la parte Rust viene compilata per la prima volta su un tag (DEF-50).
   - `v0.6.0-rc.4` si è installata per utente (versione pre-release presa così com'è) e si è fermata a W2.4: nessuna porta CDP. Con la diagnostica di `v0.6.0-rc.5` si vede che app e WebView2 girano e mostrano il Benvenuto, ma nulla ascolta sulla 9222. Il test ora imposta anche la chiave di criterio `AdditionalBrowserArguments` di WebView2 per l'exe, solo sul runner. Su `v0.6.0-rc.6` W2.4, W2.6, W3.3, W2.8 e W2.9 passano.
   - `v0.6.0-rc.6` non ha superato W2.5 in nessuna delle 5 esecuzioni: UI Automation non espone il campo "Nome file", e la finestra Apri appartiene al processo WebView2. `Dialog.ps1` ora trova la finestra di entrambi i processi e scrive il percorso con messaggi `WM_CHAR`, poi `IDOK`. Provato in locale su Windows 11 con la build rc.4.
+  - `v0.6.0-rc.7`: tutto il job `windows-smoke` passa, W2.5 5 su 5 e i tre passi D-08 inclusi. La prova di aggiornamento si ferma al seed: About veniva letto prima del primo avvio completo. Ora il test fa prima il seed.
+  - `v0.6.0-rc.8`: il controllo negativo legge "Impossibile controllare". Il server locale non aveva ricevuto richieste: il runner chiude un processo avviato in un passo quando il passo finisce. Ogni passo ora lo riavvia se non risponde (`Ensure-Serve.ps1`), e registra l'errore dell'updater.
+  - `v0.6.0-rc.9` (51556408268): tutti i job verdi. Prova `0.6.0-rc.9` → `0.6.1-rc.9` sull'endpoint locale: 50 risposte, controllo negativo con dati invariati, aggiornamento per utente con le stesse 50 risposte e lo stesso Progresso. Pubblicata come pre-release (mai `latest`), nessun deploy di Pages. È la candidata per `v0.6.0`.
 - **Accettazione**: la prossima esecuzione rc supera i passi che questi errori hanno fermato.
 - **Perché**: i numeri rc servono a trovare questi errori senza spendere un numero di versione pubblico (D-59).
 
