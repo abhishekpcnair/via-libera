@@ -1,4 +1,4 @@
-// First run, Back (D-72): from Setup back to the language choice and from the check's start card back to Setup, with
+// First run, Back (D-73): from Setup back to the language choice and from the check's start card back to Setup, with
 // what was entered kept. A language change on the way back switches the whole interface.
 import { type Page, expect, test } from '@playwright/test';
 import { NET_WAIT, setup, watchErrors, welcome } from './flows';
@@ -132,7 +132,7 @@ test('Setup at 390x844: a focused choice is never under the sticky "Start the ch
   noErrors();
 });
 
-test('Check: V, F and N work on the statement right after Begin, with no Tab (D-69) @full', async ({ page }) => {
+test('Check: V, F and N work on the statement right after Begin, with no Tab (D-70) @full', async ({ page }) => {
   const noErrors = watchErrors(page);
   await welcome(page, 'en');
   await setup(page);

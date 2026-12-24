@@ -4,7 +4,7 @@
 // - "Change my last answer" goes one step back, once, also right after a resume; a line says which answer is changed.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
 // - An open check resumes at the next unanswered statement, without the intro.
-// - Before "Begin" only, "Back" opens Setup with the stored values (D-72); once begun the check is open and it is gone.
+// - Before "Begin" only, "Back" opens Setup with the stored values (D-73); once begun the check is open and it is gone.
 // - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Choice, type SessionView, api, figuresReady, getOpenSession, replaceCheckItem } from '../../app/api';
@@ -238,7 +238,7 @@ export function Check() {
           <div
             className={styles.stage}
             onKeyDown={(e) => {
-              // V / F / N on the statement text, where focus lands on each new statement (D-69), as in Practice and Mock
+              // V / F / N on the statement text, where focus lands on each new statement (D-70), as in Practice and Mock
               if (held !== null || e.target !== statementRef.current) return;
               const c = answerKey(e, 'check', api.prefs.get().keys);
               if (!c) return;

@@ -227,7 +227,7 @@ function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean
   const mockLine =
     mockFailed && (goal.kind === 'onTrack' || goal.kind === 'noDate') ? <p data-testid="goal-mock-failed">{t('review.goal.mockFailed')}</p> : null;
   const notOnTrack = goal.kind === 'tight' || goal.kind === 'behind';
-  // the one verdict with its "First estimate" tag (D-70); the reason line says why the date is wide or far
+  // the one verdict with its "First estimate" tag (D-71); the reason line says why the date is wide or far
   const state = goal.kind === 'onTrack' || notOnTrack ? <GoalState kind={goal.kind as GoalStateKind} firstEstimate={goal.firstEstimate} /> : null;
 
   return (
@@ -460,7 +460,7 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
           </ul>
         </>
       )}
-      {/* D-71: how the app works these out, on the Stats sub-tab */}
+      {/* D-72: how the app works these out, on the Stats sub-tab */}
       <p>
         <a href={`#${STATS_TOPICS_PATH}`} className={styles.change}>
           {t('review.topics.statsLink')}

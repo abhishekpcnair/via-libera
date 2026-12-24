@@ -268,7 +268,7 @@ export function Session() {
         else {
           // the card already starts above the fade with no scroll at all. Its heading and two lines are brought clear
           // as far as the statement allows (w5-r1-ux M1); a short statement never goes under the bar for it (D-45,
-          // D-77). When that is not enough, the card moves down to start below the fade, which says there is more
+          // D-78). When that is not enough, the card moves down to start below the fade, which says there is more
           by = Math.max(by, Math.min(head - floor, Math.max(keepTop, lineMin)));
           if (head - by > floor + 1 && card instanceof HTMLElement) {
             // once scrolled, its top sits at the top of the fade. Measured again after each change, and on the next

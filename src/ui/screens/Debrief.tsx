@@ -259,7 +259,7 @@ export function Debrief() {
           )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
           {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05).
-              The facade names no topic and sets `spread` then (weakestOf), so read both. One error: neither line (D-77) */}
+              The facade names no topic and sets `spread` then (weakestOf), so read both. One error: neither line (D-78) */}
           {state.d.wrong.length > 1 &&
             (state.d.weakest && state.d.weakest.errors >= 2 ? (
               <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>

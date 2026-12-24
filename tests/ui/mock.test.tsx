@@ -342,7 +342,7 @@ describe('Debrief', () => {
     expect(screen.getByText('Topic: Right of way (Precedenza e incroci)')).toBeTruthy();
   });
 
-  it('a mock past the first 2 of a day says it is scored but not counted, with no ordinal (ruling #10, D-77), in EN and IT', async () => {
+  it('a mock past the first 2 of a day says it is scored but not counted, with no ordinal (ruling #10, D-78), in EN and IT', async () => {
     h.getMockDebrief.mockResolvedValue(debrief({ counted: false }));
     const { unmount } = render(<Debrief />);
     expect((await screen.findByTestId('debrief-not-counted')).textContent).toBe(
@@ -435,7 +435,7 @@ describe('Debrief', () => {
     expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
   });
 
-  it('one error: no topic line and no spread line, the rule line names its rule (D-77)', async () => {
+  it('one error: no topic line and no spread line, the rule line names its rule (D-78)', async () => {
     const wrong = [{ item: { ...stmt(3, 1), sub: 'Incrocio con semaforo' }, choice: 'V' as const, answerTrue: false, why: null, topic: 'Right of way (Precedenza e incroci)' }];
     h.getMockDebrief.mockResolvedValue(debrief({ errors: 1, wrong, weakest: null, spread: false }));
     render(<Debrief />);

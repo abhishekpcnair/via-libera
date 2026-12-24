@@ -142,7 +142,7 @@ describe('goals: plan status', () => {
 describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
   const at = (left: number) => new Date(Date.UTC(2027, 0, 10 + left)).toISOString().slice(0, 10);
   const plan = (left: number, eff: number, h: HoursRange) => planGoal({ today: '2027-01-10', examDate: at(left), minutes: eff, effective: eff, hours: h });
-  it('k is frozen at 1.2 (D-67)', () => expect(NOT_REACHABLE_K).toBe(1.2));
+  it('k is frozen at 1.2 (D-68)', () => expect(NOT_REACHABLE_K).toBe(1.2));
   it('a date needing more than 1.5 × the available hours is not reachable', () => {
     // 20 days at 30 minutes = 10 hours available; the middle estimate needs 16 (1.6 ×), the top 20
     const g = plan(20, 30, H(12, 16, 20));
@@ -338,7 +338,7 @@ describe('booking additions (ruling #9, amends D-05)', () => {
   });
 });
 
-describe('goals: the on-track test reads a lower bound of the pace (D-67, DEF-07)', () => {
+describe('goals: the on-track test reads a lower bound of the pace (D-68, DEF-07)', () => {
   const today = '2027-02-01';
   const daysOf = (mins: number[]) => {
     const d: Record<string, { ms: number; n: number }> = {};
@@ -370,7 +370,7 @@ describe('goals: the on-track test reads a lower bound of the pace (D-67, DEF-07
     // paceLow above the mean is read as the mean
     expect(planGoal({ today, examDate: at(30), minutes: 30, effective: 30, paceLow: 60, hours: H(5, 10, 16) }).kind).toBe('unreachable');
   });
-  it('"Study N minutes a day" only up to the learner\'s own minutes + 30 (D-67), and N passes the test', () => {
+  it('"Study N minutes a day" only up to the learner\'s own minutes + 30 (D-68), and N passes the test', () => {
     const at = (left: number) => addDay(today, left);
     // 20 days, top 15 h: needs 45 minutes a day; at 30 minutes the option is 45 (within +30)
     const g = planGoal({ today, examDate: at(20), minutes: 30, effective: 30, hours: H(5, 10, 15) });

@@ -1,6 +1,6 @@
 # Stats page and the Back link in first run
 
-Owner: UX, with the SME (content, wording, honesty of the numbers) and BE (what the facade can give). Written 24/12/2026 on branch `w7/design`, from `origin/w6/engine`, with DECISIONS up to D-70 (`w6/fix-1`, `w6/fix-3`). New decisions: D-71 (Stats) and D-72 (Back). Renumbered at the w8 merge after main's D-62 to D-64 (D-76).
+Owner: UX, with the SME (content, wording, honesty of the numbers) and BE (what the facade can give). Written 24/12/2026 on branch `w7/design`, from `origin/w6/engine`, with DECISIONS up to D-71 (`w6/fix-1`, `w6/fix-3`). New decisions: D-72 (Stats) and D-73 (Back). Renumbered at the w8 merge after main's D-62 to D-64 (D-77).
 
 Reference: the parent app's Stats tab (`~/patente-model/js/stats.js`, read-only clone). Taken from it: one card per question the learner asks, a number with one plain line under it, every chart with a table, a calibration card behind an answer gate. Not taken: weights, source tables, server fit checks, risk histograms, formulas, SIDA data, anything personal.
 
@@ -8,7 +8,7 @@ Where this page and a DECISIONS entry differ, the entry wins.
 
 ## 1. Why
 
-Learners ask "why this topic today?" and "is the app's guess about me right?". Today and Progress answer "what next" and "where am I"; nothing shows the model at work. A Stats page lets a curious learner check the app instead of trusting it, in plain words, with the uncertainty said out loud. It changes no number the other screens show (D-70: one verdict per day).
+Learners ask "why this topic today?" and "is the app's guess about me right?". Today and Progress answer "what next" and "where am I"; nothing shows the model at work. A Stats page lets a curious learner check the app instead of trusting it, in plain words, with the uncertainty said out loud. It changes no number the other screens show (D-71: one verdict per day).
 
 Second, a first-run fix: after picking a language, a learner cannot go back to change it (persona round, 24/12). Setup and the start of the Check get a Back link.
 
@@ -48,7 +48,7 @@ Column 720px, cards as UI-SPEC 4, in this order. Title "Stats" / "Statistiche". 
 > EN: What the app has worked out from your answers, and how it uses it to plan your days. All of it is worked out on this device.
 > IT: Cosa ha capito l'app dalle tue risposte e come lo usa per pianificare le tue giornate. Tutto è calcolato su questo dispositivo.
 
-Then a short in-page list of the card titles (links that move focus to each card heading, D-52 scroll margin). No filled button on this page except the empty state's (section 6); the page is for reading. No pass-% anywhere (UI-SPEC 9 as amended by D-71).
+Then a short in-page list of the card titles (links that move focus to each card heading, D-52 scroll margin). No filled button on this page except the empty state's (section 6); the page is for reading. No pass-% anywhere (UI-SPEC 9 as amended by D-72).
 
 Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show as a table" / "Mostra come tabella" disclosure with the same numbers. Every estimate says "about" or a range. Integers only (the calibration card included).
 
@@ -56,10 +56,10 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 - Big line: "About {mid} errors in a mock" / "Circa {mid} errori in una simulazione".
 - Under it: "Most likely between {lo} and {hi}. You pass with 3 or fewer." / "Molto probabilmente tra {lo} e {hi}. Si passa con 3 errori o meno."
-- Pass chance, in words, never as a headline and never as a percentage: "Out of 10 mocks today, you would pass about {n} (between {nLo} and {nHi})." / "Su 10 simulazioni oggi, ne supereresti circa {n} (tra {nLo} e {nHi})." n = round(10 × pass), and n, nLo and nHi are kept within 1 to 9 (D-74). "9 or more" only when the unclamped round(10 × pass) is 10 (pass ≥ 0.95): "you would pass 9 or more, and likely at least {nLo}" / "ne supereresti 9 o più, e probabilmente almeno {nLo}"; "1 or fewer" only when it is 0 (pass < 0.05): "you would pass 1 or fewer, and likely at most {nHi}" / "ne supereresti 1 o meno, e probabilmente al massimo {nHi}". Any other n = 9 or n = 1 reads "about 9" / "about 1" (D-75). When nLo = nHi, the bracket is left out.
+- Pass chance, in words, never as a headline and never as a percentage: "Out of 10 mocks today, you would pass about {n} (between {nLo} and {nHi})." / "Su 10 simulazioni oggi, ne supereresti circa {n} (tra {nLo} e {nHi})." n = round(10 × pass), and n, nLo and nHi are kept within 1 to 9 (D-75). "9 or more" only when the unclamped round(10 × pass) is 10 (pass ≥ 0.95): "you would pass 9 or more, and likely at least {nLo}" / "ne supereresti 9 o più, e probabilmente almeno {nLo}"; "1 or fewer" only when it is 0 (pass < 0.05): "you would pass 1 or fewer, and likely at most {nHi}" / "ne supereresti 1 o meno, e probabilmente al massimo {nHi}". Any other n = 9 or n = 1 reads "about 9" / "about 1" (D-76). When nLo = nHi, the bracket is left out.
 - "One mock can still land outside this range: which statements come up is partly luck." / "Una singola simulazione può comunque uscire da questo intervallo: conta anche la fortuna nelle domande estratte."
-- Same numbers as Progress and Today: the held value of the day (D-70). Line: "Worked out at your first visit today, as on Progress. It changes tomorrow." / "Calcolato alla prima apertura di oggi, come in Progressi. Cambia domani." Not shown until `w6/fix-1` (D-70) is merged and Stats reads the held E (D-74).
-- With `firstEstimate` (D-70) the card carries the "First estimate" / "Prima stima" tag and: "It rests on {n} answers, so the range is wide." / "Si basa su {n} risposte, quindi l'intervallo è ampio."
+- Same numbers as Progress and Today: the held value of the day (D-71). Line: "Worked out at your first visit today, as on Progress. It changes tomorrow." / "Calcolato alla prima apertura di oggi, come in Progressi. Cambia domani." Not shown until `w6/fix-1` (D-71) is merged and Stats reads the held E (D-75).
+- With `firstEstimate` (D-71) the card carries the "First estimate" / "Prima stima" tag and: "It rests on {n} answers, so the range is wide." / "Si basa su {n} risposte, quindi l'intervallo è ampio."
 - **Chart** "Your expected errors, day by day" / "I tuoi errori previsti, giorno per giorno": x = study days (up to the last 60), y = errors 0 to 30, scaled to the data with at least 0 to 10. A line for the expected errors (from the engine's day series), a shaded band for the range (from the daily snapshot, S10), a dashed line at 3 labelled "Pass mark: 3" / "Soglia: 3", and each handed-in mock as a square at its errors. Legend in text, not colour alone: line, band, square.
 - The band exists only from the day the snapshot started: "The range is shown from {date}, when the app started keeping it." / "L'intervallo è mostrato dal {date}, da quando l'app ha iniziato a conservarlo." The line goes back to the first study day.
 - Table: Day · Expected errors · Range · Mock errors.
@@ -74,16 +74,16 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 ### S4 "Topics and rules" / "Argomenti e regole"
 
-- Lead: "Topics that cost you the most errors in the exam come first: how often you miss them, and how many exam questions each has." / "Prima gli argomenti che ti costano più errori all'esame: conta quanto spesso li sbagli e quante domande escono su ognuno." (D-77)
+- Lead: "Topics that cost you the most errors in the exam come first: how often you miss them, and how many exam questions each has." / "Prima gli argomenti che ti costano più errori all'esame: conta quanto spesso li sbagli e quante domande escono su ognuno." (D-78)
 - One row per chapter (`ChapterName`, fix-5, marks the Italian part with `lang="it"`): a range bar 0 to 10 with a dot for the likely right answers out of 10 and the band for the range; text "In the exam you would likely get {lo} to {hi} of 10 right here." / "All'esame qui ne faresti giuste probabilmente da {lo} a {hi} su 10."; the exam weight as on Progress ("About 2 questions in the exam"); a "how sure" word (below).
 - "How sure", from the width of the range out of 10: 2 or less "Fairly sure" / "Stima abbastanza sicura"; 3 to 5 "Not sure yet" / "Stima ancora incerta"; over 5, or under 3 answers, "Too few answers yet" / "Ancora poche risposte", with no dot, only the dashed empty bar (as Progress, D-45).
-- Each chapter row opens (a disclosure, closed by default) "Rules in this topic" / "Regole di questo argomento": the rules of that chapter (subtopic names, D-66), same bar and words. Rules with under 3 answers are folded into one line: "{n} rules with too few answers yet." / "{n} regole con ancora poche risposte."
-- Order: expected errors cost (exam weight × chance of a wrong answer), highest first. This is not the same as Progress's "weakest first" (D-70 `rankTopics`); the lead line says which order it is. SME/PO to confirm that two orders on two sub-tabs are acceptable; the fallback is the D-70 ranking here too.
+- Each chapter row opens (a disclosure, closed by default) "Rules in this topic" / "Regole di questo argomento": the rules of that chapter (subtopic names, D-67), same bar and words. Rules with under 3 answers are folded into one line: "{n} rules with too few answers yet." / "{n} regole con ancora poche risposte."
+- Order: expected errors cost (exam weight × chance of a wrong answer), highest first. This is not the same as Progress's "weakest first" (D-71 `rankTopics`); the lead line says which order it is. SME/PO to confirm that two orders on two sub-tabs are acceptable; the fallback is the D-71 ranking here too.
 - The table lists every chapter and rule: Topic · Rule · Likely right of 10 · Range · How sure · Answers.
 
 ### S5 "Mistakes and reviews" / "Errori e ripassi"
 
-- "{open} still open, {closed} learned." / "Errori aperti: {open}. Imparati: {closed}." (D-77)
+- "{open} still open, {closed} learned." / "Errori aperti: {open}. Imparati: {closed}." (D-78)
 - "{today} due today, {week} more in the next 7 days." / "{today} da ripassare oggi, altri {week} nei prossimi 7 giorni."
 - Bars for the next 7 days (today first), counts on the bars.
 - A small line chart of open mistakes over time, from the snapshot (S10), once it has 3 days.
@@ -93,7 +93,7 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 
 ### S6 "Mocks" / "Simulazioni"
 
-- "Passed {pass} of your last {n}." / "Simulazioni superate: {pass} delle ultime {n}." (D-77) (n up to 5).
+- "Passed {pass} of your last {n}." / "Simulazioni superate: {pass} delle ultime {n}." (D-78) (n up to 5).
 - A list, newest first, of handed-in mocks (left mocks are not shown, as Progress): date, "{errors} errors" / "{errors} errori", "Passed" / "Superata" or "Not passed" / "Non superata" in words with a tick or cross icon, and, when a snapshot exists for that day, "The app expected about {mid} that day." / "Quel giorno l'app ne prevedeva circa {mid}."
 - The mock squares are on the S2 chart; this card has no chart of its own.
 - Empty: "Your first mock appears here." (the Progress string).
@@ -109,7 +109,7 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
   - `repeat`: "Missed in {k} of your last 5 mocks." / "Sbagliate in {k} delle ultime 5 simulazioni."
   - other codes: the reason line only.
 - Link "Change your minutes in Settings" / "Cambia i minuti nelle Impostazioni".
-- Done day: "Today's plan is done. Tomorrow's is worked out when you first open the app tomorrow." / "Il piano di oggi è fatto. Quello di domani si calcola alla prima apertura di domani." (D-77)
+- Done day: "Today's plan is done. Tomorrow's is worked out when you first open the app tomorrow." / "Il piano di oggi è fatto. Quello di domani si calcola alla prima apertura di domani." (D-78)
 
 ### S8 "Does the app guess right?" / "L'app ci prende?"
 
@@ -118,8 +118,8 @@ Every card: `h2` title, one or two plain lines, the chart (if any), and a "Show 
 - Chart: expected (x) against actual (y), 0 to 10, a dashed diagonal "Where a right guess sits" / "Dove cade una stima giusta", one dot per group, dot size by answers, and the numbers as labels. Table always available.
 - Verdict line, from the answer-weighted mean gap (actual − expected) over the shown groups:
   - |gap| ≤ 0.5 in 10: "Its guesses match your answers well." / "Le sue stime corrispondono bene alle tue risposte."
-  - gap < −0.5: "It has been too hopeful: you got fewer right than it expected. You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." / "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." (D-75)
-  - gap > 0.5: "It has been too careful: you got more right than it expected. You may be doing a little better than the exam estimate at the top shows." / "È stata troppo prudente: ne hai fatte giuste più del previsto. Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." (D-75)
+  - gap < −0.5: "It has been too hopeful: you got fewer right than it expected. You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more." / "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni." (D-76)
+  - gap > 0.5: "It has been too careful: you got more right than it expected. You may be doing a little better than the exam estimate at the top shows." / "È stata troppo prudente: ne hai fatte giuste più del previsto. Forse stai andando un po' meglio di quanto dice la stima d'esame in alto." (D-76)
 - Gate: 300 answers in practice, reviews and mocks (the check and "I don't know" are left out). Before that: "This appears after about 300 answers in practice and mocks. You have {n} so far." / "Compare dopo circa 300 risposte tra esercizi e simulazioni. Finora ne hai {n}." with a plain progress bar (`role="progressbar"`, value n of 300).
 - Each guess is the one made before that answer, from the answers before it only, so the card cannot flatter the app (S10).
 
@@ -132,7 +132,7 @@ Three bullets (SME may add):
 
 ## 5. Data (S10, BE)
 
-What the facade already gives: `ProgressView` (topics with right/total/weight, mocks, study days, repeated rules), `MistakesView` (learned, due today, rows with `due`), `TodayView` (steps with reason, chapter, weight, size, minutes, state), `GoalStatus` and the held E of the day (D-70), `chapterList()`, `topicName()`, rule names (D-66).
+What the facade already gives: `ProgressView` (topics with right/total/weight, mocks, study days, repeated rules), `MistakesView` (learned, due today, rows with `due`), `TodayView` (steps with reason, chapter, weight, size, minutes, state), `GoalStatus` and the held E of the day (D-71), `chapterList()`, `topicName()`, rule names (D-67).
 
 New, kept to new files plus one appended block in `api.ts`:
 
@@ -141,7 +141,7 @@ New, kept to new files plus one appended block in `api.ts`:
 export interface StatsView {
   answers: number;                       // practice, reviews and mocks (check left out)
   firstEstimate: boolean;
-  today: { mid: number; lo: number; hi: number; pass: number; passLo: number; passHi: number }; // the held E (D-70)
+  today: { mid: number; lo: number; hi: number; pass: number; passLo: number; passHi: number }; // the held E (D-71)
   series: { day: string; mid: number; lo: number | null; hi: number | null; mockErrors: number[] }[];
   bandSince: string | null;              // first snapshot day
   days: { day: string; answers: number; minutes: number; right: number }[];   // last 28 days
@@ -161,7 +161,7 @@ Engine additions (small, in the engine files, unit tested):
 - `expected()` also returns, from the same 200 samples, per-chapter 10th and 90th percentiles of the wrong chance (`pwLo`, `pwHi`) and of the pass chance (`passLo`, `passHi`). No extra sampling.
 - `subSkill(a, eb, key)`: the chance right for a rule at the mean of its items, with the 10th to 90th range from the rule's spread (`a.sub[key].v`), via `linkP`. Cheap.
 - `replay(..., { onPredict })`: an optional hook called before each answer is applied, with `pCorrect` and the outcome, for non-check answers that are not "I don't know". The facade keeps the last 3,000 in a ring. Replay already runs; nothing new is stored, so the card covers all history from the first day.
-- **Daily snapshot**: when the held E of the day is first computed (D-70), the facade writes `{ day, mid, lo, hi, pass, open }` under the settings key `statsDaily` (one entry a day, at most 365, oldest dropped). It is part of "Save a copy" like other settings keys. The band chart starts at the first snapshot, and the page says so.
+- **Daily snapshot**: when the held E of the day is first computed (D-71), the facade writes `{ day, mid, lo, hi, pass, open }` under the settings key `statsDaily` (one entry a day, at most 365, oldest dropped). It is part of "Save a copy" like other settings keys. The band chart starts at the first snapshot, and the page says so.
 - Accuracy per day and week: one pass over the events already in memory (right/answered per local day, check left out).
 
 Budgets: `getStats()` under 100 ms after Progress has loaded, on the reference machine with 20,000 events (Tester measures). Stats is its own lazy chunk; charts are hand-drawn SVG, no chart library; the JS budget of D-10 holds.
@@ -198,7 +198,7 @@ Budgets: `getStats()` under 100 ms after Progress has loaded, on the reference m
 
 **B3 Welcome on a return visit.**
 - `guard` (App.tsx) allows `welcome` and `setup` while `checkState === 'none'`, also with a language set.
-- Welcome looks as on the first visit. The button of the current language carries a small line in its own language: "Current" / "In uso" (D-77), and `aria-describedby` to it. Focus goes to the `h1`.
+- Welcome looks as on the first visit. The button of the current language carries a small line in its own language: "Current" / "In uso" (D-78), and `aria-describedby` to it. Focus goes to the `h1`.
 - Picking the same language goes to Setup with the draft. Picking the other one saves `lang`, re-loads that language's help pack (`loadPack`) and the interface strings, sets `<html lang>`, and goes to Setup in the new language with the draft. A pack that fails to load shows the Welcome error as now, in the picked language.
 - The restore links stay as they are.
 
@@ -214,8 +214,8 @@ All via `t()`, EN and IT in `src/i18n/en.json` and `it.json`, `check-i18n --stri
 - [ ] No 5th main tab.
 
 **S2**
-- [ ] The expected errors, range and pass words equal the held values Progress and Today show the same day (facade test with the D-70 seed: Progress, then 10 practice answers, then Stats: same numbers).
-- [ ] Pass chance appears only as "about n of 10 mocks", never as a percentage or a headline; n = round(10 × pass), shown within 1 to 9, never "10 of 10" or "0 of 10" (D-74); "9 or more" only when round(10 × pass) is 10 and "1 or fewer" only when it is 0 (D-75).
+- [ ] The expected errors, range and pass words equal the held values Progress and Today show the same day (facade test with the D-71 seed: Progress, then 10 practice answers, then Stats: same numbers).
+- [ ] Pass chance appears only as "about n of 10 mocks", never as a percentage or a headline; n = round(10 × pass), shown within 1 to 9, never "10 of 10" or "0 of 10" (D-75); "9 or more" only when round(10 × pass) is 10 and "1 or fewer" only when it is 0 (D-76).
 - [ ] The chart has the pass line at 3, the mock squares, the text legend, and the band only from `bandSince`, with the line saying so.
 - [ ] "First estimate" tag on the first day with answers.
 
@@ -246,7 +246,7 @@ All via `t()`, EN and IT in `src/i18n/en.json` and `it.json`, `check-i18n --stri
 **S10**
 - [ ] `getStats()` under 100 ms after Progress at 20,000 events (Tester run); no new chart dependency; the JS budget of D-10 holds.
 - [ ] `statsDaily` is written once per day at most, capped at 365, included in "Save a copy" and restored.
-- [ ] The engine changes leave every existing gate number unchanged (the Tester re-runs the D-66 gates; the new outputs are additive).
+- [ ] The engine changes leave every existing gate number unchanged (the Tester re-runs the D-67 gates; the new outputs are additive).
 
 **All cards**
 - [ ] No on-screen word from: theta, IRT, FSRS, posterior, logit, calibration, Brier, model, algorithm (unit test over `stats.*` strings in both languages).
@@ -266,12 +266,12 @@ All via `t()`, EN and IT in `src/i18n/en.json` and `it.json`, `check-i18n --stri
 New files: `src/app/statsView.ts`, `src/model/stats.ts` (pure builders), `src/ui/screens/Stats.tsx` and `Stats.module.css`, `src/ui/shared/Chart*.tsx` if needed, `tests/model/stats.test.ts`, `tests/ui/stats.test.tsx`, `tests/e2e/stats.spec.ts`, `tests/e2e/first-run-back.spec.ts`.
 
 Shared files, small edits, done after `w6/fix-1`, `fix-3` and `fix-5` merge:
-- `src/app/api.ts` (fix-1): one appended `getStats()` block and the snapshot write next to the D-70 hold.
+- `src/app/api.ts` (fix-1): one appended `getStats()` block and the snapshot write next to the D-71 hold.
 - `src/app/router.ts`, `App.tsx` (fix-1): one route line, one `Screen` case, the guard change (B3).
 - `src/model/engine/expected.ts`, `ability.ts`: the additive outputs and the `onPredict` hook (BE).
 - `Progress.tsx` (fix-5): the sub-tab bar and the link.
 - `Welcome.tsx`, `Setup.tsx`, `Check.tsx` (fix-3): the Back link, the draft, the current mark.
-- `en.json`, `it.json`, UI-SPEC (+ IT), DECISIONS (+ IT): D-71, D-72.
+- `en.json`, `it.json`, UI-SPEC (+ IT), DECISIONS (+ IT): D-72, D-73.
 
 ## 12. Open for sign-off
 

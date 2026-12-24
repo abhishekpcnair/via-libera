@@ -1,4 +1,4 @@
-// Stats facade (D-71, docs/stories/stats-and-back.md section 5): getStats() for the Stats screen. It reads the same
+// Stats facade (D-72, docs/stories/stats-and-back.md section 5): getStats() for the Stats screen. It reads the same
 // facade views as Today, Mistakes and Progress (so the counts are the same), plus statsSource() for the engine state,
 // E of the day, the answer log and the engine's guesses before each answer. Nothing here is stored but the daily
 // snapshot, which api.ts writes when E of a day is first worked out.
@@ -69,7 +69,7 @@ export async function getStats(): Promise<StatsView> {
     const r = of10(1 - pw, 1 - (E.pwHi?.[c] ?? pw), 1 - (E.pwLo?.[c] ?? pw));
     const answers = perCh[c] ?? 0;
     const rules = (subsOf.get(c) ?? []).map((key) => {
-      // held with E for the day (D-77), so a rule's range never moves under its topic's; live before the check
+      // held with E for the day (D-78), so a rule's range never moves under its topic's; live before the check
       const h = src.subs?.[key];
       const k = h ? { p: h[0], lo: h[1], hi: h[2] } : subSkill(st.a, eb, key, st.opts);
       const n = perSub.get(key) ?? 0;

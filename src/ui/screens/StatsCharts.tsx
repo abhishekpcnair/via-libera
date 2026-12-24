@@ -1,4 +1,4 @@
-// The charts of the Stats page (D-71): hand-drawn SVG, no chart library. Each chart is one `svg role="img"` whose
+// The charts of the Stats page (D-72): hand-drawn SVG, no chart library. Each chart is one `svg role="img"` whose
 // aria-label says the finding in one sentence; the numbers are also in a "Show as a table" table next to it
 // (StatsTable). Meaning never rests on colour alone: line, band and squares differ by shape and fill.
 import type { ReactNode } from 'react';

@@ -1,4 +1,4 @@
-/* Stats (UI-SPEC 5.14, D-71). Tokens only; chart marks reuse the ink and line tokens, so both themes keep their
+/* Stats (UI-SPEC 5.14, D-72). Tokens only; chart marks reuse the ink and line tokens, so both themes keep their
    contrast (3:1 for marks, 4.5:1 for text). Meaning is carried by shape and words, never by colour alone. */
 
 .lead {

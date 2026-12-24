@@ -1,4 +1,4 @@
-// Stats (D-71, docs/stories/stats-and-back.md): the empty state of a fresh profile, then a seeded history restored
+// Stats (D-72, docs/stories/stats-and-back.md): the empty state of a fresh profile, then a seeded history restored
 // from a copy, in both languages and both themes, at 1280×800, 1024×640 and 390×844. Screenshots go to
 // test-results/stats-shots (not committed) for the UX and SME review.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';

@@ -54,7 +54,7 @@
   background: var(--sunk);
 }
 
-/* "Back" in first run (D-72): navigation, not help, so ink and underlined like "Back to Settings" (D-47, D-52) */
+/* "Back" in first run (D-73): navigation, not help, so ink and underlined like "Back to Settings" (D-47, D-52) */
 .back {
   display: inline-flex;
   align-items: center;

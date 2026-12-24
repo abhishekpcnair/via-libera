@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Stats facade (D-71): getStats() over the real facade and store. The page numbers equal what Result, Today, Mistakes
+// Stats facade (D-72): getStats() over the real facade and store. The page numbers equal what Result, Today, Mistakes
 // and Progress show the same day; the daily snapshot is written once a day and travels in "Save a copy".
 import { afterEach, describe, expect, it } from 'vitest';
 import { createEngine } from '../../src/model/engine';
@@ -41,7 +41,7 @@ async function seeded(): Promise<ApiModule> {
 
 const loadStats = async () => (await import('../../src/app/stats')).getStats;
 
-describe('Stats facade (D-71)', () => {
+describe('Stats facade (D-72)', () => {
   it('a fresh profile: one card, "starts after 25 answers in the check"', async () => {
     await freshApi(T0, 'en');
     const v = await (await loadStats())();
@@ -119,11 +119,11 @@ describe('Stats facade (D-71)', () => {
     expect(copy.data.prefs[0].statsDaily[day(T0)]).toBeTruthy();
   }, 60_000);
 
-  it('the Exam card and the topic ranges are the held values of the day: same after a bad block, new the next day (D-70, D-73)', async () => {
+  it('the Exam card and the topic ranges are the held values of the day: same after a bad block, new the next day (D-71, D-74)', async () => {
     const m = await seeded();
     const getStats = await loadStats();
     const pick = (v: Awaited<ReturnType<typeof getStats>>) => ({ today: v.today, chapters: v.chapters.map((c) => c.of10), rules: v.chapters.map((c) => c.rules.map((r) => [r.key, r.of10])) });
-    // Progress' stop numbers read the same held E (D-77)
+    // Progress' stop numbers read the same held E (D-78)
     const stopE = async () => {
       const p = await m.api.getProgress();
       const pick1 = (id: string, key: string) => p.stops.find((x) => x.id === id)!.checks.find((c) => c.key === key)!.have;

@@ -137,7 +137,7 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
     await expect(page).toHaveURL(/#\/today$/);
 
     // practice: after every wrong answer the statement and the verdict are both on screen (D-45), and the run goes on
-    // until a wrong answer brings a same-rule card, so the card case is always tried (D-77), not left to the draw
+    // until a wrong answer brings a same-rule card, so the card case is always tried (D-78), not left to the draw
     const card = page.locator('[data-same-rule]');
     let found = false;
     let wrongs = 0;

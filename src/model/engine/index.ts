@@ -30,7 +30,7 @@ export interface GoalPrefs {
 export interface Engine {
   eb: EngineBank;
   opts: EngineOpts;
-  /** `onPredict` (Stats, D-71): the engine's guess before each answer; it changes nothing in the state. */
+  /** `onPredict` (Stats, D-72): the engine's guess before each answer; it changes nothing in the state. */
   replay(evs: Ev[], clock: Pick<Clock, 'tzOffsetMin'>, onPredict?: PredictHook): EngineState;
   answer(st: EngineState, ev: Ev, clock: Pick<Clock, 'tzOffsetMin'>): EngineState;
   plan(st: EngineState, ctx: PlanCtx, clock: Clock, rng?: Rng): Plan;

@@ -110,15 +110,15 @@ export interface ERange {
   hi: number;
   pass: number;
   pw: number[];
-  /** Stats (D-71): per chapter, the 10th and 90th percentile of P(wrong) over the same samples as lo and hi. */
+  /** Stats (D-72): per chapter, the 10th and 90th percentile of P(wrong) over the same samples as lo and hi. */
   pwLo?: number[];
   pwHi?: number[];
-  /** Stats (D-71): the 10th and 90th percentile of the pass chance over the same samples. */
+  /** Stats (D-72): the 10th and 90th percentile of the pass chance over the same samples. */
   passLo?: number;
   passHi?: number;
 }
 /** E with its 10th–90th percentile over n sampled skills. Computed for Result, Today and Progress only. The per-chapter
- *  and pass-chance ranges (Stats, D-71) read the same draws: no extra sampling, and E, lo and hi are unchanged. */
+ *  and pass-chance ranges (Stats, D-72) read the same draws: no extra sampling, and E, lo and hi are unchanged. */
 export function expected(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>, rng: Rng, n = 200): ERange {
   const pw = chapterPWrong(eb, st.a, st.items, clock, st),
     mid = expectedErrors(pw, eb.quota),

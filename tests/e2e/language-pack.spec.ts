@@ -74,7 +74,7 @@ test('a late language pack keeps the learner in a check that has begun @smoke', 
   noErrors();
 });
 
-test('a late language pack leaves a learner who came Back to Welcome on Welcome (DEF-43, D-72) @smoke', async ({ page }) => {
+test('a late language pack leaves a learner who came Back to Welcome on Welcome (DEF-43, D-73) @smoke', async ({ page }) => {
   const noErrors = watchErrors(page);
   const pack = await holdPack(page);
   await welcome(page, 'en');

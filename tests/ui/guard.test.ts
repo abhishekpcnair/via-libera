@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The first-run route rule (D-03, D-72): until the check starts, the language and Setup stay open.
+// The first-run route rule (D-03, D-73): until the check starts, the language and Setup stay open.
 import { describe, expect, it } from 'vitest';
 import type { Prefs } from '../../src/app/api';
 import { guard } from '../../src/app/App';

@@ -27,7 +27,7 @@ import { AppShell, RoadStrip } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 import { type RouteName, go, useRoute } from './router';
 
-/** Stats is its own chunk (D-71): read now and then, so it is not in the first load. */
+/** Stats is its own chunk (D-72): read now and then, so it is not in the first load. */
 const Stats = lazy(() => import('../ui/screens/Stats').then((m) => ({ default: m.Stats })));
 
 type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } | { state: 'error'; detail: string };
@@ -36,7 +36,7 @@ type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } 
 const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock', 'revision']);
 
 /** Where the first-run rules send the learner, or null when the route is allowed (D-03). Until the check starts the
- *  learner can go back to the language and to Setup (D-72). */
+ *  learner can go back to the language and to Setup (D-73). */
 export function guard(route: RouteName, p: Prefs): RouteName | null {
   if (!p.lang) return route === 'welcome' ? null : 'welcome';
   if (p.checkState === 'none') {

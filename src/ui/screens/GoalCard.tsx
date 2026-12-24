@@ -4,7 +4,7 @@
 // Layout (D-51): the helper sits directly under the move button, never under both buttons, and "Keep my plan" shares
 // the helper's row, so the card is one row shorter. `compact` (Today) uses 16px padding and 8px gaps, so the step's
 // "Start" stays in view under the card at 1024x640 in both languages, and the state word leads the sentence.
-// The state is the facade's one verdict (D-70, U-02); on the first day the state carries "First estimate" (U-03), and
+// The state is the facade's one verdict (D-71, U-02); on the first day the state carries "First estimate" (U-03), and
 // the one-line reason follows the sentence (U-04).
 import { type ReactNode, useId, useState } from 'react';
 import { api, keepGoalPlan, type GoalStatus } from '../../app/api';
@@ -56,7 +56,7 @@ export function GoalCard({
       {t('review.goal.keep')}
     </Button>
   );
-  // the caution about moving the date is tied to the move button, wherever it sits in the reading order (D-77)
+  // the caution about moving the date is tied to the move button, wherever it sits in the reading order (D-78)
   const helpId = useId();
   const move = goal.moveTo && (
     <Button variant="outlined" disabled={busy} aria-describedby={helpId} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
@@ -92,8 +92,8 @@ export function GoalCard({
         )}
         {/* the move button with its helper and "Keep my plan" under it: the helper is about the move only */}
         <div className={styles.move}>
-          {/* Today (compact): "Keep my plan" sits beside the move button, one row less under the reason line (D-70),
-              so the step's "Start" stays in view at 1024x640 (D-76) */}
+          {/* Today (compact): "Keep my plan" sits beside the move button, one row less under the reason line (D-71),
+              so the step's "Start" stays in view at 1024x640 (D-77) */}
           {compact ? (
             <div className={styles.under}>
               {move}
@@ -103,7 +103,7 @@ export function GoalCard({
             move
           )}
           {/* only the move is offered: say why there is no minutes option (D-51). On Today (compact) the two helper
-              lines run as one paragraph, so the step under the card keeps its "Start" in view at 1024x640 (D-76) */}
+              lines run as one paragraph, so the step under the card keeps its "Start" in view at 1024x640 (D-77) */}
           {goal.needMinutes === null && !compact && <p className={styles.helper}>{t('review.goal.noMinutes')}</p>}
           <div className={styles.under}>
             {(goal.moveTo || (compact && goal.needMinutes === null)) && (

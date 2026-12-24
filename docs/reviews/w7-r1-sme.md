@@ -1,7 +1,7 @@
 # w7-r1 review: SME (Stats page on `w7/stats`, Back links on `w7/back`)
 
-Read at `ce168a5` (`w7/stats`) and `afcbc04` (`w7/back`), against `docs/stories/stats-and-back.md` (D-71, D-72) and
-D-73. Question asked: are the numbers and their plain-word explanations correct, and do they mislead about exam
+Read at `ce168a5` (`w7/stats`) and `afcbc04` (`w7/back`), against `docs/stories/stats-and-back.md` (D-72, D-73) and
+D-74. Question asked: are the numbers and their plain-word explanations correct, and do they mislead about exam
 readiness? Read: `src/model/stats.ts`, `src/app/stats.ts`, the `expected()`, `subSkill()` and `onPredict` changes in
 `src/model/engine`, the `api.ts` blocks, `Stats.tsx`, and every new EN and IT string. I did not re-run the tests.
 
@@ -24,8 +24,8 @@ Stats ordering topics by cost while Progress orders weakest first is fine as lon
 
 | # | Where | Problem | Fix |
 |---|---|---|---|
-| B1 | `en.json:620`, `it.json:620`; `api.ts:2533` | "Worked out at your first visit today ... It changes tomorrow" is false on this branch: `statsSource().E` reads `derived().goal.E`, which moves with every answer during the day. A learner who answers 40 statements and comes back sees a different number under a line saying it cannot change. | At merge with `w6/fix-1` (D-70), read `goalVerdict().E` and keep `pwLo/pwHi/passLo/passHi` in `GoalHold.E`. Until that merge lands, hide the line. Stats must not ship with the line and without the hold. |
-| B2 | `stats.ts:64` `passOf10`; `en.json:617` | n = round(10 x pass) shows "about 10 of 10" from 0.95 and "about 0" under 0.05. "You would pass about 10 of 10 mocks" reads as a certainty, which no estimate can give (and the luck line is under it, not in it). Same at the bottom: "0 of 10" reads as hopeless. | Clamp the shown n, lo and hi to 1..9. At 9 with hi 9 say "9 or more of 10" / "9 o più su 10"; at 1 with lo 1 say "1 or fewer" / "1 o meno". Amend the D-71 checklist line "n = round(10 x pass)". |
+| B1 | `en.json:620`, `it.json:620`; `api.ts:2533` | "Worked out at your first visit today ... It changes tomorrow" is false on this branch: `statsSource().E` reads `derived().goal.E`, which moves with every answer during the day. A learner who answers 40 statements and comes back sees a different number under a line saying it cannot change. | At merge with `w6/fix-1` (D-71), read `goalVerdict().E` and keep `pwLo/pwHi/passLo/passHi` in `GoalHold.E`. Until that merge lands, hide the line. Stats must not ship with the line and without the hold. |
+| B2 | `stats.ts:64` `passOf10`; `en.json:617` | n = round(10 x pass) shows "about 10 of 10" from 0.95 and "about 0" under 0.05. "You would pass about 10 of 10 mocks" reads as a certainty, which no estimate can give (and the luck line is under it, not in it). Same at the bottom: "0 of 10" reads as hopeless. | Clamp the shown n, lo and hi to 1..9. At 9 with hi 9 say "9 or more of 10" / "9 o più su 10"; at 1 with lo 1 say "1 or fewer" / "1 o meno". Amend the D-72 checklist line "n = round(10 x pass)". |
 | B3 | `en.json:698-699`, `it.json:698-699` (spec line 121) | "It has been too hopeful ... It corrects itself as you answer." Each answer updates the skill estimate, but a steady bias in the guesses is not removed by more answers, so "it corrects itself" is a promise the engine does not keep. Worse, it is reassuring in the one case where the learner should be warned: if single guesses are too hopeful, the exam estimate above is likely too hopeful too. | Hopeful: "It has been too hopeful: you got fewer right than it expected. Read the estimate above as a little better than you are, and trust your mocks more." / "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Considera la stima qui sopra un po' migliore di te e fidati di più delle simulazioni." Careful: "It has been too careful: you got more right than it expected. The estimate above may be a little low." / "È stata troppo prudente: ne hai fatte giuste più del previsto. La stima qui sopra potrebbe essere un po' bassa." |
 
 ## Majors
@@ -65,10 +65,10 @@ Stats ordering topics by cost while Progress orders weakest first is fine as lon
   faresti giuste da {lo} a {hi} su 10." The other Italian strings are approved; "test iniziale" and "simulazioni" match
   the existing terms.
 
-Grouping guesses by the rounded value (D-73): approved; group names and mean guesses now agree. The two-sided 0.5 in
+Grouping guesses by the rounded value (D-74): approved; group names and mean guesses now agree. The two-sided 0.5 in
 10 threshold on 300+ answers is about two standard errors: approved.
 
-## `w7/back` (D-72)
+## `w7/back` (D-73)
 
 - "Indietro" and "Attuale" approved. "In uso" would read slightly more naturally next to a language name; not required.
 - Content to verify before merge (Tester, not a veto): after an IT/EN switch on Welcome, the first practice "Why"
@@ -76,6 +76,6 @@ Grouping guesses by the rounded value (D-73): approved; group names and mean gue
 
 ## For the record
 
-SME sign-off on D-71/D-73 content follows once B1 to B3 are fixed. B1 depends on the `w6/fix-1` merge. Rulings above
-amend the D-71 spec lines on the pass chance (n) and the guess verdicts; the branch owner records them with the next
+SME sign-off on D-72/D-74 content follows once B1 to B3 are fixed. B1 depends on the `w6/fix-1` merge. Rulings above
+amend the D-72 spec lines on the pass chance (n) and the guess verdicts; the branch owner records them with the next
 free D-number at merge.

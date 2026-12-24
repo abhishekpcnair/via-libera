@@ -552,7 +552,7 @@ const dayAt = (ts: number = Date.now()): string => dayOf(ts, { tzOffsetMin: -new
 const daysBetween = (a: string, b: string): number => (b >= a ? daysFrom(a, b) : -daysFrom(b, a));
 
 let stCache: { evs: EventRow[]; tz: number; st: EngineState } | null = null;
-/** Stats (D-71): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
+/** Stats (D-72): the engine's guess before each answer of the last replay (the latest CALIBRATION_KEEP), and how many
  *  it made in all. */
 let preds: { p: number; ok: boolean }[] = [];
 let predN = 0;
@@ -764,12 +764,12 @@ function derived(): Derived {
   let open = 0;
   for (const it of st.items.values()) if (it.tracked && !it.closed) open++;
   derivedCache = { key, st, goal, open, miles: milestones(st, goal.E, open) };
-  // once the check has begun the day's snapshot is the held E, written by goalVerdict (D-77)
+  // once the check has begun the day's snapshot is the held E, written by goalVerdict (D-78)
   if (prefs.checkState === 'none') keepSnapshot(day, st, goal.E, open);
   return derivedCache;
 }
 
-/** Stats (D-71): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
+/** Stats (D-72): the first E of a day, kept under `statsDaily` (once a day, the latest 365; part of "Save a copy"). */
 let snapDay = '';
 function keepSnapshot(day: string, st: EngineState, E: { mid: number; pw: number[]; pass: number }, open: number): void {
   if (snapDay === day || !store || st.n === 0) return;
@@ -1557,7 +1557,7 @@ export const api: Api = {
 
   async getProgress() {
     const d = derived();
-    // the stops read the held E of the day, as Stats and Result do (D-77)
+    // the stops read the held E of the day, as Stats and Result do (D-78)
     const miles = heldMiles();
     // the road reads in order: stops are ticked only up to "You are here". A later stop already reached on its own
     // stays open until the ones before it are done (w4-r1 review: "Mistakes under control" ticked before "Trap words")
@@ -1654,7 +1654,7 @@ export const api: Api = {
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
-      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-72)
+      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-73)
       if (patch.lang) {
         bump();
         await loadPack(patch.lang);
@@ -1768,7 +1768,7 @@ export function weakestOf(per: Map<number, number>): { weakest: MockDebriefView[
   const rows = [...per.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const top = rows[0];
   if (!top) return { weakest: null, spread: false };
-  // one error is neither a weak topic nor spread: no line, the rule line names its rule (D-77)
+  // one error is neither a weak topic nor spread: no line, the rule line names its rule (D-78)
   if (rows.length === 1 && top[1] === 1) return { weakest: null, spread: false };
   if (top[1] < WEAKEST_MIN || (rows[1] && rows[1][1] === top[1])) return { weakest: null, spread: true };
   return { weakest: { chapter: top[0], name: topicName(top[0]), errors: top[1] }, spread: false };
@@ -2044,7 +2044,7 @@ export interface CheckResultView {
 
 const CHECK_WEAK_MIN = 3;
 const CHECK_WEAK_WRONG = 2;
-/** U-11 (PO proposal, SME/UX to rule, D-70): a topic counts as weak only when at least this share of its answers is
+/** U-11 (PO proposal, SME/UX to rule, D-71): a topic counts as weak only when at least this share of its answers is
  *  wrong. */
 export const WEAK_SHARE = 1 / 3;
 
@@ -2235,7 +2235,7 @@ export async function hideWhy(qid: string): Promise<void> {
   bump();
 }
 
-// ---------- one goal verdict (U-02, U-03, D-70) ----------
+// ---------- one goal verdict (U-02, U-03, D-71) ----------
 
 /** The hours and E behind the goal, held for the day (U-03): computed at the first read of a day (and again when the
  *  check state changes), then the same for every read that day, so answering more, or worse, never moves the verdict
@@ -2245,14 +2245,14 @@ interface GoalHold {
   key: string;
   day: string;
   hours: HoursRange;
-  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-73). */
+  /** The whole E of the day, with the pass chance and the per-chapter and pass ranges that Stats reads (D-74). */
   E: ERange;
-  /** Stats' rule rows, held with E (D-77): rule key → [p, lo, hi] from subSkill. Older holds lack it. */
+  /** Stats' rule rows, held with E (D-78): rule key → [p, lo, hi] from subSkill. Older holds lack it. */
   subs?: HeldSubs;
 }
 type HeldSubs = Record<string, [number, number, number]>;
 
-/** Every rule's chance right and range (subSkill), rounded, as Stats shows them under each topic (D-71, D-77). */
+/** Every rule's chance right and range (subSkill), rounded, as Stats shows them under each topic (D-72, D-78). */
 function subsNow(st: EngineState): HeldSubs {
   const eb = need(eng).eb;
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
@@ -2291,7 +2291,7 @@ export interface GoalVerdict {
   status: GoalStatusEngine;
   hours: HoursRange;
   E: ERange;
-  /** The rule values held with E (D-77); null before the check, when Stats reads them live. */
+  /** The rule values held with E (D-78); null before the check, when Stats reads them live. */
   subs: HeldSubs | null;
   effective: number;
   paceLow: number;
@@ -2321,7 +2321,7 @@ function goalVerdict(): GoalVerdict {
     if (old && old.key === key) {
       hours = old.hours;
       E = copyE(old.E);
-      // a hold stored before D-77 has no rule values: they are held from this read on
+      // a hold stored before D-78 has no rule values: they are held from this read on
       if (!old.subs || typeof old.subs !== 'object') {
         goalHoldMem = { ...old, subs: subsNow(d.st) };
         if (store) void store.savePrefs({ goalHold: goalHoldMem }).catch(() => undefined);
@@ -2348,7 +2348,7 @@ function goalVerdict(): GoalVerdict {
         );
     }
   }
-  // the day's snapshot is the E shown today, held or (before the check) live (D-71, D-77)
+  // the day's snapshot is the E shown today, held or (before the check) live (D-72, D-78)
   if (prefs.checkState !== 'none') keepSnapshot(today, d.st, E, d.open);
   const status = planGoal({ today, examDate: prefs.examDate, minutes: prefs.minutes, effective: live.effective, paceLow: live.paceLow, hours });
   const active = Object.keys(d.st.days);
@@ -2359,7 +2359,7 @@ function goalVerdict(): GoalVerdict {
   };
 }
 
-/** The milestones over the held E of the day (D-77): Progress' stops, their numbers and "Book the exam" read the same
+/** The milestones over the held E of the day (D-78): Progress' stops, their numbers and "Book the exam" read the same
  *  E as Result, Today and Stats, so a bad block never moves them within a day. Before the check: the live ones. */
 let heldMilesCache: { key: string; d: Derived; E: ERange; miles: Mile[] } | null = null;
 function heldMiles(): Mile[] {
@@ -2810,11 +2810,11 @@ export async function markBackupSaved(): Promise<void> {
   await saveNoticeDoc({ lastBackup: dayAt() });
 }
 
-// ---------- Stats (D-71): what src/app/stats.ts reads; no other screen uses it ----------
+// ---------- Stats (D-72): what src/app/stats.ts reads; no other screen uses it ----------
 
 /** The facade state behind the Stats page, read-only: the engine state and bank, E of the day, the answer log, the
- *  mocks and the engine's guesses before each answer. E is the held value of the day (D-70), the same one Result,
- *  Progress and Today read, with its pass and per-chapter ranges (D-73). */
+ *  mocks and the engine's guesses before each answer. E is the held value of the day (D-71), the same one Result,
+ *  Progress and Today read, with its pass and per-chapter ranges (D-74). */
 export function statsSource() {
   const d = derived();
   const e = need(eng);
@@ -2823,7 +2823,7 @@ export function statsSource() {
     eb: e.eb,
     st: d.st,
     E: v.E,
-    /** The rule values held with E (D-77); null before the check (live). */
+    /** The rule values held with E (D-78); null before the check (live). */
     subs: v.subs,
     open: d.open,
     events: events as readonly EventRow[],

@@ -124,7 +124,7 @@ export function Result() {
         ? t('first-run.result.range', { lo, hi })
         : t('first-run.result.about', { count: mid });
 
-  // the booking date first (fix-2 copy); the earliest day is a second line, and only after a passed mock (D-70)
+  // the booking date first (fix-2 copy); the earliest day is a second line, and only after a passed mock (D-71)
   const earliest =
     r.goal.kind === 'noDate' && r.earliest !== false && r.goal.from !== r.goal.to
       ? t('first-run.result.goalNoDateEarliest', { from: unbroken(fmtDate(r.goal.from)) })
@@ -188,7 +188,7 @@ export function Result() {
         <Card aria-labelledby="result-hours">
           <h2 id="result-hours">{t('first-run.result.hoursTitle')}</h2>
           <p>{t(guess ? 'first-run.result.hoursGuess' : 'first-run.result.hours', { lo: r.hours.lo, hi: r.hours.hi })}</p>
-          {/* the one verdict (D-70); "First estimate" on the first day (U-03), with or without a state line */}
+          {/* the one verdict (D-71); "First estimate" on the first day (U-03), with or without a state line */}
           {goalState ? (
             <GoalState kind={goalState} firstEstimate={r.firstEstimate} />
           ) : (

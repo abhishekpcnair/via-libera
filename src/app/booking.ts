@@ -91,7 +91,7 @@ export interface BookRuleText {
   eHiMax: number;
   /** mocks a day that count (ruling #10) */
   perDay: number;
-  /** "no rule missed in 2 of the last 5 mocks" is advice on M5, not a condition (D-65) */
+  /** "no rule missed in 2 of the last 5 mocks" is advice on M5, not a condition (D-66) */
   repeatAdvice: boolean;
 }
 export const BOOK_RULE_TEXT: BookRuleText = {

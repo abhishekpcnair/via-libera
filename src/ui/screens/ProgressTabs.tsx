@@ -1,4 +1,4 @@
-// Progress | Stats sub-tabs (D-71), the same component style as Mistakes | Words (UI-SPEC 3).
+// Progress | Stats sub-tabs (D-72), the same component style as Mistakes | Words (UI-SPEC 3).
 import { useT } from '../../i18n/t';
 import styles from './Review.module.css';
 

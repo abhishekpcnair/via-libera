@@ -1,4 +1,4 @@
-// Pure builders behind the Stats page (D-71, docs/stories/stats-and-back.md). No store, no DOM, no clock: days come
+// Pure builders behind the Stats page (D-72, docs/stories/stats-and-back.md). No store, no DOM, no clock: days come
 // in as strings, the day of a timestamp through a function. Every result is rounded for the screen.
 
 /** A snapshot of one day, kept under the settings key `statsDaily` (one entry a day, the latest SNAPSHOT_DAYS). */
@@ -60,14 +60,14 @@ export function errorsRange(mid: number, dist: number[]): { mid: number; lo: num
   return { mid: m, lo: Math.min(countQuantile(dist, 0.1), m), hi: Math.max(countQuantile(dist, 0.9), m) };
 }
 
-/** The shown pass count stays within 1 to 9 of 10: "10 of 10" reads as a certainty and "0 of 10" as hopeless (D-74).
+/** The shown pass count stays within 1 to 9 of 10: "10 of 10" reads as a certainty and "0 of 10" as hopeless (D-75).
  *  The screen says "9 or more" at the top and "1 or fewer" at the bottom. */
 export const PASS_MIN = 1;
 export const PASS_MAX = 9;
 const clampPass = (x: number) => Math.min(PASS_MAX, Math.max(PASS_MIN, x));
 
-/** The pass chance as "about n of 10 mocks", with its range; integers, 1 <= lo <= n <= hi <= 9 (D-74).
- *  `top` / `bottom` mark the clamped ends from the unclamped count: round(10 x pass) is 10 / 0 (D-75). */
+/** The pass chance as "about n of 10 mocks", with its range; integers, 1 <= lo <= n <= hi <= 9 (D-75).
+ *  `top` / `bottom` mark the clamped ends from the unclamped count: round(10 x pass) is 10 / 0 (D-76). */
 export function passOf10(pass: number, lo = pass, hi = pass): { n: number; lo: number; hi: number; top: boolean; bottom: boolean } {
   const raw = Math.round(10 * pass);
   const n = clampPass(raw);
@@ -233,5 +233,5 @@ export function calibration(
   };
 }
 
-/** Words that never show on the Stats page (D-71): model terms. */
+/** Words that never show on the Stats page (D-72): model terms. */
 export const STATS_BANNED = ['theta', 'irt', 'fsrs', 'posterior', 'logit', 'calibration', 'brier', 'model', 'algorithm', 'calibrazione', 'modello', 'algoritmo'];
