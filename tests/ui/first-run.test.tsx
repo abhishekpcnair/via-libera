@@ -15,6 +15,7 @@ const h = vi.hoisted(() => {
     setupDone: false,
     checkState: 'none',
     hintsSeen: false,
+    hintStep: 0,
   } as Record<string, unknown>;
   const listeners = new Set<() => void>();
   let ver = 0;
@@ -67,6 +68,12 @@ vi.mock('../../src/app/api', () => {
     getCheckResult: h.getCheckResult,
     requestPersistOnce: h.requestPersistOnce,
     figureSources: (n: number) => ({ src: `/content/fig/${n}.svg`, fallback: null }),
+    // the facade's U-08 helper: the index after each hint, hintsSeen with the last one
+    HINT_STEPS: 3,
+    saveHintStep: async (n: number) => {
+      await h.api.prefs.set(n >= 3 ? { hintStep: n, hintsSeen: true } : n === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: n });
+      return n;
+    },
   };
 });
 
@@ -592,7 +599,8 @@ describe('first-run hints', () => {
     expect(await screen.findByText(/The Progress tab shows how close you are to the exam/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
-    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintsSeen: true });
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintStep: 1 });
+    expect(h.api.prefs.set).toHaveBeenCalledWith({ hintStep: 3, hintsSeen: true });
   });
 
   it('shows nothing before the check or once seen', () => {

@@ -36,7 +36,12 @@ export function RouteSteps({ steps }: { steps: RouteStep[] }) {
               {s.reason && <p className={styles.reason}>{s.reason}</p>}
               {s.reasonHint}
               {s.size && <p className={styles.size}>{s.size}</p>}
-              {s.action && <div className={styles.action}>{s.action}</div>}
+              {/* data-step-action: the first-run hints move focus here after the last "Got it" */}
+              {s.action && (
+                <div className={styles.action} data-step-action="">
+                  {s.action}
+                </div>
+              )}
               {s.hint}
             </div>
           ) : (

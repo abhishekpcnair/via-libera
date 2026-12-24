@@ -35,6 +35,7 @@ const m = vi.hoisted(() => ({
   startMockReview: vi.fn(),
   getWordHelp: vi.fn(),
   setWordSaved: vi.fn(),
+  mockInProgress: vi.fn(),
 }));
 
 vi.mock('../../src/app/api', () => ({
@@ -67,6 +68,15 @@ vi.mock('../../src/app/api', () => ({
   startErrorReview: vi.fn(),
   getWordHelp: m.getWordHelp,
   setWordSaved: m.setWordSaved,
+  mockInProgress: m.mockInProgress,
+  HINT_STEPS: 3,
+  // the facade's U-08 helper over the mocked prefs: the object prefsGet returns is updated, as the real store is
+  saveHintStep: async (n: number) => {
+    const patch = n >= 3 ? { hintStep: n, hintsSeen: true } : n === 0 ? { hintStep: 0, hintsSeen: false } : { hintStep: n };
+    Object.assign(m.prefsGet() as object, patch);
+    await m.prefsSet(patch);
+    return n;
+  },
   wordUnits: (text: string) =>
     text.split(/(\s+)/).map((t) => ({ t, key: /\p{L}/u.test(t) ? t.toLowerCase() : null, mark: t === 'sempre' })),
 }));
@@ -161,6 +171,7 @@ beforeEach(() => {
   m.markBackupSaved.mockResolvedValue(undefined);
   m.keepGoalPlan.mockResolvedValue(undefined);
   m.figuresReady.mockResolvedValue(undefined);
+  m.mockInProgress.mockReturnValue(null);
   sessionStorage.clear();
   localStorage.clear();
   resetHintsForTest();
@@ -301,7 +312,63 @@ describe('Today', () => {
     expect(screen.getByText('The Progress tab shows how close you are to the exam.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull();
-    expect(m.prefsSet).toHaveBeenCalledWith({ hintsSeen: true });
+    expect(m.prefsSet).toHaveBeenCalledWith({ hintStep: 3, hintsSeen: true });
+  });
+
+  it('"Got it" moves focus to the next hint, then to the open stop\'s Start; the index is stored each time (U-08)', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 0 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(
+      <>
+        <Today />
+        <FirstRunHint at="progress" />
+      </>,
+    );
+    await flush();
+    const frame = () => act(async () => new Promise<void>((r) => requestAnimationFrame(() => r())));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(m.prefsSet).toHaveBeenCalledWith({ hintStep: 1 });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Start' }));
+  });
+
+  it('a stored hint index resumes the tour at the next hint after a reload (U-08)', async () => {
+    m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 1 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    expect(screen.queryByText('This is your next step. Do the steps in order.')).toBeNull();
+    expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
+  });
+
+  it('on a phone the third hint sits inline on Today, not under the tab, so it does not cover the heading', async () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width: 719px'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      m.prefsGet.mockReturnValue({ ...PREFS, hintsSeen: false, hintStep: 2 });
+      m.getToday.mockResolvedValue(todayView([step({})]));
+      render(
+        <>
+          <Today />
+          <div data-testid="tab">
+            <FirstRunHint at="progress" />
+          </div>
+        </>,
+      );
+      await flush();
+      expect(screen.getAllByText('The Progress tab shows how close you are to the exam.')).toHaveLength(1);
+      expect(within(screen.getByTestId('tab')).queryByRole('complementary')).toBeNull();
+      expect(screen.getByRole('main').contains(screen.getByRole('complementary', { name: 'Hint' }))).toBe(true);
+    } finally {
+      window.matchMedia = mm;
+    }
   });
 
   it('holds the hints while the check has not reached a Result, and says why the check comes first (D-47)', async () => {

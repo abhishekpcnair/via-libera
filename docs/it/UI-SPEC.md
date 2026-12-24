@@ -269,6 +269,10 @@ Tre suggerimenti in linea in Oggi, alla prima visita dopo il Risultato. Ognuno �
 
 Non ricompaiono più; "Show the hints again" si trova nell'Aiuto. Nessun avviso viene mostrato mentre un suggerimento è aperto.
 
+- **Passo salvato** (U-08): il numero di suggerimenti chiusi viene salvato dopo ogni "Ho capito" (`prefs.hintStep`), così dopo un ricaricamento o un riavvio si riprende dal suggerimento successivo; l'ultimo salva anche che sono stati visti.
+- **Focus**: "Ho capito" sposta il focus sul "Ho capito" del suggerimento successivo e, dopo il terzo, sul pulsante Inizia (o Continua) della tappa aperta; il focus non resta mai sulla pagina. Il suggerimento successivo viene prima portato in vista.
+- **Telefono** (sotto 720px): la barra in alto va a capo e un suggerimento sospeso sotto la scheda Progressi coprirebbe il titolo della pagina. Lì il suggerimento 3 sta in linea sotto il riepilogo delle tappe di Oggi, senza freccia, così "Oggi" resta leggibile.
+
 ## 9. Regole di scrittura
 
 - Parole semplici, frasi brevi, seconda persona. Niente codici, sigle, termini del modello, decimali o percentuali di "probabilità di superare l'esame".

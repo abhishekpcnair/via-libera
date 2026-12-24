@@ -370,6 +370,8 @@ export function Today() {
             {view.checkToday && <span className={styles.leadMore}>{t('daily.today.checkCounts')}</span>}
           </p>
         </div>
+        {/* on a phone the third hint sits here, in the flow, instead of floating over the heading */}
+        <FirstRunHint at="progress" place="page" />
         {startError && (
           <div ref={errorRef}>
             <ErrorCard

@@ -295,6 +295,10 @@ Three hints on Today, on the first visit after the Result (they wait while the o
 
 They never show again; "Show the hints again" is in Help. No notice is shown while a hint is open.
 
+- **Stored step** (U-08): the number of hints closed is stored after each "Got it" (`prefs.hintStep`), so a reload or a restart resumes at the next hint; the last one also stores that they were seen.
+- **Focus**: "Got it" moves focus to the next hint's "Got it", and after the third to the open stop's Start (or Continue) button; focus is never dropped on the page. The next hint is scrolled into view first.
+- **Phones** (under 720px): the top bar wraps, and a hint floating under the Progress tab would cover the page heading. There hint 3 sits inline under Today's step count, with no arrow, so "Today" stays readable.
+
 ## 9. Wording rules
 
 - Plain words, short sentences, second person. No codes, tags, model terms, decimals or percentages of "pass chance".
