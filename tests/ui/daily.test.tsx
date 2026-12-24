@@ -371,6 +371,25 @@ describe('Today', () => {
     }
   });
 
+  it('a mock in progress: a card with the time left and "Continue the mock"; the step\'s button is outlined (U-07)', async () => {
+    m.mockInProgress.mockReturnValue({ id: 'm1', remainingSec: 754, startedAt: 1 });
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    render(<Today />);
+    await flush();
+    const card = screen.getByTestId('mock-open');
+    expect(card.textContent).toContain('Mock in progress, time left 12:34');
+    fireEvent.click(within(card).getByRole('button', { name: 'Continue the mock' }));
+    expect(location.hash).toBe('#/mock');
+    expect(screen.getByRole('button', { name: 'Start' }).className).not.toMatch(/filled/);
+  });
+
+  it('after a mock done today: one quiet line about its mistakes', async () => {
+    m.getToday.mockResolvedValue(todayView([step({ id: 'mk', kind: 'mock', reason: 'mock', topic: null, size: 30, state: 'done' }), step({ id: 's2' })]));
+    render(<Today />);
+    await flush();
+    expect(screen.getByText('Mock done today. Its mistakes are saved in Mistakes for review.')).toBeTruthy();
+  });
+
   it('holds the hints while the check has not reached a Result, and says why the check comes first (D-47)', async () => {
     m.prefsGet.mockReturnValue({ ...PREFS, checkState: 'partial', hintsSeen: false });
     m.getToday.mockResolvedValue(todayView([step({ id: 'check', kind: 'check', reason: 'check', topic: null, size: 60, answered: 0 })]));
