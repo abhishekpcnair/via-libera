@@ -134,5 +134,14 @@ describe('M1 counts changes from timed mocks only (D-55)', () => {
     // reading part met (1), mock part not met (0.8): the untimed mock answers are not counted
     expect(m1.progress).toBeCloseTo(0.8, 6);
     expect(m1.state).not.toBe('done');
+    // ruling #24: the same rule as checks with numbers; the untimed mock answers are not in mockAnswers
+    const mc = Object.fromEntries(m1.checks.map((c) => [c.key, c]));
+    expect(Object.keys(mc)).toEqual(['trapAnswers', 'trapRate', 'mockAnswers', 'mockChanges']);
+    expect(mc.mockAnswers!.have).toBe(0);
+    expect(mc.mockAnswers!.ok).toBe(false);
+    const m5 = (await m.api.getProgress()).stops.find((x) => x.id === 'M5')!;
+    expect(m5.checks.map((c) => c.key)).toEqual(['bookGood', 'bookDays', 'bookFresh', 'bookWorst', 'bookExpected', 'bookExpectedHi']);
+    // three old mocks with no errors on three days, rows without `fresh`: fresh by D-56
+    expect(m5.checks.slice(0, 4).map((c) => [c.have, c.ok])).toEqual([[3, true], [3, true], [3, true], [0, true]]);
   });
 });

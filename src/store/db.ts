@@ -52,7 +52,7 @@ export interface TestRow {
   aided?: boolean;
   order?: number;
   /** Mocks from v0.6.0 (D-56): at least 70% of its statements were not answered in the 14 days before it. A row
-   *  without it counts as fresh. Nothing reads it for booking yet. */
+   *  without it counts as fresh. "Book the exam" needs the last 3 counted mocks fresh (ruling #9). */
   fresh?: boolean;
   /** Mocks from v0.6.0 (D-56): the `chapter:subtopic` keys of its wrong and blank statements, each once. */
   missedSubs?: string[];

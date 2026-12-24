@@ -11,7 +11,7 @@
 //   near the bar: strong learner, 45 minutes (engine ≥ port, DEF-14; "Book the exam")
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
-  applyEvent, bookTheExam, bookingMocks, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
+  applyEvent, repeatedRules, BOOK_RULE, BOOK_RULE_D05, bookTheExam, bookingMocks, FRESH_SHARE, type BookRule, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
   planGoal, retentionGap, seededRng, dayOf, DAY_MS, FRESH_DAYS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
@@ -262,7 +262,10 @@ export interface RunResult {
   /** daily targets: study days, and days on which the offered target was met */
   targets?: { days: number; met: number };
   /** first day "Book the exam" was shown, with the learner's true pass chance then and one simulated mock */
-  book?: { day: number; E: number; hi: number; truePass: number; mockErrors: number };
+  book?: BookShown;
+  /** the same under the booking rule before ruling #9 (D-05) and with its condition (c) (no rule missed in 2 of the
+   *  last 5 mocks), for the false-ready comparison (report only) */
+  bookBy?: Partial<Record<BookVariant, BookShown>>;
   modes?: Record<string, number>;
   chapters?: number[];
   /** per mock taken: the share of its statements not answered in the FRESH_DAYS before it (D-56, report only) */
@@ -271,6 +274,18 @@ export interface RunResult {
   errReview?: { sessions: number; items: number };
   debug?: { st: EngineState; truth: Truth };
 }
+
+export interface BookShown {
+  day: number;
+  E: number;
+  hi: number;
+  truePass: number;
+  mockErrors: number;
+}
+/** The booking rules the simulator reads side by side (ruling #9): the shipped one, D-05 before it, and the shipped
+ *  one with condition (c). */
+export type BookVariant = 'now' | 'd05' | 'repeat';
+export const BOOK_VARIANTS: Record<BookVariant, BookRule> = { now: BOOK_RULE, d05: BOOK_RULE_D05, repeat: { ...BOOK_RULE, repeat: true } };
 
 const T0 = Date.UTC(2027, 0, 4, 17, 0, 0);
 const CLOCK_TZ = { tzOffsetMin: 0 };
@@ -366,6 +381,8 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
   let lastOk: 0 | 1 = 0;
   /** subtopics missed in each mock so far (TestRow.missedSubs, D-56) */
   const mockMissed: string[][] = [];
+  /** what the app stores on each mock's TestRow (D-56): fresh and missedSubs, by the mock's session id */
+  const mockRow: Record<string, { fresh: boolean; missedSubs?: string[] }> = {};
   /** The error review after a mock or a practice block with errors (D-57). With TUNE.errSiblings off the app re-asks
    *  the missed statements of a mock (startMockReview) and nothing follows a practice block. */
   const review = (wrong: string[], afterMock: boolean, sid: string): void => {
@@ -429,14 +446,22 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       // the plan comes from the facade (engine.plan), the same call the store makes, so the gates test the shipped path
       const plan = ro.randomPlan
         ? { blocks: [{ mode: 'w', items: Array.from({ length: 40 }, () => eb.qid[Math.floor(rng() * eb.n)]!), exam: undefined }] }
-        : eng.plan(st, { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2 }, { now: t, tzOffsetMin: 0 });
+        : eng.plan(
+            st,
+            // ruling #7: the rules missed in 2 of the last 5 mocks, as the app passes them (the learner never revises a
+            // chapter here, so their block is never held)
+            { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2, repeatSubs: repeatedRules(mockMissed) },
+            { now: t, tzOffsetMin: 0 },
+          );
       let any = false;
       for (const b of plan.blocks) {
         if (usedMs >= budgetMs) break;
         if (b.exam && budgetMs - usedMs < 20 * 60000) continue;
         if (b.exam) {
-          const cut = t - FRESH_DAYS * DAY_MS;
-          (res.fresh = res.fresh || []).push(b.items.filter((q) => !((st.items.get(q)?.last ?? -Infinity) >= cut)).length / b.items.length);
+          const cut = t - FRESH_DAYS * DAY_MS,
+            share = b.items.filter((q) => !((st.items.get(q)?.last ?? -Infinity) >= cut)).length / b.items.length;
+          (res.fresh = res.fresh || []).push(share);
+          mockRow['mock' + d] = { fresh: share >= FRESH_SHARE };
         }
         const wrong: string[] = [];
         for (const q of b.items) {
@@ -448,6 +473,7 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
         if (ro.randomPlan) continue;
         if (b.exam) {
           mockMissed.push([...new Set(wrong.map((q) => eb.key[eb.idx.get(q)!]!))]);
+          if (mockRow['mock' + d]) mockRow['mock' + d]!.missedSubs = mockMissed[mockMissed.length - 1];
           review(wrong, true, 'mock' + d);
         } else if ((b.mode === 'w' || b.mode === 'f') && TUNE.errPractice) review(wrong, false, sid);
       }
@@ -470,15 +496,20 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       res.trace.trueE.push(truth.trueE(end));
       res.trace.cumMin.push(cum);
     }
-    if (ro.book && !res.book) {
-      // the app's M5 rule (D-55): the same booking list, abandoned mocks left out (the simulator never abandons one)
-      const mocks = bookingMocks(Object.values(st.mocks));
-      // cheap test first: the mock rule; then E and its range
-      if (bookTheExam({ mid: 0, hi: 0 }, mocks)) {
-        const E = expected(eb, st, { now: end }, seededRng(seed + 77 + d));
-        if (bookTheExam(E, mocks))
-          res.book = { day: d + 1, E: E.mid, hi: E.hi, truePass: truePass(truth.chapterPWrong(end), eb.quota), mockErrors: truth.mocks(end, seededRng(seed * 17 + d), 1)[0]! };
+    if (ro.book && (!res.bookBy || Object.keys(res.bookBy).length < 3)) {
+      // the app's M5 rule (D-55): the same booking list, abandoned mocks left out (the simulator never abandons one),
+      // with the fresh and missedSubs the app stores on each TestRow (ruling #9)
+      const mocks = bookingMocks(Object.entries(st.mocks).map(([sid, m]) => ({ ...m, ...mockRow[sid] })));
+      const by = (res.bookBy = res.bookBy || {});
+      let E: ReturnType<typeof expected> | null = null;
+      for (const v of ['now', 'd05', 'repeat'] as BookVariant[]) {
+        // cheap test first: the mock rule; then E and its range (one E per day, the same for every rule)
+        if (by[v] || !bookTheExam({ mid: 0, hi: 0 }, mocks, undefined, BOOK_VARIANTS[v])) continue;
+        E = E || expected(eb, st, { now: end }, seededRng(seed + 77 + d));
+        if (bookTheExam(E, mocks, undefined, BOOK_VARIANTS[v]))
+          by[v] = { day: d + 1, E: E.mid, hi: E.hi, truePass: truePass(truth.chapterPWrong(end), eb.quota), mockErrors: truth.mocks(end, seededRng(seed * 17 + d), 1)[0]! };
       }
+      if (by.now) res.book = by.now;
     }
     if (ro.probeDays?.includes(d + 1)) {
       const clock = { now: end, tzOffsetMin: 0 },
@@ -729,6 +760,7 @@ export interface JobOut {
   probes?: RunResult['probes'];
   trace?: RunResult['trace'];
   book?: RunResult['book'] | null;
+  bookBy?: RunResult['bookBy'];
 }
 export function runJob(w: World, job: Job): JobOut {
   if (job.kind === 'cohort') {
@@ -746,7 +778,7 @@ export function runJob(w: World, job: Job): JobOut {
     };
   }
   const r = runEngine(w, job.seed, job.pid, { days: BOOK_DAYS, book: true, noChecks: true, noLegacy: true });
-  return { job, book: r.book ?? null };
+  return { job, book: r.book ?? null, bookBy: r.bookBy ?? {} };
 }
 
 /** Jobs of a full gate run. n learners per persona of each set. */
@@ -1078,7 +1110,17 @@ export interface GateReport extends SetStats {
   stressMs?: Record<string, number>;
   /** reliability plot of P(correct) on the gate personas (from answer 61, as the ECE) */
   reliability: ReliabilityBin[];
-  book?: { learners: number; shown: number; truePass: number; mockPass: number; days: number };
+  book?: BookStats;
+  /** the same per booking rule (ruling #9, report only), with the false-ready share: shown with a true pass chance
+   *  below LIMITS.bookPass */
+  bookBy?: Record<BookVariant, BookStats & { falseReady: number }>;
+}
+export interface BookStats {
+  learners: number;
+  shown: number;
+  truePass: number;
+  mockPass: number;
+  days: number;
 }
 const ci = (xs: number[]): [number, number, number] => {
   const m = mean(xs),
@@ -1127,7 +1169,7 @@ function setStats(rows: CohortRow[]): SetStats {
     bias: Object.fromEntries([10, 20, 30].map((d) => [d, mean(cps.filter((c) => c.day === d).map((c) => c.E - c.trueE))])),
   };
 }
-export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: (RunResult['book'] | null)[] } = {}): GateReport {
+export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: (RunResult['book'] | null)[]; bookBy?: RunResult['bookBy'][] } = {}): GateReport {
   const gate = rows.filter((r) => GATE_PERSONAS.includes(r.pid)),
     of = (ps: PersonaId[]) => rows.filter((r) => ps.includes(r.pid)),
     per = GATE_PERSONAS.filter((pid) => gate.some((r) => r.pid === pid)).map((pid) => personaRow(pid, gate.filter((r) => r.pid === pid)));
@@ -1166,6 +1208,22 @@ export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: 
       learners: extra.book.length, shown: shown.length, truePass: mean(shown.map((b) => b.truePass)),
       mockPass: shown.filter((b) => b.mockErrors <= 3).length / Math.max(1, shown.length), days: mean(shown.map((b) => b.day)),
     };
+  }
+  if (extra.bookBy && extra.bookBy.length) {
+    const all = extra.bookBy;
+    rep.bookBy = Object.fromEntries(
+      (Object.keys(BOOK_VARIANTS) as BookVariant[]).map((v) => {
+        const shown = all.map((x) => x?.[v]).filter((b): b is BookShown => !!b);
+        return [
+          v,
+          {
+            learners: all.length, shown: shown.length, truePass: mean(shown.map((b) => b.truePass)),
+            mockPass: shown.filter((b) => b.mockErrors <= 3).length / Math.max(1, shown.length), days: mean(shown.map((b) => b.day)),
+            falseReady: shown.filter((b) => b.truePass < LIMITS.bookPass).length / Math.max(1, shown.length),
+          },
+        ];
+      }),
+    ) as GateReport['bookBy'];
   }
   return rep;
 }
@@ -1238,6 +1296,13 @@ export function formatReport(r: GateReport): string {
     row('Goal set: reachable dates shown "not reachable"', `${g.falseAlarms} of ${g.reachable}`, 'reported', true);
   }
   if (r.book) row('"Book the exam": true pass chance when shown', `${f(r.book.truePass)} (one mock passed: ${f(r.book.mockPass * 100, 0)}%; shown to ${r.book.shown} of ${r.book.learners}, day ${f(r.book.days, 1)})`, '≥ 0.85', r.book.shown > 0 && r.book.truePass >= LIMITS.bookPass);
+  if (r.bookBy) {
+    const b = r.bookBy,
+      one = (x: BookStats & { falseReady: number }) => `shown to ${x.shown} of ${x.learners}, day ${f(x.days, 1)}, true pass ${f(x.truePass)}, false ready ${f(x.falseReady * 100, 1)}%`;
+    row('"Book the exam" by rule (report only): D-05 before ruling #9', one(b.d05), 'reported', true);
+    row('"Book the exam" by rule (report only): ruling #9 (shipped)', one(b.now), 'reported', true);
+    row('"Book the exam" by rule (report only): ruling #9 with condition (c), no rule missed in 2 of the last 5', one(b.repeat), 'reported', true);
+  }
   if (r.stressMs) row(`${STRESS_N} answers: ms per call, measured alone`, Object.entries(r.stressMs).map(([k, v]) => `${k} ${f(v, 0)}`).join(', '), `< ${STRESS_LIMIT_MS}`, Object.values(r.stressMs).every((v) => v < STRESS_LIMIT_MS));
   L.push('');
   L.push(`Engine wins per learner: ${f(r.winShare * 100, 0)}%. Cohort goal cases ${r.goal.cases}, truly unreachable ${r.goal.trulyUnreachable}, flagged ${r.goal.flagged}.`);

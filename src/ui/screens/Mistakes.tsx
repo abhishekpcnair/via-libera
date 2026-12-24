@@ -70,6 +70,12 @@ function Row({ row, onEnlarge }: { row: MistakeRow; onEnlarge: (src: string) => 
           )}
         </div>
         <p className={styles.meta}>
+          {/* the rule, not only the chapter (ruling #8): the group heading already names the chapter */}
+          {row.item.sub && (
+            <span>
+              {t('review.mistakes.rule')} <span lang="it">{row.item.sub}</span>
+            </span>
+          )}
           <span>{t('review.mistakes.last', { date: fmtDate(row.lastTs) })}</span>
           {row.isNew ? (
             <span className={styles.tag}>{t('review.mistakes.newTag')}</span>

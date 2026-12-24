@@ -902,6 +902,54 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: the `v0.6.2` run's `update-proof` job is green; `wave-5-po.md` has its evidence.
 - **Why**: fix forward (D-54); the smallest change that lets the designed job run.
 
+## v0.9 engine backlog (24/12/2026)
+
+### D-62 Booking additions and mocks per day (ruling #9, #10; amends D-05)
+- **Issue**: D-05's "Book the exam" counts any 3 good mocks, also warm ones (statements seen in the last 14 days) and a run that hides a very bad mock just before it. A learner can also sit mock after mock on one day until three pass. D-56 stores `fresh` and `missedSubs` on each mock and left their use to the SME's own entry.
+- **Views**: SME (D-05 owner): fresh mocks, none of the last 5 above 5 errors, and later "no rule missed in 2 of the last 5". PO: the repeated-rule part stays advice on M5 until the simulator shows the 85% gate still holds. Tester: a power curve and a false-ready rate for the old and the new rule. BE: one rule, called by the app's M5 and the simulator (D-55).
+- **Decision**:
+  - **"Book the exam"** (`goals.bookTheExam`, `BOOK_RULE`): D-05 as before (E ≤ 1.8, top of the range ≤ 3.0, the last 3 full mocks on 3 different days with 2 errors or fewer), and:
+    - each of those 3 mocks is fresh (`TestRow.fresh`; a row without the field counts as fresh, D-56);
+    - none of the last 5 full mocks has more than 5 errors (`BOOK_MAX_ERRORS`).
+  - **Condition (c)**, no rule missed in 2 of the last 5 mocks (`goals.repeatedRules`): advice on Progress when "Book the exam" is the current stop ("Advice before you book: you missed these rules in 2 of your last 5 mocks: …", rule names in Italian), never a condition. `BOOK_RULE.repeat` stays off until a later entry, after the simulator shows the gate row holds with it (the run below reports it).
+  - **Mocks per day** (`MOCKS_PER_DAY` = 2, `goals.countedPerDay`): a third mock on one day is scored, charted and debriefed, but it does not count toward M4 or M5. The Debrief says so: "This was your third mock today. It is scored, but only the first 2 mocks of a day count toward “Mock-ready” and “Book the exam”." / "Era la terza simulazione di oggi. …". The "an hour apart" and stage gaps of the ruling's mock-gap row amend D-20 and are not in this entry.
+  - **Simulator**: each simulated mock carries the `fresh` and `missedSubs` the app would store; the book set reads all three rules (D-05 before, this rule, this rule with (c)) on the same learners and reports, per rule, shown, day, true pass chance and the false-ready share (shown with a true pass chance below 0.85). Report-only rows; the blocking row is still the D-05 gate (true pass ≥ 0.85) on the shipped rule.
+  - **Tests**: the D-55 parity test with fresh, missing and stale rows and missed subtopics (4,000 random histories); unit tests for each new part, and a power curve (5 mocks, P(wrong) per statement 0.01 to 0.15): the chance to pass the mock condition falls with the error rate under both rules, and the new rule never passes where D-05 fails.
+  - **Copy**: "Next: 3 mocks in a row, on 3 different days, with 2 errors or fewer, and none of your last 5 above 5 errors." (EN, IT). The SME confirms the wording.
+- **Why**: a warm mock overstates readiness, and one very bad recent mock is a warning that 3 good ones do not erase. The SME owns D-05; the PO keeps the unmeasured part as advice.
+- **Acceptance**: provisional until the SME accepts the rule and its wording and the Tester accepts the gate numbers below (D-63).
+
+### D-63 v0.9 engine backlog: rules step, rule names, milestone checks, weekday dates, mixed blocks (ruling #7, #8, #24, #25, #29; amends D-32, D-33)
+- **Issue**: the ruling's v0.9 engine items. A rule missed in mock after mock never gets its own work; the Debrief and Mistakes name only chapters; Progress shows a stop without its numbers; suggested exam dates fall on weekends; a block asks one subtopic after the other.
+- **Views**: BE and FE (one pass, one branch), SME (subtopic labels, pedagogy of the rules step), Tester (gate re-run), PO (ruling).
+- **Decision**:
+  - **#7 Rules missed in 2 of the last 5 mocks** (`goals.repeatedRules` over `TestRow.missedSubs` of the counted mocks):
+    - The plan gets a `rules` step (D-33, "Rules for this topic", the chapter of the most repeated rule, when it has rule notes), then one block of at most 10 new statements from at most 3 of those rules (`select.ts` block `repeat`, mode `'w'`, round-robin over the rules, both answers when the rules have them, never answered in the last 3 days, no figure twice).
+    - New reason code `repeat` joins D-32's closed list: "Rules you missed in 2 of your last 5 mocks, on new questions." / "Regole sbagliate in 2 delle ultime 5 simulazioni, con domande nuove."
+    - New items of those rules are worth ×1.5 in every block (`TUNE.repeatBoost`).
+    - Exempt from `dedupeTopics`; a repeated-rules block done today is not planned twice. The plan is rebuilt after a handed-in mock that changes the repeated rules, so the steps come after that mock.
+    - Revision "Done" stores the day per chapter (settings key `revised`): it ticks today's rules step, and for the next 3 days neither the step nor the block of that chapter is planned (the ×1.5 stays).
+    - `TUNE.repeatRules` turns it off (simulator and tests). The simulator passes the same rules to the plan; its learner never revises, so the block is never held there.
+  - **#8 Rule names**: `StatementView.sub` is the bank's Italian subtopic label. The Debrief shows it on each wrong row ("Rule: …", lang `it`; "Topic: …" when the bank has none) and a line with up to 3 rules behind the errors; Mistakes rows show "Rule: …" (the group heading already names the chapter). The SME cleans up the Italian labels; English translations follow, until then the Italian label is shown in both languages.
+  - **#24 Milestone checks**: each milestone returns `checks[]` {key, have, need, ok, atMost}, computed with the rule it explains (M5 from `goals.bookFacts`, the same list as `bookTheExam`). Progress shows them under the current stop with a bar (`role="progressbar"`, `aria-valuenow`) and a tick or a cross plus "done" / "not yet" for screen readers. No percent sign (the no-pass-% rule). `src/model/road.ts` is marked legacy.
+  - **#25 Weekdays**: the no-date window and `moveTo` move a Saturday or Sunday on to the Monday (`goals.nextWeekday`, UTC days). Only later, so a date that fits still fits; property-tested. The SME confirms whether Saturday sessions exist; until then Saturday counts as weekend.
+  - **#29 Mixed order**: the items of a practice block are shuffled across its subtopics, from the plan seed, so the selection and the later blocks are unchanged (`TUNE.mixBlock`). The daily Mixed block (D-32 entry, sim gate) is not in this entry.
+  - **`ENGINE_VERSION`** is `v0.9.0`, so the plan is rebuilt on update day (D-21).
+  - **Gates**: no gate row or `LIMITS` value changes. #7, #9, #25 and #29 can move gate numbers, so the release gate set is re-run on the tuning bases 1000 and 5000 and on held-out base **9,000,000**, named here before the run and never run before (6 gate personas × 50 learners, all sets, 30 days; goal and book sets 30 per persona). If a blocking row fails, the part that moves it is found by a run per commit and held behind its flag, as in D-58, and a new held-out base is named.
+- **Results** (all six items on, D-62 included; 50 learners per persona, all sets, 30 days; goal and book sets 30 per persona; `docs/test-reports/v0.9-engine-backlog.md`):
+
+  | Base | True E engine vs port | ECE | E MAE d10-30 | "Not reachable" precision / recall | Clear shown "not reachable" / with finite hours | Tight share | Book: true pass (shown) | Blocking rows |
+  |---|---|---|---|---|---|---|---|---|
+  | 1000 | 4.920 vs 5.290 | 0.0139 | 0.531 | 0.750 / 0.704 | 0.757 / 0.961 | 0.419 | 0.971 (41 of 90) | all pass |
+  | 5000 | 4.816 vs 5.178 | 0.0143 | 0.503 | 0.748 / 0.741 | 0.781 / 0.962 | 0.388 | 0.969 (35 of 90) | all pass |
+  | 9,000,000 (held out, run once) | 4.945 vs 5.307 | 0.0149 | 0.512 | 0.746 / 0.715 | 0.758 / 0.959 | 0.415 | 0.977 (37 of 90) | all pass |
+
+  - Nothing is held. Two blocking rows sit close to their limits on bases 1000 and 9,000,000: recall of "not reachable" (0.704 and 0.715, limit 0.7) and clear cases shown "not reachable" (0.757 and 0.758, limit 0.75). D-58 had 0.727 / 0.737 and 0.774 / 0.789. The Tester decides whether that margin needs a look before the RC.
+  - Booking by rule (D-62, report only), D-05 before / ruling #9 / ruling #9 with (c): shown to 42 / 41 / 41 (base 1000), 39 / 35 / 35 (5000), 37 / 37 / 37 (9,000,000) of 90; mean day 35.6 / 39.9 / 40.1, 34.4 / 36.9 / 37.2, 32.7 / 37.7 / 37.8; true pass 0.964 / 0.971 / 0.971, 0.963 / 0.969 / 0.969, 0.970 / 0.977 / 0.977; false ready 0% under all three rules on all three bases. Condition (c) keeps the 0.85 row on these bases, and changes no learner's booking except a later day; a later entry can turn it on (D-62).
+  - Report only: within-learner AUC 0.674 / 0.675 / 0.674 (running accuracy 0.537 / 0.536 / 0.537), calibration slope 1.214 / 1.214 / 1.235, `eceFirst` 0.0091 / 0.0081 / 0.0103; mock freshness 0.76 (strong) to 0.90 per persona; the 20,000-answer timing row 78 to 366 ms with other jobs on the machine.
+- **Why**: these are the ruling's v0.9 engine rows. Each is small, and each is behind a flag or a test, so one that moves a gate can be held without the others.
+- **Acceptance**: provisional until the Tester accepts the gate numbers and the SME accepts the rules step, the rule labels and the weekday rule.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

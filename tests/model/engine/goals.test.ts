@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
+  BOOK_RULE, BOOK_RULE_D05, bookFacts, bookingMocks, bookMocksOk, bookTheExam, type BookingMock, repeatedRules,
+  dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, planGoal, seededRng, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
@@ -38,10 +39,40 @@ describe('goals: learning curve and hours', () => {
   });
 });
 
+describe('goals: suggested dates on weekdays (ruling #25)', () => {
+  it('nextWeekday moves Saturday and Sunday on to Monday and keeps a weekday', () => {
+    expect(nextWeekday('2027-01-29')).toBe('2027-01-29'); // Friday
+    expect(nextWeekday('2027-01-30')).toBe('2027-02-01'); // Saturday
+    expect(nextWeekday('2027-01-31')).toBe('2027-02-01'); // Sunday
+    expect(nextWeekday('2027-02-01')).toBe('2027-02-01'); // Monday
+  });
+  it('property: the no-date window and moveTo are weekdays, and moveTo is on track and at least a week later', () => {
+    const r = seededRng(25);
+    const dow = (d: string) => new Date(d + 'T00:00:00Z').getUTCDay();
+    for (let k = 0; k < 2000; k++) {
+      const today = new Date(Date.UTC(2027, 0, 1 + Math.floor(r() * 365))).toISOString().slice(0, 10),
+        eff = 5 + Math.floor(r() * 115),
+        hi = r() * 80,
+        h = H(hi / 3, hi / 2, hi),
+        w = planGoal({ today, minutes: eff, effective: eff, hours: h });
+      if (w.kind !== 'noDate') throw new Error('no-date');
+      expect([0, 6]).not.toContain(dow(w.lo));
+      expect([0, 6]).not.toContain(dow(w.hi));
+      const left = 1 + Math.floor(r() * 60),
+        date = new Date(Date.parse(today) + left * 86400000).toISOString().slice(0, 10),
+        g = planGoal({ today, examDate: date, minutes: eff, effective: eff, hours: h });
+      if (g.kind !== 'unreachable') continue;
+      expect([0, 6]).not.toContain(dow(g.moveTo));
+      expect(Date.parse(g.moveTo) - Date.parse(date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
+      expect(planGoal({ today, examDate: g.moveTo, minutes: eff, effective: eff, hours: h }).kind).toBe('onTrack');
+    }
+  });
+});
+
 describe('goals: plan status', () => {
   it('no date: a ready range that ends on the first day the on-track test passes (D-50)', () => {
     // near: 10 hours at 30 minutes is 20 days, inside the plain zone of the margin
-    expect(planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 8, 10) })).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-01-30' });
+    expect(planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 8, 10) })).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-02-01' });
     // far: 20 hours at 30 minutes is 40 plain days, but with the far margin the first date that fits is day 120
     const g = planGoal({ today: '2027-01-10', minutes: 30, effective: 30, hours: H(5, 10, 20) });
     expect(g).toEqual({ kind: 'noDate', lo: '2027-01-20', hi: '2027-05-10' });
@@ -230,5 +261,79 @@ describe('goals: effective minutes and daily target', () => {
       const met = act.filter((m) => m >= t - 0.5).length / act.length;
       expect(met).toBeGreaterThanOrEqual(0.7);
     }
+  });
+});
+
+describe('booking additions (ruling #9, amends D-05)', () => {
+  const E = { mid: 1.2, hi: 2.5 };
+  const m = (day: string, errors: number, extra: Partial<BookingMock> = {}): BookingMock => ({ day, n: 30, errors, ...extra });
+  it('the last 3 counted mocks must be fresh; a row without the field counts as fresh', () => {
+    const ok = [m('2027-03-01', 1), m('2027-03-02', 2), m('2027-03-03', 0)];
+    expect(bookTheExam(E, ok)).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 1), m('2027-03-02', 2, { fresh: false }), m('2027-03-03', 0)])).toBe(false);
+    expect(bookTheExam(E, [m('2027-03-01', 1, { fresh: true }), m('2027-03-02', 2, { fresh: true }), m('2027-03-03', 0, { fresh: true })])).toBe(true);
+    // a stale mock before the last 3 does not matter
+    expect(bookTheExam(E, [m('2027-02-27', 1, { fresh: false }), ...ok])).toBe(true);
+    // the D-05 rule before ruling #9 ignores freshness
+    expect(bookTheExam(E, [m('2027-03-01', 1), m('2027-03-02', 2, { fresh: false }), m('2027-03-03', 0)], undefined, BOOK_RULE_D05)).toBe(true);
+  });
+  it('none of the last 5 full mocks above 5 errors', () => {
+    const tail = [m('2027-03-03', 1), m('2027-03-04', 2), m('2027-03-05', 0)];
+    expect(bookTheExam(E, [m('2027-03-01', 5), m('2027-03-02', 4), ...tail])).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 6), m('2027-03-02', 4), ...tail])).toBe(false);
+    // the sixth mock back is out of the window
+    expect(bookTheExam(E, [m('2027-02-28', 12), m('2027-03-01', 5), m('2027-03-02', 4), ...tail])).toBe(true);
+    expect(bookTheExam(E, [m('2027-03-01', 6), m('2027-03-02', 4), ...tail], undefined, BOOK_RULE_D05)).toBe(true);
+    expect(bookFacts([m('2027-03-01', 6), m('2027-03-02', 4), ...tail]).worst5).toBe(6);
+  });
+  it('a rule missed in 2 of the last 5 is advice only: bookTheExam ignores it unless the rule says so', () => {
+    expect(BOOK_RULE.repeat).toBe(false);
+    const mocks = [m('2027-03-01', 1, { missedSubs: ['3:1'] }), m('2027-03-02', 2, { missedSubs: ['3:1', '4:0'] }), m('2027-03-03', 0, { missedSubs: [] })];
+    expect(bookFacts(mocks).repeated).toEqual(['3:1']);
+    expect(bookTheExam(E, mocks)).toBe(true);
+    expect(bookTheExam(E, mocks, undefined, { ...BOOK_RULE, repeat: true })).toBe(false);
+  });
+  it('repeatedRules: 2 of the last 5 that store the field, most often first, each once', () => {
+    expect(repeatedRules([['a'], ['a', 'b'], undefined, ['b', 'b'], ['c']])).toEqual(['b', 'a']);
+    expect(repeatedRules([['a'], ['x'], ['x'], ['y'], ['z'], ['w']])).toEqual(['x']);
+    expect(repeatedRules([['a'], ['b'], ['c'], ['d'], ['e'], ['a']])).toEqual([]);
+    expect(repeatedRules([])).toEqual([]);
+  });
+  it('bookingMocks keeps fresh and missedSubs and drops a third mock on one day', () => {
+    const l = bookingMocks([m('2027-03-01', 1, { fresh: false, missedSubs: ['1:0'] }), m('2027-03-01', 2), m('2027-03-01', 0), { ...m('2027-03-02', 9), abandoned: true }]);
+    expect(l).toEqual([m('2027-03-01', 1, { fresh: false, missedSubs: ['1:0'] }), m('2027-03-01', 2)]);
+  });
+  it('power curve: the chance to pass the mock condition falls with the per-statement error rate, and the new rule is never looser than D-05', () => {
+    const r = seededRng(9),
+      rates = [0.01, 0.02, 0.033, 0.05, 0.067, 0.1, 0.15],
+      curve: { p: number; d05: number; now: number }[] = [];
+    for (const p of rates) {
+      let a = 0,
+        b = 0;
+      const N = 3000;
+      for (let k = 0; k < N; k++) {
+        // 5 mocks on 5 days; one in 20 not fresh
+        const mocks = Array.from({ length: 5 }, (_, d) => {
+          let e = 0;
+          for (let j = 0; j < 30; j++) if (r() < p) e++;
+          return m(`2027-03-0${d + 1}`, e, { fresh: r() >= 0.05 });
+        });
+        const f = bookFacts(mocks),
+          old = bookMocksOk(f, BOOK_RULE_D05),
+          now = bookMocksOk(f, BOOK_RULE);
+        if (now) expect(old).toBe(true);
+        a += old ? 1 : 0;
+        b += now ? 1 : 0;
+      }
+      curve.push({ p, d05: a / N, now: b / N });
+    }
+    console.log('booking power curve (P(wrong) per statement: D-05, ruling #9):', curve.map((c) => `${c.p} ${c.d05.toFixed(3)} ${c.now.toFixed(3)}`).join(' | '));
+    for (let k = 1; k < curve.length; k++) {
+      expect(curve[k]!.d05).toBeLessThanOrEqual(curve[k - 1]!.d05 + 0.02);
+      expect(curve[k]!.now).toBeLessThanOrEqual(curve[k - 1]!.now + 0.02);
+    }
+    // a learner at the bar (1 error a mock on average) still gets through most of the time; a weak one almost never
+    expect(curve[2]!.now).toBeGreaterThan(0.5);
+    expect(curve[curve.length - 1]!.now).toBeLessThan(0.02);
   });
 });

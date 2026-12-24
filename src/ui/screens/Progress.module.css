@@ -95,6 +95,51 @@
   color: var(--ink-2);
 }
 
+/* the current stop's conditions (ruling #24): a bar, then one line each with a tick or a cross */
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.stopTrack {
+  height: 6px;
+}
+
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-meta);
+}
+
+.checkList li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.checkIcon {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+}
+
+.checkOk .checkIcon {
+  color: var(--ink);
+}
+
+.checkTodo {
+  color: var(--ink-2);
+}
+
+.advice {
+  font-size: var(--fs-meta);
+}
+
 /* short layout: the road is horizontal, at least 96px high, and grows with long names or large text */
 @media (max-height: 700px) and (min-width: 720px) {
   .road {

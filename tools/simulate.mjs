@@ -242,7 +242,7 @@ if (process.env.SIM_WORKER === '1') {
     const jobs = S.gateJobs({ n: N, base: BASE, goalN: GOAL_N, bookN: BOOK_N, sets: SETS });
     const outs = await runPool(jobs, Object.keys(OPTS).length ? { ...E.DEFAULT_OPTS, ...OPTS } : undefined);
     const rows = outs.filter((o) => o.row).map((o) => o.row);
-    const report = S.summarize(rows, { goal: outs.flatMap((o) => o.goal || []), book: outs.filter((o) => o.job.kind === 'book').map((o) => o.book) });
+    const report = S.summarize(rows, { goal: outs.flatMap((o) => o.goal || []), book: outs.filter((o) => o.job.kind === 'book').map((o) => o.book), bookBy: outs.filter((o) => o.job.kind === 'book').map((o) => o.bookBy) });
     // timed here, after the learners are done, so nothing else competes for the cores
     await new Promise((res) => setTimeout(res, 2000));
     const eng = world().engine;
