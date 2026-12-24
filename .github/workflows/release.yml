@@ -492,7 +492,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
@@ -511,11 +511,27 @@ jobs:
       - name: SPA fallback
         run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
+      # DEF-56: one artifact name per attempt, so a re-run never finds two artifacts of the same name, and one retry
+      # after a pause when deploy-pages does not find the artifact it was just given (a lookup race, v0.6.2 attempt 1)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Wait before the second try (DEF-56)
+        if: steps.deploy.outcome == 'failure'
+        run: |
+          echo "::warning::deploy-pages failed on the first try; trying once more in 30 s (DEF-56)"
+          sleep 30
+      - id: deploy-again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   # W4b: the published previous release takes this one through its real endpoint (releases/latest).
   update-proof:

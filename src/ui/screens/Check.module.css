@@ -36,12 +36,6 @@
   margin-top: var(--s-2);
 }
 
-.preparing {
-  margin: 0;
-  font-size: var(--fs-meta);
-  color: var(--ink-2);
-}
-
 /* "Change my last answer" in use: which statement is being changed */
 .changing {
   font-size: var(--fs-meta);

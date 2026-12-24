@@ -13,6 +13,8 @@ export interface StatementProps {
   onEnlarge?: (src: string) => void;
   /** Called once when the figure cannot be shown (the check asks for a replacement statement). */
   onFigureError?: () => void;
+  /** Called when the figure has loaded (the check holds the answers until the learner can see it). */
+  onFigureLoad?: () => void;
   /** Review lists: statement at body size, figure as a small thumbnail on the left. */
   compact?: boolean;
   /** Practice after the answer: the same text cut into words, trap words marked, each word opens its help. */
@@ -26,7 +28,7 @@ export interface StatementProps {
 
 /** The ref goes to the statement text (tabIndex -1): the check moves focus there on each new statement. */
 export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(function Statement(
-  { text, figure, onEnlarge, onFigureError, compact = false, words = null, onWord, side = false, textHeight = null },
+  { text, figure, onEnlarge, onFigureError, onFigureLoad, compact = false, words = null, onWord, side = false, textHeight = null },
   ref,
 ) {
   const { t } = useT();
@@ -43,7 +45,7 @@ export const Statement = forwardRef<HTMLParagraphElement, StatementProps>(functi
     if (next === 2) onFigureError?.();
   };
 
-  const img = src ? <img className={styles.img} src={src} alt={t('statement.figure')} onError={onError} decoding="async" /> : null;
+  const img = src ? <img className={styles.img} src={src} alt={t('statement.figure')} onError={onError} onLoad={onFigureLoad} decoding="async" /> : null;
 
   return (
     <div className={[styles.wrap, figure !== null ? styles.withFig : '', compact ? styles.compact : '', side ? styles.side : ''].filter(Boolean).join(' ')}>

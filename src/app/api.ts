@@ -2182,28 +2182,8 @@ export async function replaceCheckItem(sessionId: string, index: number): Promis
   return view(l);
 }
 
-/**
- * Resolves when the figures are on the device (D-31): at once without a service worker (dev, tests, the Windows app
- * ships them) or when one already controls the page; else when the new worker takes control (its precache is
- * complete by then), or after 2 minutes so the check is never blocked for good.
- */
-export async function figuresReady(): Promise<void> {
-  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
-  if (!sw) return;
-  const reg = await sw.getRegistration().catch(() => undefined);
-  if (!reg || sw.controller) return;
-  await new Promise<void>((resolve) => {
-    const t = setTimeout(resolve, 120_000);
-    sw.addEventListener(
-      'controllerchange',
-      () => {
-        clearTimeout(t);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-}
+// offline readiness of the web build (D-65): reported, never waited on to start
+export { type OfflineStatus, figuresReady, offlineStatus, subscribeOffline, useOfflineStatus } from '../platform/offline';
 
 let persistAsked = false;
 /** Ask the browser once per run to keep our storage (requested when the Result is shown, D-25). */

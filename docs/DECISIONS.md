@@ -902,6 +902,24 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
 - **Acceptance**: the `v0.6.2` run's `update-proof` job is green; `wave-5-po.md` has its evidence.
 - **Why**: fix forward (D-54); the smallest change that lets the designed job run.
 
+### D-65 First visit on a phone: "Begin" never waits for the offline cache
+- **Issue**: a learner on a phone was stuck on "Preparo le figure…" and asked for a loading bar (Reddit, 24/12/2026). D-31 held "Begin" until the service worker controlled the page. Workbox fills the precache (458 files, 5.0 MB, 414 figures) one request at a time, so the wait is about 458 round trips plus the bytes. Measured on emulated phones (`docs/test-reports/figures-phone.md`): 111 s at 150 ms a request, still 239 of 458 files after 137 s on a slow link, and DEF-44's 70 s on a desktop. One failed request makes the whole install redundant: then nothing more happened, the static line stayed until the 2-minute cap, and Today then said "Ready to use without internet." when it was not.
+- **Views**: FE and BE (cause and measurements), UX (a real bar with counts, not a spinner), SME (the Italian lines), Tester (mobile e2e on normal, slow and failing networks), PO.
+- **Decision**:
+  - "Begin" is enabled at once; the 2-minute cap is gone. Until the worker takes over, the check loads its figures from the network. A figure that fails to load is still swapped for another statement with no event (D-31).
+  - Under "Begin", while the app is saved for use without internet: a determinate bar (`role=progressbar`, `aria-valuenow` and `aria-valuemax`, value text "n of N files") and the same count in text. The count is the files in Cache Storage against the files in the sw.js manifest. Files, not figures: the content files come first and take most of a minute on a slow link, so a figure count would sit at 0. The count never goes down. With no total yet the track is empty (never a fill that jumps back) and the text shows the count so far. The bar only changes width (no motion with reduced motion). A status line says "You can begin now: the figures load from the internet."
+  - No new file for 30 s (quiz.json alone takes about 18 s at 50 KB/s): "Saving is slow or has stopped. You can begin anyway: the figures load from the internet." Once shown it clears only after two more files, so one large file does not make the line flip back and forth.
+  - The install goes redundant (or the worker is gone with none active): the wait ends at once. The bar goes and the line says "We could not save the app for use without internet. You can begin anyway. We will try again the next time you open the app." It promises a retry, not a result: the browser tries again on the next visit and keeps the files it saved.
+  - When the worker takes over after the bar showed, the same status line says "Ready to use without internet." for 4 s, then the box goes. The status line is one node that stays mounted, so screen readers hear each change.
+  - While the check runs on network figures, the answers wait until the statement's figure has loaded or failed (at most 8 s), so no answer is given to a figure that never showed.
+  - Today: "Getting ready to work without internet…" while saving, followed by "120 of 458 files saved." outside the live region; "Ready to use without internet." only when it is true; after a failed install "We could not save the app for use without internet. We will try again the next time you open the app."
+  - Before the app mounts, `index.html` shows "Via Libera: caricamento… / loading…", so a slow first visit is not a blank page.
+  - Italian: "we" throughout ("Salviamo l'app per usarla anche senza internet: 120 file su 458."), with "anche" so it does not read as if the learner must go offline.
+  - The offline journey still waits for a controlling worker before it goes offline.
+- **Acceptance**: `src/platform/offline.test.ts`, the Check and Today unit tests and `tests/e2e/figures-load.spec.ts` (Pixel 5 and iPhone 13 emulation in Chromium: normal, slow, one failing figure) pass, with every existing check.
+- **Why**: the offline cache never holds a learner, and the bar tells loading from stuck. D-31's unbiased first estimate is kept by the replacement fallback, which only acts on a failed load.
+- **Later (BE)**: the precache is sequential; a few parallel requests would cut the first-visit fill several times. One retry in the same visit after a failed install.
+
 ## v0.9 engine backlog (24/12/2026)
 
 ### D-66 Booking additions and mocks per day (ruling #9, #10; amends D-05)

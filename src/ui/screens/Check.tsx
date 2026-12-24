@@ -1,13 +1,15 @@
-// UI-SPEC 5.3 Check: an intro card, then 60 statements with no feedback and no clock (D-03, D-06, D-31, D-35).
-// - "Begin" waits for the figures to be on the device, with a plain progress line.
+// UI-SPEC 5.3 Check: an intro card, then 60 statements with no feedback and no clock (D-03, D-06, D-31, D-35, D-65).
+// - "Begin" never waits for the offline cache: the figures load from the network until it is full. Under it a bar
+//   shows how many files are saved for use without internet, and a plain line if saving is slow or has failed.
 // - A tap holds the pressed state for 150ms, then the next statement; focus moves to the new statement.
 // - "Change my last answer" goes one step back, once, also right after a resume; a line says which answer is changed.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
 // - An open check resumes at the next unanswered statement, without the intro.
 // - Before "Begin" only, "Back" opens Setup with the stored values (D-73); once begun the check is open and it is gone.
-// - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
+// - A figure that fails to load: the statement is swapped for another one; nothing is recorded. The answers wait
+//   until the figure has loaded (at most FIG_WAIT_MS), so no answer is given to a figure that never showed.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Choice, type SessionView, api, figuresReady, getOpenSession, replaceCheckItem } from '../../app/api';
+import { type Choice, type SessionView, api, getOpenSession, replaceCheckItem } from '../../app/api';
 import { RoadStrip } from '../../app/AppShell';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
@@ -17,6 +19,7 @@ import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Lightbox } from '../shared/Lightbox';
+import { OfflineProgress } from '../shared/OfflineProgress';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
 import { noteCheckScore } from './Result';
@@ -27,6 +30,8 @@ import styles from './Check.module.css';
 export const CHECK_MIN_RESULT = 25;
 /** The pressed state is held this long before the next statement (UI-SPEC 5.3). */
 export const CHECK_HOLD_MS = 150;
+/** The answers wait at most this long for a statement's figure to load or fail. */
+export const FIG_WAIT_MS = 8_000;
 
 type Phase = { name: 'intro' } | { name: 'starting' } | { name: 'run'; s: SessionView } | { name: 'finishing' } | { name: 'error'; detail: string; safe: boolean };
 
@@ -49,7 +54,6 @@ export function Check() {
     const open = getOpenSession('check');
     return open ? { name: 'run', s: open } : { name: 'intro' };
   });
-  const [figsReady, setFigsReady] = useState(false);
   const [index, setIndex] = useState(() => (phase.name === 'run' ? Math.max(0, firstOpen(phase.s.answers)) : 0));
   const [held, setHeld] = useState<Choice | null>(null);
   // a resumed check keeps "Change my last answer" for the answer given before the break
@@ -60,17 +64,25 @@ export function Check() {
   const statementRef = useRef<HTMLParagraphElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showSkeleton = useDelayed(phase.name === 'starting' || phase.name === 'finishing');
+  // the statement (index-qid) whose figure has loaded, failed, or been waited for long enough
+  const [figSeen, setFigSeen] = useState<string | null>(null);
 
   useEffect(() => {
-    let alive = true;
-    void figuresReady().then(() => alive && setFigsReady(true));
     return () => {
-      alive = false;
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
 
   const run = phase.name === 'run' ? phase.s : null;
+  const shown = run ? run.items[index] : undefined;
+  const figKey = shown && shown.figure !== null ? `${index}-${shown.qid}` : null;
+  const figWait = figKey !== null && figSeen !== figKey;
+
+  useEffect(() => {
+    if (figKey === null) return;
+    const id = setTimeout(() => setFigSeen(figKey), FIG_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [figKey]);
 
   // a new statement: restart its clock and move focus to it
   useEffect(() => {
@@ -142,6 +154,7 @@ export function Check() {
 
   const onFigureError = async () => {
     if (!run) return;
+    setFigSeen(figKey);
     try {
       const s = await replaceCheckItem(run.id, index);
       setPhase({ name: 'run', s });
@@ -185,22 +198,11 @@ export function Check() {
               <p>{t('first-run.check.intro1')}</p>
               <p>{t('first-run.check.intro2')}</p>
               <p>{t('first-run.check.intro3')}</p>
-              {/* "Begin" stays focusable while the figures arrive (aria-disabled, not disabled), with the line beside it */}
               <div className={styles.begin}>
-                <Button
-                  variant="filled"
-                  onClick={() => figsReady && void begin()}
-                  aria-disabled={!figsReady || undefined}
-                  aria-describedby={figsReady ? undefined : 'check-preparing'}
-                  disabled={phase.name === 'starting'}
-                >
+                <Button variant="filled" onClick={() => void begin()} disabled={phase.name === 'starting'}>
                   {t('first-run.check.begin')}
                 </Button>
-                {!figsReady && (
-                  <p id="check-preparing" className={styles.preparing} role="status">
-                    {t('first-run.check.preparing')}
-                  </p>
-                )}
+                <OfflineProgress />
               </div>
             </Card>
           )}
@@ -256,9 +258,10 @@ export function Check() {
               figure={item.figure}
               onEnlarge={setBig}
               onFigureError={() => void onFigureError()}
+              onFigureLoad={() => setFigSeen(figKey)}
             />
             <div className={styles.answers}>
-              <AnswerButtons mode="check" chosen={chosen} onAnswer={onAnswer} disabled={held !== null} keys={api.prefs.get().keys} />
+              <AnswerButtons mode="check" chosen={chosen} onAnswer={onAnswer} disabled={held !== null || figWait} keys={api.prefs.get().keys} />
               {canBack && (
                 <Button variant="text" className={styles.back} onClick={back}>
                   {t('answer.changeLast')}
