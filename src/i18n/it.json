@@ -93,6 +93,7 @@
   "reason.checkStart": "Mostra a che punto sei, così il piano è su misura.",
   "reason.check": "Finisci il test iniziale per un piano migliore.",
   "reason.errors": "Stesse regole degli errori, domande nuove.",
+  "reason.repeat": "Regole sbagliate in 2 delle ultime 5 simulazioni, con domande nuove.",
   "error.title": "Qualcosa non ha funzionato.",
   "error.safe": "I tuoi progressi sono al sicuro.",
   "error.copy": "Copia i dettagli",

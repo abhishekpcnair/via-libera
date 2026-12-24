@@ -12,7 +12,7 @@ import { chapterPWrong } from './expected';
 import { SIGN_CHAPTERS, type EngineBank } from './priors';
 import { dayOf, DAY_MS, GUESS, hash32, knowFromP, seededRng, SLIP, type Clock, type Mode, type Qid, type Rng } from './types';
 
-export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'errors';
+export type Reason = 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'errors' | 'repeat';
 /** i18n key per reason (src/i18n/{en,it}.json, param {topic} = chapter). */
 export const REASON_KEY: Record<Reason, string> = {
   share: 'reason.share',
@@ -23,6 +23,7 @@ export const REASON_KEY: Record<Reason, string> = {
   rules: 'reason.rules',
   check: 'reason.check',
   errors: 'reason.errors',
+  repeat: 'reason.repeat',
 };
 export interface Block {
   id: string;
@@ -55,6 +56,11 @@ export interface PlanCtx {
   rate?: number;
   /** statements seen outside the answer log (a "true on the same rule" reading, D-56): time last shown */
   seen?: (q: Qid) => number | undefined;
+  /** Subtopics missed in 2 of the last 5 mocks (ruling #7, goals.repeatedRules over TestRow.missedSubs): their new
+   *  items are worth TUNE.repeatBoost more, and they get a block of their own (REPEAT_N items) after the mock. */
+  repeatSubs?: string[];
+  /** false: no block of their own today (the app: the chapter was revised in the 3 days before); the boost stays */
+  repeatBlock?: boolean;
 }
 export const BLOCK_MAX = 10;
 export const REVIEW_SHARE = 0.15;
@@ -94,7 +100,13 @@ export const TUNE = {
   errStep: false as boolean,
   /** Shuffle the order inside a practice block across its subtopics (ruling #29). */
   mixBlock: true as boolean,
+  /** Ruling #7: rules missed in 2 of the last 5 mocks get their own block, and their new items this value factor. */
+  repeatRules: true as boolean,
+  repeatBoost: 1.5,
 };
+/** The block on the rules missed in 2 of the last 5 mocks (ruling #7): this many items, from at most REPEAT_SUBS of them. */
+export const REPEAT_N = 10;
+export const REPEAT_SUBS = 3;
 /** Review share of the slots at expected errors E (see TUNE). */
 export function reviewShare(E: number): number {
   const t = Math.min(1, Math.max(0, (TUNE.reviewEHi - E) / Math.max(1e-9, TUNE.reviewEHi - TUNE.reviewELo)));
@@ -286,6 +298,59 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
   };
   const sd = (k: string, c: number) => Math.sqrt((st.a.sub[k]?.v ?? 0.25) + st.a.ch[c]!.v);
   const gm = guessOn(st.opts);
+  const repeatSubs = TUNE.repeatRules ? (ctx.repeatSubs ?? []).filter((k) => eb.bySub.has(k)) : [],
+    boost = new Set(repeatSubs);
+  // 3b. the rules missed in 2 of the last 5 mocks (ruling #7): one block of their new items, the most valuable first
+  // (one Thompson draw, as every block), at least one with each answer when both exist, no figure twice
+  if (repeatSubs.length && ctx.repeatBlock !== false && left >= 3) {
+    const s = sampleTheta(st.a, eb, r),
+      subs = repeatSubs.slice(0, REPEAT_SUBS),
+      cand: { i: number; v: number }[] = [];
+    for (const k of subs)
+      for (const i of eb.bySub.get(k)!) {
+        const q = eb.qid[i]!;
+        if (!ok(q) || recent(q)) continue;
+        const p = pPoint(s, eb, st, i, now),
+          kn = gm ? knowFromP(p) : p;
+        cand.push({ i, v: (eb.quota[eb.ch[i]!]! * stepOf(kn, ctx.rate ?? 1) * 60) / secondsFor(eb, st, i) });
+      }
+    cand.sort((x, y) => y.v - x.v || x.i - y.i);
+    const size = Math.min(REPEAT_N, left),
+      pick: number[] = [],
+      figs = new Set<number>();
+    // round-robin over the rules, so each one gets its share of the block
+    const bySubC = subs.map((k) => cand.filter((c) => eb.key[c.i] === k).map((c) => c.i));
+    for (let round = 0; pick.length < size && bySubC.some((l) => l.length); round++)
+      for (const l of bySubC) {
+        while (l.length) {
+          const i = l.shift()!;
+          if (eb.fig[i] && figs.has(eb.fig[i]!)) continue;
+          pick.push(i);
+          if (eb.fig[i]) figs.add(eb.fig[i]!);
+          break;
+        }
+        if (pick.length >= size) break;
+      }
+    // one statement with the other answer when the block has only one kind and the rules have the other
+    if (pick.length > 1 && new Set(pick.map((i) => eb.ans[i])).size === 1) {
+      const other = cand.find((c) => eb.ans[c.i] !== eb.ans[pick[0]!] && !pick.includes(c.i) && !(eb.fig[c.i] && figs.has(eb.fig[c.i]!)));
+      if (other) pick[pick.length - 1] = other.i;
+    }
+    if (pick.length) {
+      const mr = seededRng(hash32(seed + ':repeat'));
+      for (let x = pick.length - 1; x > 0; x--) {
+        const j = Math.floor(mr() * (x + 1));
+        [pick[x], pick[j]] = [pick[j]!, pick[x]!];
+      }
+      pick.forEach((i) => used.add(eb.qid[i]!));
+      const c = +subs[0]!.split(':')[0]!;
+      blocks.push({
+        id: 'repeat', mode: 'w', items: pick.map((i) => eb.qid[i]!), reason: 'repeat', reasonKey: REASON_KEY.repeat, chapter: c, forSub: pick.map((i) => eb.key[i]!),
+        minutes: pick.reduce((a, i) => a + secondsFor(eb, st, i), 0) / 60,
+      });
+      left -= pick.length;
+    }
+  }
   let bn = 0;
   while (left >= 3 && bn < 20) {
     const s = sampleTheta(st.a, eb, r);
@@ -310,7 +375,7 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
         w = eb.quota[c]! * (eb.share.get(k)! + TRANSFER),
         perMin = 60 / secondsFor(eb, st, i);
       // expected drop in E: the learning step of this item (larger when it is not known) times the subtopic's slope
-      val[i] = TUNE.subGain ? w * stepOf(pk[i]!, ctx.rate ?? 1) * slope.get(k)! * perMin : w * (1 - pk[i]!) * gain(pk[i]!, ctx.rate ?? 1) * perMin;
+      val[i] = (TUNE.subGain ? w * stepOf(pk[i]!, ctx.rate ?? 1) * slope.get(k)! * perMin : w * (1 - pk[i]!) * gain(pk[i]!, ctx.rate ?? 1) * perMin) * (boost.has(k) ? TUNE.repeatBoost : 1);
       bon[i] = TUNE.beta * w * sd(k, c) * perMin;
       const l = bySub.get(k);
       if (l) l.push(i);

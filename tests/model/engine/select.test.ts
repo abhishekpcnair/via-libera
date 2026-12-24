@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BLOCK_MAX, buildPlan, CONTRAST_SHARE, SIGN_CHAPTERS, drawExam, gain, nextCheckItem, REASON_KEY, replay, seededRng, TUNE, type EngineState, type Ev,
+  BLOCK_MAX, buildPlan, CONTRAST_SHARE, SIGN_CHAPTERS, drawExam, gain, nextCheckItem, REASON_KEY, REPEAT_N, REPEAT_SUBS, replay, seededRng, TUNE, type EngineState, type Ev,
 } from '../../../src/model/engine';
 import { clockAt, DAY, eb, ev, T0, TZ } from './fixture';
 
@@ -105,6 +105,66 @@ describe('select: plan caps', () => {
   it('gain peaks inside the range and scales with the learning rate', () => {
     expect(gain(0.5)).toBeGreaterThan(gain(0.95));
     expect(gain(0.5, 2)).toBeCloseTo(2 * gain(0.5), 12);
+  });
+});
+
+describe('select: rules missed in 2 of the last 5 mocks (ruling #7)', () => {
+  const pickSubs = (st: EngineState) => {
+    // three subtopics with enough statements, from two chapters
+    const big = [...E.bySub.entries()].filter(([, l]) => l.length >= 12).map(([k]) => k);
+    return [big[0]!, big[1]!, big.find((k) => k.split(':')[0] !== big[0]!.split(':')[0])!].filter((k) => !!k && st);
+  };
+  it('one block of at most 10 new statements, only from those rules, none recent, with both answers', () => {
+    for (const seed of [31, 32, 33]) {
+      const st = learner(seed),
+        clock = clockAt(T0 + 12 * DAY),
+        subs = pickSubs(st),
+        plan = buildPlan(E, st, { minutes: 45, checkState: 'done', repeatSubs: subs }, clock, seededRng(seed));
+      const b = plan.blocks.find((x) => x.id === 'repeat')!;
+      expect(b).toBeTruthy();
+      expect(b.reason).toBe('repeat');
+      expect(b.reasonKey).toBe(REASON_KEY.repeat);
+      expect(b.items.length).toBeGreaterThan(0);
+      expect(b.items.length).toBeLessThanOrEqual(REPEAT_N);
+      for (const q of b.items) {
+        expect(subs).toContain(E.key[E.idx.get(q)!]);
+        const it = st.items.get(q);
+        expect(!it || clock.now - it.last >= 3 * DAY).toBe(true);
+      }
+      expect(new Set(b.items.map((q) => E.ans[E.idx.get(q)!])).size).toBe(2);
+      // every rule gets its share
+      expect(new Set(b.items.map((q) => E.key[E.idx.get(q)!])).size).toBe(Math.min(subs.length, REPEAT_SUBS));
+      const all = plan.blocks.flatMap((x) => x.items);
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+  it('no block when the app holds it (repeatBlock false), when there is none, or with the flag off', () => {
+    const st = learner(34),
+      clock = clockAt(T0 + 12 * DAY),
+      subs = pickSubs(st);
+    expect(buildPlan(E, st, { minutes: 45, checkState: 'done', repeatSubs: subs, repeatBlock: false }, clock, seededRng(1)).blocks.some((b) => b.id === 'repeat')).toBe(false);
+    expect(buildPlan(E, st, { minutes: 45, checkState: 'done', repeatSubs: [] }, clock, seededRng(1)).blocks.some((b) => b.id === 'repeat')).toBe(false);
+    TUNE.repeatRules = false;
+    try {
+      const off = buildPlan(E, st, { minutes: 45, checkState: 'done', repeatSubs: subs }, clock, seededRng(1)),
+        none = buildPlan(E, st, { minutes: 45, checkState: 'done' }, clock, seededRng(1));
+      expect(off.blocks).toEqual(none.blocks);
+    } finally {
+      TUNE.repeatRules = true;
+    }
+  });
+  it('the boost: with the block held, the other blocks lean toward those rules', () => {
+    let withB = 0,
+      without = 0;
+    for (const seed of [41, 42, 43, 44, 45]) {
+      const st = learner(seed),
+        clock = clockAt(T0 + 12 * DAY),
+        subs = new Set(pickSubs(st)),
+        count = (p: ReturnType<typeof buildPlan>) => p.blocks.flatMap((b) => b.items).filter((q) => subs.has(E.key[E.idx.get(q)!]!)).length;
+      withB += count(buildPlan(E, st, { minutes: 60, checkState: 'done', repeatSubs: [...subs], repeatBlock: false }, clock, seededRng(seed)));
+      without += count(buildPlan(E, st, { minutes: 60, checkState: 'done' }, clock, seededRng(seed)));
+    }
+    expect(withB).toBeGreaterThanOrEqual(without);
   });
 });
 

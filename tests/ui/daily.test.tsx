@@ -853,9 +853,12 @@ function debrief(over: Partial<MockDebriefView> = {}): MockDebriefView {
     answered: 30,
     errors: 1,
     passed: true,
-    wrong: [{ item, choice: 'F', answerTrue: true, why: null }],
+    wrong: [{ item, choice: 'F', answerTrue: true, why: null, topic: 'Right of way (Precedenza e incroci)' }],
     weakest: { chapter: 4, name: 'Right of way (Precedenza e incroci)', errors: 1 },
+    weakRules: [],
     changed: { n: 0, rightToWrong: 0 },
+    counted: true,
+    perDay: 2,
     ...over,
   };
 }

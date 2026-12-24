@@ -11,7 +11,7 @@
 //   near the bar: strong learner, 45 minutes (engine ≥ port, DEF-14; "Book the exam")
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
-  applyEvent, BOOK_RULE, BOOK_RULE_D05, bookTheExam, bookingMocks, FRESH_SHARE, type BookRule, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
+  applyEvent, repeatedRules, BOOK_RULE, BOOK_RULE_D05, bookTheExam, bookingMocks, FRESH_SHARE, type BookRule, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
   planGoal, retentionGap, seededRng, dayOf, DAY_MS, FRESH_DAYS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
@@ -446,7 +446,13 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
       // the plan comes from the facade (engine.plan), the same call the store makes, so the gates test the shipped path
       const plan = ro.randomPlan
         ? { blocks: [{ mode: 'w', items: Array.from({ length: 40 }, () => eb.qid[Math.floor(rng() * eb.n)]!), exam: undefined }] }
-        : eng.plan(st, { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2 }, { now: t, tzOffsetMin: 0 });
+        : eng.plan(
+            st,
+            // ruling #7: the rules missed in 2 of the last 5 mocks, as the app passes them (the learner never revises a
+            // chapter here, so their block is never held)
+            { minutes: Math.max(10, (budgetMs - usedMs) / 60000), checkState: 'done', mockGap: lastE > 4 ? 7 : lastE > 2.5 ? 3 : 2, repeatSubs: repeatedRules(mockMissed) },
+            { now: t, tzOffsetMin: 0 },
+          );
       let any = false;
       for (const b of plan.blocks) {
         if (usedMs >= budgetMs) break;

@@ -86,7 +86,7 @@ export interface Prefs {
 }
 
 /** One reason sentence per code (i18n key `reason.<code>`). */
-export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading' | 'errors';
+export type ReasonCode = 'shareTop' | 'shareRank' | 'share' | 'due' | 'explore' | 'contrast' | 'mock' | 'rules' | 'check' | 'mixed' | 'reading' | 'errors' | 'repeat';
 
 export interface StatementView {
   qid: string;
@@ -768,7 +768,7 @@ function topicName(ch: number): string {
   return String(c.name);
 }
 
-const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading', 'errors']);
+const REASONS = new Set<ReasonCode>(['shareTop', 'shareRank', 'share', 'due', 'explore', 'contrast', 'mock', 'rules', 'check', 'mixed', 'reading', 'errors', 'repeat']);
 
 /**
  * A session belongs to a plan step only when the step id matches and it holds the step's own statements. Step ids
@@ -828,14 +828,22 @@ async function currentPlan(): Promise<StoredPlan> {
   const gap = checkMin > 0 ? Number.POSITIVE_INFINITY : mockGap(derived().miles);
   // the readings shown today stay out of today's plan; the mock draw counts them as seen (D-56)
   const shown = shownToday();
-  const plan = e.plan(st, { minutes, checkState: prefs.checkState, mockGap: gap, seen: shownAt, available: shown.size ? (q) => !shown.has(q) : undefined }, c);
+  // ruling #7: the rules missed in 2 of the last 5 mocks. Their block (and the rules step before it) waits while the
+  // chapter of the first of them was revised in the 3 days before today; revised today, both stay
+  const rep = repeatPlan(day, await chaptersWithRules());
+  const plan = e.plan(
+    st,
+    { minutes, checkState: prefs.checkState, mockGap: gap, seen: shownAt, available: shown.size ? (q) => !shown.has(q) : undefined, repeatSubs: rep.subs, repeatBlock: rep.block },
+    c,
+  );
   const { rank: ranks } = chapterRanks(e.eb, st, c);
   // the check is its own step on Today (see getToday), so the engine's check block is left out here
   const fresh: StoredBlock[] = plan.blocks
     .filter((b) => b.id !== 'check' && b.items.length > 0)
     .map((b) => {
       const code = b.reasonKey.replace(/^reason\./, '') as ReasonCode;
-      const rank = b.chapter !== undefined ? ranks[b.chapter] : undefined;
+      // the repeated-rules block is not a topic block: it keeps its place, after the mock (ruling #7)
+      const rank = b.chapter !== undefined && b.id !== REPEAT_ID ? ranks[b.chapter] : undefined;
       // a weak-topic block names its rank (1-3) and its exam weight, the same ranking Result uses (UI-SPEC 6)
       const shared = (code === 'share' || code === 'shareTop') && rank !== undefined && rank <= 3;
       const reason: ReasonCode = shared ? (rank === 1 ? 'shareTop' : 'shareRank') : REASONS.has(code) ? code : b.reason;
@@ -851,11 +859,48 @@ async function currentPlan(): Promise<StoredPlan> {
         ...(rank !== undefined ? { rank } : {}),
       };
     });
+  // the rules step (D-33) right before the repeated-rules block, when its chapter has rule notes (ruling #7)
+  const at = fresh.findIndex((b) => b.id === REPEAT_ID);
+  if (at >= 0 && rep.rulesCh !== null) fresh.splice(at, 0, { id: RULES_ID, mode: RULES_ID, ch: rep.rulesCh, exam: false, qids: [], modes: [], reason: 'rules', minutes: rep.rulesMin });
   const ordered = checkMin > 0 ? dayOneBlocks(fresh, weakInCheck().map((w) => w.chapter), (ch) => topicBlock(ch, fresh)) : byRank(fresh);
   const blocks = sameDay ? mergeBlocks(old.blocks, ordered, day) : dedupeTopics(ordered);
   const p: StoredPlan = { day, engine: ENGINE_VERSION, seed: plan.seed, blocks, secs: meanSeconds(e.eb, st) };
   await savePlan(p);
   return p;
+}
+
+/** Plan step ids of ruling #7: the rules reading (Today kind 'rules') and the block on the repeated rules. */
+const RULES_ID = 'rules';
+const REPEAT_ID = 'repeat';
+/** Days after a revision of a chapter in which its repeated-rules step and block are not planned again (ruling #7). */
+export const REVISED_SKIP_DAYS = 3;
+
+/** The day each chapter's rules were last read to the end (Revision "Done"), from the settings document. */
+function revisedDays(): Record<string, string> {
+  const v = prefsDoc.revised;
+  return v && typeof v === 'object' ? (v as Record<string, string>) : {};
+}
+
+/** Ruling #7 for today's plan: the subtopics missed in 2 of the last 5 counted mocks, whether they get their block,
+ *  and the chapter (with rule notes) whose rules step goes before it. */
+function repeatPlan(day: string, withRules: Set<number>): { subs: string[]; block: boolean; rulesCh: number | null; rulesMin: number } {
+  const subs = repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined));
+  if (!subs.length) return { subs, block: false, rulesCh: null, rulesMin: 0 };
+  const ch = +subs[0]!.split(':')[0]!;
+  const last = revisedDays()[String(ch)];
+  const ago = last ? daysBetween(last, day) : Number.POSITIVE_INFINITY;
+  const block = !(ago >= 1 && ago <= REVISED_SKIP_DAYS);
+  const notes = (pack()?.notes?.rules ?? []).filter((r) => r.ch?.includes(ch)).length;
+  return { subs, block, rulesCh: block && withRules.has(ch) ? ch : null, rulesMin: Math.max(1, Math.min(5, notes)) };
+}
+
+/** The repeated rules as one string, to see whether a mock changed them. */
+const repeatKey = (): string => repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined)).join(',');
+
+/** Revision "Done" (D-33): the chapter's rules were read today. Ticks today's rules step and holds the repeated-rules
+ *  step and block of that chapter for the next REVISED_SKIP_DAYS days (ruling #7). */
+export async function markRevised(chapter: number): Promise<void> {
+  await kvSet('revised', { ...revisedDays(), [String(chapter)]: dayAt() });
 }
 
 /**
@@ -886,10 +931,16 @@ function topicBlock(ch: number, others: StoredBlock[]): StoredBlock | null {
   return { id: `t${ch}`, mode: b.mode, ch, exam: false, qids: b.items.slice(), modes: b.items.map(() => b.mode), reason: 'share', minutes: b.minutes };
 }
 
-/** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. */
-function dedupeTopics(blocks: StoredBlock[], seen = new Set<number>(), mock = false): StoredBlock[] {
+/** Keep the first step of each topic (and one mock); a later step on the same topic is dropped. The rules step and
+ *  the repeated-rules block are exempt (ruling #7): they are about rules, not the topic. */
+function dedupeTopics(blocks: StoredBlock[], seen = new Set<number>(), mock = false, has = new Set<string>()): StoredBlock[] {
   const out: StoredBlock[] = [];
   for (const b of blocks) {
+    if (b.id === RULES_ID || b.id === REPEAT_ID) {
+      if (!has.has(b.id)) out.push(b);
+      has.add(b.id);
+      continue;
+    }
     if (b.exam) {
       if (mock) continue;
       mock = true;
@@ -912,7 +963,10 @@ function mergeBlocks(prev: StoredBlock[], fresh: StoredBlock[], day: string): St
   const kept = prev.filter((b) => today.some((s) => ownsStep(s, b)) || liveRows.some((r) => ownsStep(r, b)));
   const ids = new Set(prev.map((b) => b.id));
   const seen = new Set<number>(kept.flatMap((b) => (b.ch !== null && !b.exam ? [b.ch] : [])));
-  const rest = dedupeTopics(fresh, seen, kept.some((b) => b.exam)).map((b) => {
+  // a repeated-rules block done today is not planned twice; the rules step keeps its id (it has no session)
+  const has = new Set(kept.flatMap((b) => (b.id === REPEAT_ID || b.id.startsWith(REPEAT_ID + '-') ? [REPEAT_ID] : [])));
+  const rest = dedupeTopics(fresh, seen, kept.some((b) => b.exam), has).map((b) => {
+    if (b.id === RULES_ID) return b;
     let id = b.id;
     for (let n = 2; ids.has(id); n++) id = `${b.id}-${n}`;
     ids.add(id);
@@ -1258,14 +1312,14 @@ export const api: Api = {
       const open = findOpen((l) => l.row.stepId === b.id);
       steps.push({
         id: b.id,
-        kind: b.exam ? 'mock' : b.mode === 'r' ? 'due' : 'practice',
+        kind: b.exam ? 'mock' : b.mode === RULES_ID ? 'rules' : b.mode === 'r' ? 'due' : 'practice',
         reason: b.reason,
         topic: b.ch !== null ? topicName(b.ch) : null,
         chapter: b.ch,
         weight: b.ch !== null ? (B.quota[b.ch] ?? null) : null,
         size: b.exam ? MOCK_N : b.qids.length,
         minutes: b.exam ? 20 : Math.max(1, Math.round(b.minutes)),
-        state: doneToday.some((s) => ownsStep(s, b)) ? 'done' : 'later',
+        state: (b.mode === RULES_ID ? revisedDays()[String(b.ch)] === today : doneToday.some((s) => ownsStep(s, b))) ? 'done' : 'later',
         answered: open ? open.answers.filter((x) => x !== null).length : 0,
         msLeft: open?.row.deadline ? Math.max(0, open.row.deadline - Date.now()) : null,
       });
@@ -1409,8 +1463,11 @@ export const api: Api = {
         id, date: l.row.day, errors: sum.errors, secs: Math.round((Math.min(now, l.row.deadline ?? now) - l.row.start) / 1000),
         ...mockFactsOf(l),
       };
+      const before = repeatKey();
       await need(store).saveTest(t);
       tests = tests.filter((x) => x.id !== id).concat([t]);
+      // ruling #7: a rule now missed in 2 of the last 5 mocks gets its rules step and block today, after this mock
+      if (repeatKey() !== before) await invalidatePlan();
     }
     if (l.row.kind === 'check') {
       await api.prefs.set({ checkState: 'done' });

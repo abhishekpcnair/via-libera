@@ -93,6 +93,7 @@
   "reason.checkStart": "It shows where you stand, so the plan fits you.",
   "reason.check": "Finish the check for a better plan.",
   "reason.errors": "Same rules as your mistakes, new questions.",
+  "reason.repeat": "Rules you missed in 2 of your last 5 mocks, on new questions.",
   "error.title": "Something went wrong.",
   "error.safe": "Your progress is safe.",
   "error.copy": "Copy details",
