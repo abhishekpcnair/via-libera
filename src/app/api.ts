@@ -1618,7 +1618,11 @@ export const api: Api = {
       prefsDoc = next;
       prefs = readPrefs(next);
       applyLook(prefs);
-      if (patch.lang) await loadPack(patch.lang);
+      // a new language is saved: say so before its help pack loads, so Welcome can open Setup at once (DEF-43, D-69)
+      if (patch.lang) {
+        bump();
+        await loadPack(patch.lang);
+      }
       // only a value that really changed rebuilds the day: a restore writes the same check state again (D-40, D-44)
       if (prefs.minutes !== old.minutes || prefs.examDate !== old.examDate || prefs.checkState !== old.checkState) await invalidatePlan();
       bump();

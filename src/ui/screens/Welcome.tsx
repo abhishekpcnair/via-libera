@@ -2,7 +2,7 @@
 // line and the restore links are shown in both languages, each part with its own lang attribute. There are two restore
 // links, one per language: each opens the restore dialog in its own language.
 // Loading (wordmark only) and the content error are handled by the app root before this screen mounts.
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import { BackupError, type BackupSummary, api } from '../../app/api';
 import { goFrom } from '../../app/router';
 import { type Lang, fmtDate, fmtNumber, getLang, tIn } from '../../i18n/t';
@@ -22,6 +22,8 @@ type Restore =
   | { state: 'error'; message: string };
 
 export function Welcome() {
+  // back from Setup (D-69): the language already chosen is marked "Current" in its own language
+  const current = api.prefs.get().lang;
   const [busy, setBusy] = useState<Lang | null>(null);
   // the language the restore dialog speaks: the one of the link that opened it
   const [dl, setDl] = useState<Lang>(getLang);
@@ -31,13 +33,21 @@ export function Welcome() {
   const [restore, setRestore] = useState<Restore>({ state: 'idle' });
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const ver = useSyncExternalStore(api.subscribe, api.version);
+  const pickedAt = useRef(0);
+
+  // Setup opens as soon as the language is saved, not when its help pack has loaded (DEF-43)
+  useEffect(() => {
+    if (busy && ver > pickedAt.current && api.prefs.get().lang === busy) goFrom('welcome', '/setup');
+  }, [busy, ver]);
 
   const pick = async (lang: Lang) => {
+    pickedAt.current = api.version();
     setBusy(lang);
     setFailed(null);
     try {
-      // saving the language already lets the first-run guard open Setup; the help pack may load long after that, by
-      // when the learner can be in the check. Only a learner still on Welcome is moved (DEF-43)
+      // saving the language also loads its help pack, which may come late; by then the learner may have moved on.
+      // Only a learner still on Welcome is moved (DEF-43). Setup keeps its draft across a language change (D-69)
       await api.prefs.set({ lang });
       goFrom('welcome', '/setup');
     } catch {
@@ -109,9 +119,15 @@ export function Welcome() {
               onClick={() => void pick(l)}
               disabled={busy !== null}
               aria-busy={busy === l}
+              aria-describedby={current === l ? 'lang-current' : undefined}
             >
               <span className={styles.langName}>{tIn(l, NAME[l])}</span>
               <span className={styles.langLine}>{tIn(l, 'first-run.welcome.promise')}</span>
+              {current === l && (
+                <span id="lang-current" className={styles.langLine}>
+                  {tIn(l, 'first-run.welcome.current')}
+                </span>
+              )}
             </button>
           ))}
         </div>

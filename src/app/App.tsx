@@ -32,12 +32,13 @@ type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } 
 /** Routes that replace the top bar with the session bar. */
 const SESSION_ROUTES: ReadonlySet<RouteName> = new Set(['check', 'session', 'mock', 'revision']);
 
-/** Where the first-run rules send the learner, or null when the route is allowed (D-03). */
+/** Where the first-run rules send the learner, or null when the route is allowed (D-03). Until the check starts the
+ *  learner can go back to the language and to Setup (D-69). */
 export function guard(route: RouteName, p: Prefs): RouteName | null {
   if (!p.lang) return route === 'welcome' ? null : 'welcome';
   if (p.checkState === 'none') {
-    if (!p.setupDone) return route === 'setup' || route === 'check' ? null : 'setup';
-    return route === 'check' || route === 'setup' ? null : 'check';
+    if (route === 'welcome' || route === 'setup' || route === 'check') return null;
+    return p.setupDone ? 'check' : 'setup';
   }
   if (route === 'welcome' || route === 'setup') return 'today';
   return null;

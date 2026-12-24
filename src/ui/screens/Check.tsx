@@ -3,7 +3,8 @@
 // - A tap holds the pressed state for 150ms, then the next statement; focus moves to the new statement.
 // - "Change my last answer" goes one step back, once, also right after a resume; a line says which answer is changed.
 // - Pause: "Stop for now" → Today; from 25 answers also "See my result now" → Result.
-// - An open check resumes at the next unanswered statement, without the intro. The intro links back to Setup.
+// - An open check resumes at the next unanswered statement, without the intro.
+// - Before "Begin" only, "Back" opens Setup with the stored values (D-69); once begun the check is open and it is gone.
 // - A figure that fails to load: the statement is swapped for another one; nothing is recorded.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Choice, type SessionView, api, figuresReady, getOpenSession, replaceCheckItem } from '../../app/api';
@@ -170,6 +171,13 @@ export function Check() {
       <>
         <RoadStrip />
         <Page title="screen.check">
+          {phase.name === 'intro' && api.prefs.get().checkState === 'none' && (
+            <p>
+              <a className={styles.back} href="#/setup">
+                {t('nav.back')}
+              </a>
+            </p>
+          )}
           {showSkeleton ? (
             <div className={styles.skeleton} aria-hidden="true" />
           ) : (
@@ -196,10 +204,6 @@ export function Check() {
               </div>
             </Card>
           )}
-          {/* the way back to the date and minutes, an ink navigation link (blue means help only) */}
-          <p className={styles.setupLink}>
-            <a href="#/setup">{t('first-run.check.backToSetup')}</a>
-          </p>
         </Page>
       </>
     );

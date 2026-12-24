@@ -1,7 +1,8 @@
 // UI-SPEC 5.2 Date and minutes. Both inputs have defaults ("No date yet", 30 minutes), so one click passes the screen.
-// No Skip button (D-38). A past date is refused inline.
-import { useRef, useState, type FormEvent } from 'react';
-import { api } from '../../app/api';
+// No Skip button (D-38). A past date is refused inline. "Back" opens the language choice; what was entered is kept as a
+// draft on every change, so the link and the browser's Back both find it again (D-69).
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, kvGet, kvSet } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
@@ -25,6 +26,21 @@ export function monthsAhead(n: number, from: Date = new Date()): string {
   d.setDate(Math.min(from.getDate(), last));
   return isoDay(d);
 }
+/** The settings key of the Setup draft, cleared by "Start the check" (D-69). */
+const DRAFT_KEY = 'setupDraft';
+interface Draft {
+  choice: DateChoice;
+  picked: string;
+  minutes: number;
+}
+function readDraft(): Draft | null {
+  const d = kvGet(DRAFT_KEY) as Partial<Draft> | null | undefined;
+  if (!d || typeof d !== 'object') return null;
+  const choiceOk = d.choice === 'none' || d.choice === 'pick' || (MONTHS as readonly unknown[]).includes(d.choice);
+  if (!choiceOk || typeof d.picked !== 'string' || !(SETUP_MINUTES as readonly unknown[]).includes(d.minutes)) return null;
+  return d as Draft;
+}
+
 function tomorrow(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -33,16 +49,33 @@ function tomorrow(): string {
 
 export function Setup() {
   const { t } = useT();
-  const start = api.prefs.get();
-  const [choice, setChoice] = useState<DateChoice>(start.examDate ? 'pick' : 'none');
-  const [picked, setPicked] = useState(start.examDate ?? '');
-  const [minutes, setMinutes] = useState<number>((SETUP_MINUTES as readonly number[]).includes(start.minutes) ? start.minutes : 30);
-  const [dateError, setDateError] = useState<'past' | 'empty' | null>(null);
+  const [start] = useState(() => {
+    const p = api.prefs.get();
+    const minutes = (SETUP_MINUTES as readonly number[]).includes(p.minutes) ? p.minutes : 30;
+    return readDraft() ?? { choice: (p.examDate ? 'pick' : 'none') as DateChoice, picked: p.examDate ?? '', minutes };
+  });
+  const [choice, setChoice] = useState<DateChoice>(start.choice);
+  const [picked, setPicked] = useState(start.picked);
+  const [minutes, setMinutes] = useState<number>(start.minutes);
+  // a date left invalid shows its error again on return
+  const [dateError, setDateError] = useState<'past' | 'empty' | null>(() =>
+    start.choice === 'pick' && start.picked && start.picked < tomorrow() ? 'past' : null,
+  );
   const [saveError, setSaveError] = useState(false);
   const [busy, setBusy] = useState(false);
   // "Pick a date" opens the date field but leaves focus on the radio: the arrow keys keep moving through the choices,
   // and Tab reaches the day, month and year lists, which follow the radio
   const dateField = useRef<HTMLSelectElement>(null);
+
+  // every change is kept as a draft (not on mount: opening Setup writes nothing)
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) {
+      opened.current = true;
+      return;
+    }
+    kvSet(DRAFT_KEY, { choice, picked, minutes } satisfies Draft).catch(() => undefined);
+  }, [choice, picked, minutes]);
 
   const pickChoice = (c: DateChoice) => {
     setChoice(c);
@@ -69,6 +102,7 @@ export function Setup() {
     setSaveError(false);
     try {
       await api.prefs.set({ examDate, minutes, setupDone: true });
+      await kvSet(DRAFT_KEY, null).catch(() => undefined);
       go('/check');
     } catch {
       setSaveError(true);
@@ -85,6 +119,11 @@ export function Setup() {
 
   return (
     <Page title="screen.setup">
+      <p>
+        <a className={styles.back} href="#/welcome">
+          {t('nav.back')}
+        </a>
+      </p>
       <p className={styles.intro}>{t('first-run.setup.intro')}</p>
       <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         <fieldset className={styles.group}>
