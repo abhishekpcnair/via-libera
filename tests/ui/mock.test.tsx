@@ -427,6 +427,14 @@ describe('Debrief', () => {
     h.api.getProgress.mockResolvedValue({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 });
   });
 
+  it('shows the spread line for the facade shape: no topic named, spread set (U-05, weakestOf)', async () => {
+    const wrong = Array.from({ length: 6 }, (_, i) => ({ item: stmt(i + 1, i), choice: 'F' as const, answerTrue: true, why: null, topic: `T${i}` }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false, wrong, weakest: null, spread: true }));
+    render(<Debrief />);
+    expect(await screen.findByTestId('debrief-spread')).toBeTruthy();
+    expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
+  });
+
   it('"Show all" moves focus to the first row it added; English users get the meaning in each row', async () => {
     const wrong = Array.from({ length: 7 }, (_, i) => ({ item: stmt(i + 1, 2), choice: 'F' as const, answerTrue: true, why: 'Perché sì.', topic: 'T', meaning: `Meaning ${i + 1}` }));
     h.getMockDebrief.mockResolvedValue(debrief({ errors: 7, passed: false, wrong, weakest: { chapter: 2, name: 'T', errors: 7 } }));

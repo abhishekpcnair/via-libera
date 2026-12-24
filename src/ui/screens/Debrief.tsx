@@ -257,14 +257,14 @@ export function Debrief() {
             </p>
           )}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
-          {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05) */}
-          {state.d.weakest &&
-            state.d.wrong.length > 0 &&
-            (state.d.weakest.errors >= 2 || state.d.wrong.length === 1 ? (
+          {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05).
+              The facade names no topic and sets `spread` then (weakestOf), so read both */}
+          {state.d.wrong.length > 0 &&
+            (state.d.weakest && (state.d.weakest.errors >= 2 || state.d.wrong.length === 1) ? (
               <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>
-            ) : (
+            ) : state.d.weakest || state.d.spread ? (
               <p data-testid="debrief-spread">{t('mock.weakestSpread')}</p>
-            ))}
+            ) : null)}
           {/* the rules behind the errors (ruling #8): the bank's Italian names, the topic when there is none */}
           {state.d.weakRules.length > 0 && (
             <p data-testid="debrief-rules">
