@@ -39,6 +39,17 @@
     "review.goal.studyMore": "Progress goal card: first option when the date is tight (before move and change)",
     "review.goal.reason.margin": "Progress goal card: reason line when the far-date margin applies",
     "review.goal.reason.studyDays": "Progress goal card: reason line with few study days",
-    "review.goal.reason.gaps": "Progress goal card: reason line when there were days without study"
+    "review.goal.reason.gaps": "Progress goal card: reason line when there were days without study",
+    "settings.help.phoneTitle": "Help: first route, before installTitle",
+    "settings.help.phoneAndroid": "Help: phone route, Android line",
+    "settings.help.phoneIphone": "Help: phone route, iPhone line",
+    "settings.help.italianTitle": "Help (English UI): card title",
+    "settings.help.italianBody": "Help (English UI): card body",
+    "settings.help.keyArrows": "Help: Tastiera list, after V and F",
+    "settings.help.faq": "Help: FAQ section title",
+    "settings.help.faqBook": "Help: FAQ question",
+    "settings.help.faqBookBody": "Help: FAQ answer",
+    "settings.help.faqExam": "Help: FAQ question",
+    "settings.help.faqExamBody": "Help: FAQ answer (SME to confirm the attempt rules before release)"
   }
 }
