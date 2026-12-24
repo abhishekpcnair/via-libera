@@ -205,6 +205,8 @@ export function Session() {
   const verdictRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  /** Below 560px nothing is pinned: "Next" is past the panel, so a line says Enter goes on (200% zoom, w6 G4). */
+  const [enterCue, setEnterCue] = useState(false);
 
   const finish = useCallback(
     (v: SessionView) =>
@@ -247,23 +249,26 @@ export function Session() {
     const body = v.querySelector('details[open] [data-why-body]');
     const need = body ? body.getBoundingClientRect().bottom - floor : 0;
     if (need > by) by = shown.figure ? Math.min(need, box.top - bar - 8) : Math.max(by, Math.min(need, keepTop));
-    by = Math.max(by, line + 8 - floor);
-    // the "True, on the same rule" card (D-56) is read in full when the statement can stay in view (D-45); otherwise at
-    // least its heading and two lines clear the fade, so the learner sees there is more, as long as the verdict line
-    // stays under the session bar (w5-r1-ux M1). A card with a figure would otherwise start under "Next".
+    const lineMin = line + 8 - floor;
+    by = Math.max(by, lineMin);
+    // the "True, on the same rule" card (D-56) is read in full when the statement can stay in view (D-45). It never
+    // pushes the statement under the session bar, and it never sits half behind the pinned "Next": when its heading and
+    // two lines cannot clear the fade, it starts below the fade and the fade says there is more (w6 G4)
     const card = v.querySelector('[data-same-rule]');
     if (card) {
       const c = card.getBoundingClientRect();
-      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
-      const keepLine = lineTop - bar - 8;
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
-      const head = (card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24;
-      by = Math.max(by, Math.min(Math.min(head, c.bottom) - floor, keepLine));
+      const head = Math.min((card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24, c.bottom);
+      if (c.top - by < floor && head - by > floor + 1) by = Math.max(lineMin, Math.min(by, c.top - floor));
     }
     if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
     }
+    // nothing pinned and "Next" below the window: the cue under the verdict line says Enter goes on
+    const pinned = !!pinRef.current && getComputedStyle(pinRef.current).position === 'fixed';
+    const nb = nextRef.current?.getBoundingClientRect();
+    setEnterCue(!pinned && !!nb && nb.bottom - Math.max(by, 0) > window.innerHeight);
   }, [shown]);
   // While "Next" is pinned, a control that takes focus in the panel must sit clear of it and of its fade, so the
   // focus ring is always seen (US-18, UI-SPEC 11). The browser's own focus scroll honours scroll-padding.
@@ -405,6 +410,7 @@ export function Session() {
     setLoad({ state: 'ready', view: next });
     setChosen(null);
     setShown(null);
+    setEnterCue(false);
     setIndex(index + 1);
   };
 
@@ -441,6 +447,13 @@ export function Session() {
               }}
             >
             <Verdict correct={shown.correct} answerTrue={shown.answerTrue}>
+              {enterCue && (
+                <p className={styles.cue} aria-hidden="true" data-enter-cue>
+                  {t('session.enterCue', { next: isLast ? t('common.finish') : t('common.next') })}
+                </p>
+              )}
+              {/* under the verdict line, next to the statement it is about (G1) */}
+              <p className={styles.small}>{t('word.hint')}</p>
               <WhyLine
                 key={item.qid}
                 why={hidden ? null : shown.why}
@@ -449,7 +462,6 @@ export function Session() {
                 onReport={() => report.current?.showModal?.()}
               />
               {shown.sameRule && <SameRule s={shown.sameRule} onEnlarge={setFigure} />}
-              <p className={styles.small}>{t('word.hint')}</p>
             </Verdict>
             </div>
           )}

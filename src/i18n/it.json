@@ -579,6 +579,7 @@
   "date.month": "Mese",
   "date.year": "Anno",
   "word.hint": "Tocca una parola della domanda per la spiegazione o per tenerla.",
+  "session.enterCue": "Invio: {next}",
   "word.add": "Aggiungi alle mie parole",
   "word.remove": "Togli dalle mie parole",
   "word.none": "Questa non è una parola trappola. Puoi comunque tenerla tra le tue parole.",

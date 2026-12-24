@@ -45,6 +45,7 @@ vi.mock('../../src/app/api', () => ({
     startSession: m.startSession,
     answer: m.answer,
     finishSession: m.finishSession,
+    getProgress: () => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 }),
     prefs: { get: m.prefsGet, set: m.prefsSet },
   },
   ISSUES_URL: 'https://github.com/example/via-libera/issues',
@@ -785,7 +786,9 @@ describe('Session: words, sheets and Esc', () => {
     expect(screen.getByRole('button', { name: 'sempre' }).hasAttribute('data-mark')).toBe(true);
     expect(screen.getByRole('button', { name: 'casco' }).hasAttribute('data-mark')).toBe(false);
     // the whole statement is one tab stop; the arrows move inside it
-    const words = ['Il', 'casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
+    // a function word ("Il") is plain text: nothing to keep (w6 G4); every other word is tappable
+    expect(screen.queryByRole('button', { name: 'Il' })).toBeNull();
+    const words = ['casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
     expect(words.filter((w) => w.tabIndex === 0)).toHaveLength(1);
     fireEvent.keyDown(words[0]!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(words[1]);
