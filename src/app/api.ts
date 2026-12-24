@@ -18,6 +18,10 @@ import {
   TARGET_E,
   addDay,
   bookTheExam,
+  bookFacts,
+  BOOK_E_HI,
+  BOOK_MAX_ERRORS,
+  repeatedRules,
   countedPerDay,
   MOCKS_PER_DAY,
   chapterRanks,
@@ -206,8 +210,19 @@ export interface SessionSummary {
   wrong: { item: StatementView; choice: Choice | null; answerTrue: boolean }[];
 }
 
+/** A rule (subtopic) by name (ruling #8): the bank's Italian subtopic label, and its topic in the interface language. */
+export interface RuleName {
+  key: string;
+  /** the subtopic label (Italian, render with lang="it"); null when the bank has none, then use the topic */
+  name: string | null;
+  chapter: number;
+  topic: string;
+}
+
 export interface ProgressView {
-  stops: { id: string; state: 'done' | 'now' | 'later'; progress: number }[];
+  stops: { id: string; state: 'done' | 'now' | 'later'; progress: number; checks: MileCheck[] }[];
+  /** Rules missed in 2 of the last 5 mocks (ruling #9): advice on "Book the exam", not a condition. */
+  repeated: RuleName[];
   /** Weakest first. */
   topics: { chapter: number; name: string; right: number; total: number; weight: number }[];
   /** Handed-in mocks only, oldest first. */
@@ -531,7 +546,38 @@ interface Mile {
   id: string;
   done: boolean;
   progress: number;
+  /** the conditions of the stop with the learner's own numbers (ruling #24) */
+  checks: MileCheck[];
 }
+
+/** One condition of a milestone (ruling #24): what the learner has against what the stop needs. `atMost`: the
+ *  number must not go above `need` (errors, open mistakes); else it must reach it. Decimals are rounded to 1. */
+export interface MileCheck {
+  key: MileCheckKey;
+  have: number;
+  need: number;
+  ok: boolean;
+  atMost?: true;
+}
+export type MileCheckKey =
+  | 'checkAnswers'
+  | 'trapAnswers'
+  | 'trapRate'
+  | 'mockAnswers'
+  | 'mockChanges'
+  | 'topicsOk'
+  | 'openMistakes'
+  | 'expected'
+  | 'mocksTaken'
+  | 'mocksGood'
+  | 'mocksMean'
+  | 'mocksTime'
+  | 'bookGood'
+  | 'bookDays'
+  | 'bookFresh'
+  | 'bookWorst'
+  | 'bookExpected'
+  | 'bookExpectedHi';
 
 interface Derived {
   key: string;
@@ -598,7 +644,8 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   }
   const trapRate = tn ? tw / tn : 0;
   const plainRate = pn ? pwr / pn : null;
-  const rOk = tn >= 60 && plainRate !== null && trapRate <= 1.3 * Math.max(plainRate, 0.03);
+  const trapCap = 1.3 * Math.max(plainRate ?? 0, 0.03);
+  const rOk = tn >= 60 && plainRate !== null && trapRate <= trapCap;
   const dOk = examN >= 60 && (hurt / examN) * 30 <= 1;
   // M2 All topics: 20 answers and P(wrong) at most 7% (quota-2 chapters) or 10% in every chapter
   const okC = perCh.filter((n, c) => n >= 20 && (E.pw[c] ?? 1) <= (eb.quota[c] === 2 ? 0.07 : 0.1)).length;
@@ -615,26 +662,59 @@ function milestones(st: EngineState, E: { mid: number; hi: number; pw: number[] 
   // M5 Book the exam (D-05, D-55): the gated bookTheExam itself, over the same booking mocks the simulator uses
   // (abandoned mocks left out, n = statements drawn). Its progress bar is unchanged.
   const good3 = last3.filter((t) => t.errors <= 2).length;
-  const eOk = E.mid <= TARGET_E && E.hi <= 3.0;
-  const m5 = bookTheExam(E, appBookingMocks(tests, sessions, dayAt));
+  const eOk = E.mid <= TARGET_E && E.hi <= BOOK_E_HI;
+  const booking = appBookingMocks(tests, sessions, dayAt);
+  const bf = bookFacts(booking);
+  const m5 = bookTheExam(E, booking);
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const atLeast = (key: MileCheckKey, have: number, need: number): MileCheck => ({ key, have, need, ok: have >= need });
+  const atMost = (key: MileCheckKey, have: number, need: number, ok = have <= need): MileCheck => ({ key, have, need, ok, atMost: true });
+  const timedOk = last5.filter((t) => t.secs === undefined || t.secs <= EXAM_SECS - 180).length;
   return [
-    { id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N) },
-    { id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)) },
-    { id: 'M2', done: okC === eb.chapters, progress: clamp01(okC / eb.chapters) },
+    {
+      id: 'M0', done: m0, progress: clamp01(checkN / CHECK_N),
+      checks: [prefs.checkState === 'done' ? { key: 'checkAnswers', have: Math.max(checkN, CHECK_MIN_RESULT), need: CHECK_MIN_RESULT, ok: true } : atLeast('checkAnswers', checkN, CHECK_MIN_RESULT)],
+    },
+    {
+      id: 'M1', done: rOk && dOk, progress: clamp01(Math.min(1, tn / 60) * (rOk ? 1 : 0.8) * (dOk ? 1 : 0.8)),
+      checks: [
+        atLeast('trapAnswers', tn, 60),
+        atMost('trapRate', Math.round(trapRate * 100), Math.round(trapCap * 100), plainRate !== null && trapRate <= trapCap),
+        atLeast('mockAnswers', examN, 60),
+        atMost('mockChanges', r1(examN ? (hurt / examN) * 30 : 0), 1, examN > 0 && (hurt / examN) * 30 <= 1),
+      ],
+    },
+    { id: 'M2', done: okC === eb.chapters, progress: clamp01(okC / eb.chapters), checks: [atLeast('topicsOk', okC, eb.chapters)] },
     {
       id: 'M3',
       done: m3,
       progress: clamp01(0.5 * Math.min(1, 10 / Math.max(10, open)) + 0.5 * Math.min(1, Math.max(0, (6 - E.mid) / (6 - 2.5)))),
+      checks: [atMost('openMistakes', open, 10), atMost('expected', r1(E.mid), 2.5, E.mid <= 2.5)],
     },
     {
       id: 'M4',
       done: m4,
       progress: clamp01(last5.length ? (good5 / 4) * 0.6 + (mean5 !== null ? Math.min(1, 2 / Math.max(2, mean5)) * 0.4 : 0) : 0),
+      checks: [
+        atLeast('mocksTaken', last5.length, 5),
+        atLeast('mocksGood', good5, 4),
+        atMost('mocksMean', r1(mean5 ?? 0), 2, mean5 !== null && mean5 <= 2),
+        atLeast('mocksTime', timedOk, 5),
+      ],
     },
     {
       id: 'M5',
       done: m5,
       progress: clamp01(0.4 * (good3 / 3) + 0.6 * (eOk ? 1 : Math.max(0, (6 - E.mid) / (6 - TARGET_E)))),
+      // the booking rule's own numbers (D-05, ruling #9), over the same booking list as bookTheExam
+      checks: [
+        atLeast('bookGood', bf.good3, 3),
+        atLeast('bookDays', bf.days3, 3),
+        atLeast('bookFresh', bf.last3 ? bf.fresh3 : 0, 3),
+        atMost('bookWorst', bf.worst5, BOOK_MAX_ERRORS, bf.last3 > 0 && bf.worst5 <= BOOK_MAX_ERRORS),
+        atMost('bookExpected', r1(E.mid), TARGET_E, E.mid <= TARGET_E),
+        atMost('bookExpectedHi', r1(E.hi), BOOK_E_HI, E.hi <= BOOK_E_HI),
+      ],
     },
   ];
 }
@@ -669,6 +749,13 @@ const qiOf = (qid: string): number => {
   if (qi === undefined) throw new Error(`unknown statement ${qid}`);
   return qi;
 };
+
+/** A subtopic key ("chapter:subtopic") by name (ruling #8); the topic is the fallback. */
+function ruleName(key: string): RuleName {
+  const [c = 0, sIx = -1] = key.split(':').map(Number);
+  const name = B?.chapters?.[c]?.subs?.[sIx];
+  return { key, name: typeof name === 'string' && name.trim() ? name : null, chapter: c, topic: topicName(c) };
+}
 
 function topicName(ch: number): string {
   const c = B?.chapters?.[ch];
@@ -1340,6 +1427,7 @@ export const api: Api = {
       id: x.id,
       state: cur === -1 || i < cur ? ('done' as const) : i === cur ? ('now' as const) : ('later' as const),
       progress: x.progress,
+      checks: x.checks,
     }));
     const per = B.chapters.map(() => ({ right: 0, total: 0 }));
     for (const e of events) {
@@ -1355,7 +1443,8 @@ export const api: Api = {
       .map((c: { right: number; total: number }, chapter: number) => ({ chapter, name: topicName(chapter), ...c, weight: Math.round(B.quota[chapter]) }))
       .sort((a: { right: number; total: number }, b: { right: number; total: number }) => a.right / (a.total || 1) - b.right / (b.total || 1));
     const mocks = handedInMocks().map(({ id, day, errors }) => ({ id, day, errors }));
-    return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length };
+    const repeated = repeatedRules(countedMocks().map((m) => tests.find((t) => t.id === m.id)?.missedSubs as string[] | undefined)).map(ruleName);
+    return { stops, topics, mocks, studyDays: engineStudyDays(d.st.days).length, repeated };
   },
 
   async getMistakes() {

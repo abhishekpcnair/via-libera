@@ -2,14 +2,14 @@
 // (2) goal status, one sentence that always tells the truth, with the goal card when tight or not reachable (D-49);
 // (3) mock chart, errors per handed-in mock against a line at 3; (4) topic bars, weakest first.
 // One filled button: "Go to today's plan". No pass-% headline anywhere.
-import { api, chaptersWithRules, getGoalStatus, type GoalStatus, type ProgressView } from '../../app/api';
+import { api, chaptersWithRules, getGoalStatus, type GoalStatus, type MileCheck, type ProgressView, type RuleName } from '../../app/api';
 import { useEffect, useRef } from 'react';
 import { GOAL_PATH, go, pathOf, useRoute } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
-import { TickIcon } from '../shared/Icons';
+import { CrossIcon, TickIcon } from '../shared/Icons';
 import { GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
 import { dateSentence, GoalCard } from './GoalCard';
@@ -44,7 +44,80 @@ async function loadAll(): Promise<Data> {
 
 // ---------- (1) road ----------
 
-function Road({ stops }: { stops: ProgressView['stops'] }) {
+/** One sentence per milestone condition (ruling #24). */
+const CHECKS: Record<MileCheck['key'], Key> = {
+  checkAnswers: 'review.check.checkAnswers',
+  trapAnswers: 'review.check.trapAnswers',
+  trapRate: 'review.check.trapRate',
+  mockAnswers: 'review.check.mockAnswers',
+  mockChanges: 'review.check.mockChanges',
+  topicsOk: 'review.check.topicsOk',
+  openMistakes: 'review.check.openMistakes',
+  expected: 'review.check.expected',
+  mocksTaken: 'review.check.mocksTaken',
+  mocksGood: 'review.check.mocksGood',
+  mocksMean: 'review.check.mocksMean',
+  mocksTime: 'review.check.mocksTime',
+  bookGood: 'review.check.bookGood',
+  bookDays: 'review.check.bookDays',
+  bookFresh: 'review.check.bookFresh',
+  bookWorst: 'review.check.bookWorst',
+  bookExpected: 'review.check.bookExpected',
+  bookExpectedHi: 'review.check.bookExpectedHi',
+};
+
+
+/** The current stop's conditions with the learner's own numbers (ruling #24): a bar with its value, then one line per
+ *  condition with a tick or a cross and the words "done" / "not yet" for screen readers. */
+function StopChecks({ stop, name, repeated }: { stop: ProgressView['stops'][number]; name: string; repeated: RuleName[] }) {
+  const { t } = useT();
+  const pct = Math.round(stop.progress * 100);
+  const line = (c: MileCheck) => t(CHECKS[c.key], { have: c.have, need: c.need });
+  return (
+    <div className={styles.checks} data-testid="stop-checks">
+      <div
+        className={`${styles.track} ${styles.stopTrack}`}
+        role="progressbar"
+        aria-label={t('review.check.bar', { stop: name })}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <span className={styles.fill} style={{ width: `${pct}%` }} />
+      </div>
+      {stop.checks.length > 0 && (
+        <ul className={styles.checkList}>
+          {stop.checks.map((c) => (
+            <li key={c.key} className={c.ok ? styles.checkOk : styles.checkTodo}>
+              <span className={styles.checkIcon} aria-hidden="true">
+                {c.ok ? <TickIcon size={14} /> : <CrossIcon size={14} />}
+              </span>
+              <span>
+                {line(c)}
+                <span className="sr-only">{` (${c.ok ? t('review.check.ok') : t('review.check.todo')})`}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* ruling #9: a rule missed in 2 of the last 5 mocks is advice on "Book the exam", never a condition */}
+      {stop.id === 'M5' && repeated.length > 0 && (
+        <p className={styles.advice} data-testid="book-advice">
+          {t('review.check.repeated', { count: repeated.length })}{' '}
+          {repeated.slice(0, 3).map((r, k) => (
+            <span key={r.key}>
+              {k > 0 && ', '}
+              {r.name ? <span lang="it">{r.name}</span> : r.topic}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Road({ stops, repeated = [] }: { stops: ProgressView['stops']; repeated?: RuleName[] }) {
   const { t } = useT();
   const now = stops.find((s) => s.state === 'now');
   const bookReached = stops.some((s) => s.id === 'M5' && s.state !== 'later');
@@ -69,7 +142,10 @@ function Road({ stops }: { stops: ProgressView['stops'] }) {
         })}
       </ol>
       {now && STOPS[now.id] ? (
-        <p className={styles.move}>{t(STOPS[now.id]!.move)}</p>
+        <>
+          <p className={styles.move}>{t(STOPS[now.id]!.move)}</p>
+          <StopChecks stop={now} name={t(STOPS[now.id]!.name)} repeated={repeated} />
+        </>
       ) : (
         <p className={styles.move}>{t('review.road.allDone')}</p>
       )}
@@ -340,7 +416,7 @@ export function Progress() {
       )}
       {load.state === 'ready' && (
         <>
-          <Road stops={load.data.progress.stops} />
+          <Road stops={load.data.progress.stops} repeated={load.data.progress.repeated} />
           {/* the one filled action sits right under "Next:", in view with or without the goal warning */}
           <div className={shared.actions}>
             <Button variant="filled" onClick={() => go('/today')}>

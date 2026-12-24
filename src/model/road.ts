@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// LEGACY (ruling #24): the ported road of the parent app, kept for the golden tests and the simulator's port only. The
+// app's milestone checks are api.ts milestones() `checks`, shown on Progress; nothing in the app reads this file.
 // The road to the exam: milestone labels, what each takes with your numbers, and the stops the road draws.
 // mileChecks and the helpers are ported as-is; roadStops is the data the app's ExamRoad drew, without the elements.
 import { EXAM_SECS, type Bank } from './bank';

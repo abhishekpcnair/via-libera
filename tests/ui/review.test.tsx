@@ -78,13 +78,20 @@ const goal = (over: Partial<GoalStatus> = {}): GoalStatus => ({
 
 const progress = (over: Partial<ProgressView> = {}): ProgressView => ({
   stops: [
-    { id: 'M0', state: 'done', progress: 1 },
-    { id: 'M1', state: 'now', progress: 0.4 },
-    { id: 'M2', state: 'later', progress: 0.2 },
-    { id: 'M3', state: 'later', progress: 0 },
-    { id: 'M4', state: 'later', progress: 0 },
-    { id: 'M5', state: 'later', progress: 0 },
+    { id: 'M0', state: 'done', progress: 1, checks: [] },
+    {
+      id: 'M1', state: 'now', progress: 0.4,
+      checks: [
+        { key: 'trapAnswers', have: 24, need: 60, ok: false },
+        { key: 'trapRate', have: 12, need: 13, ok: true, atMost: true },
+      ],
+    },
+    { id: 'M2', state: 'later', progress: 0.2, checks: [] },
+    { id: 'M3', state: 'later', progress: 0, checks: [] },
+    { id: 'M4', state: 'later', progress: 0, checks: [] },
+    { id: 'M5', state: 'later', progress: 0, checks: [] },
   ],
+  repeated: [],
   topics: [
     { chapter: 9, name: 'Lights (Luci)', right: 0, total: 0, weight: 1 },
     { chapter: 4, name: 'Right of way (Precedenza e incroci)', right: 6, total: 10, weight: 2 },
@@ -326,7 +333,7 @@ describe('Progress', () => {
     h.getProgress.mockResolvedValue(progress());
     render(<Progress />);
     const region = await screen.findByRole('region', { name: 'Your road to the exam' });
-    const stops = within(region).getAllByRole('listitem');
+    const stops = within(within(region).getAllByRole('list')[0]!).getAllByRole('listitem');
     expect(stops.map((s) => s.textContent)).toEqual([
       'CheckReached',
       'Trap wordsYou are here',
@@ -338,6 +345,33 @@ describe('Progress', () => {
     expect(stops[1]!.getAttribute('aria-current')).toBe('step');
     expect(within(region).getByText(/^Next: learn to spot trap words such as mai, sempre, solo/)).toBeTruthy();
     expect(screen.queryByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeNull();
+  });
+
+  it('the current stop: a bar with its value and each condition with its own numbers (ruling #24)', async () => {
+    h.getProgress.mockResolvedValue(progress());
+    render(<Progress />);
+    const bar = await screen.findByRole('progressbar', { name: 'How far along: Trap words' });
+    expect(bar.getAttribute('aria-valuenow')).toBe('40');
+    const checks = within(screen.getByTestId('stop-checks')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(checks).toEqual(['Answers on statements with trap words: 24 of 60 (not yet)', 'Errors on trap words: 12 in 100 answers (at most 13) (done)']);
+    expect(screen.queryByTestId('book-advice')).toBeNull();
+  });
+
+  it('on "Book the exam": a rule missed in 2 of the last 5 mocks is advice, named in Italian (ruling #9)', async () => {
+    h.getProgress.mockResolvedValue(
+      progress({
+        stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({
+          id, state: id === 'M5' ? ('now' as const) : ('done' as const), progress: id === 'M5' ? 0.7 : 1,
+          checks: id === 'M5' ? [{ key: 'bookFresh' as const, have: 2, need: 3, ok: false }] : [],
+        })),
+        repeated: [{ key: '4:2', name: 'Incrocio con semaforo', chapter: 4, topic: 'Right of way (Precedenza e incroci)' }, { key: '9:0', name: null, chapter: 9, topic: 'Lights (Luci)' }],
+      }),
+    );
+    render(<Progress />);
+    const advice = await screen.findByTestId('book-advice');
+    expect(advice.textContent).toBe('Advice before you book: you missed these rules in 2 of your last 5 mocks: Incrocio con semaforo, Lights (Luci).');
+    expect(within(advice).getByText('Incrocio con semaforo').getAttribute('lang')).toBe('it');
+    expect(screen.getByText('Of your last 3 mocks, mostly new statements: 2 of 3')).toBeTruthy();
   });
 
   it('topics: the judged ones weakest first, then one group under "Too few answers yet" (D-47)', async () => {
@@ -367,7 +401,7 @@ describe('Progress', () => {
 
   it('shows the fixed "aim for 2" line once Book the exam is reached', async () => {
     h.getProgress.mockResolvedValue(
-      progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1 })) }),
+      progress({ stops: ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'].map((id) => ({ id, state: 'done' as const, progress: 1, checks: [] })) }),
     );
     h.getGoalStatus.mockResolvedValue(goal({ kind: 'ready' }));
     render(<Progress />);
