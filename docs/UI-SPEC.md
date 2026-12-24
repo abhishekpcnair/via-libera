@@ -90,7 +90,7 @@ The `max-width:719px` type block stays. Below 720px there is one fluid fallback 
 ### 5.1 Welcome / language
 - **Purpose**: pick the interface language.
 - **Layout**: road strip, wordmark, one line of promise, two equal large buttons "Italiano" and "English". Each shows its line in its own language. Below, in small text: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
-- Below that, a text link: **"I have a saved copy"** / **"Ho una copia salvata"**. It opens Restore (5.12). A successful restore skips setup and lands on Today.
+- Below that, two text links side by side, one per language: **"I have a saved copy"** (`lang="en"`) and **"Ho una copia salvata"** (`lang="it"`). Each opens Restore (5.12) in its own language; a copy that holds no language keeps that one. A successful restore skips setup and lands on Today.
 - **Primary**: none filled; the two language buttons are equal (the only exception to the one-filled-button rule).
 - **States**: loading = wordmark only. Error (content failed to load) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 

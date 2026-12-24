@@ -1,10 +1,11 @@
 // UI-SPEC 5.1 Welcome / language. The learner has not picked a language yet, so the language buttons, the "free"
-// line and the restore link are shown in both languages, each part with its own lang attribute.
+// line and the restore links are shown in both languages, each part with its own lang attribute. There are two restore
+// links, one per language: each opens the restore dialog in its own language.
 // Loading (wordmark only) and the content error are handled by the app root before this screen mounts.
 import { useRef, useState, type ChangeEvent } from 'react';
 import { BackupError, type BackupSummary, api } from '../../app/api';
 import { goFrom } from '../../app/router';
-import { type Lang, getLang, tIn, useT } from '../../i18n/t';
+import { type Lang, fmtDate, fmtNumber, getLang, tIn } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Page } from '../shared/Page';
 import { closeDialog, openDialog, readFileText } from './firstRunDialog';
@@ -21,23 +22,26 @@ type Restore =
   | { state: 'error'; message: string };
 
 export function Welcome() {
-  const { t, fmtDate, fmtNumber } = useT();
   const [busy, setBusy] = useState<Lang | null>(null);
-  const [failed, setFailed] = useState(false);
+  // the language the restore dialog speaks: the one of the link that opened it
+  const [dl, setDl] = useState<Lang>(getLang);
+  const t = (key: Parameters<typeof tIn>[1], params?: Parameters<typeof tIn>[2]) => tIn(dl, key, params);
+  // the language whose button could not be saved: the error is said in it
+  const [failed, setFailed] = useState<Lang | null>(null);
   const [restore, setRestore] = useState<Restore>({ state: 'idle' });
   const file = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   const pick = async (lang: Lang) => {
     setBusy(lang);
-    setFailed(false);
+    setFailed(null);
     try {
       // saving the language already lets the first-run guard open Setup; the help pack may load long after that, by
       // when the learner can be in the check. Only a learner still on Welcome is moved (DEF-43)
       await api.prefs.set({ lang });
       goFrom('welcome', '/setup');
     } catch {
-      setFailed(true);
+      setFailed(lang);
       setBusy(null);
     }
   };
@@ -77,10 +81,11 @@ export function Welcome() {
       // Today confirms it for one visit, in the restored language (UI-SPEC 5.12)
       noteRestored(report.answersAdded);
       const p = api.prefs.get();
+      // a copy without a language keeps the one of the link that was used
       // a restore skips setup and lands on Today; with no check in the file, "Finish the check" is step 1 (D-25).
       // Only what the copy lacks is written: Today keeps the plan that was saved (US-03, D-40)
       await api.prefs.set({
-        ...(p.lang ? {} : { lang: getLang() }),
+        ...(p.lang ? {} : { lang: dl }),
         ...(p.setupDone ? {} : { setupDone: true }),
         ...(p.checkState === 'none' ? { checkState: 'partial' as const } : {}),
       });
@@ -112,8 +117,8 @@ export function Welcome() {
         </div>
 
         {failed && (
-          <p role="alert" className={styles.error}>
-            {t('first-run.welcome.saveError')}
+          <p role="alert" className={styles.error} lang={failed}>
+            {tIn(failed, 'first-run.welcome.saveError')}
           </p>
         )}
 
@@ -133,19 +138,22 @@ export function Welcome() {
           ))}
         </p>
 
-        <div>
-          <Button variant="text" className={styles.restore} onClick={() => file.current?.click()} disabled={busy !== null}>
-            {ORDER.map((l, i) => (
-              <span key={l}>
-                {i > 0 && (
-                  <span className={styles.sep} aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                <span lang={l}>{tIn(l, 'first-run.welcome.restore')}</span>
-              </span>
-            ))}
-          </Button>
+        <div className={styles.restores}>
+          {ORDER.map((l) => (
+            <Button
+              key={l}
+              variant="text"
+              lang={l}
+              className={styles.restore}
+              onClick={() => {
+                setDl(l);
+                file.current?.click();
+              }}
+              disabled={busy !== null}
+            >
+              {tIn(l, 'first-run.welcome.restore')}
+            </Button>
+          ))}
           <input
             ref={file}
             type="file"
@@ -159,15 +167,15 @@ export function Welcome() {
         </div>
       </div>
 
-      <dialog ref={dialog} aria-labelledby="restore-title" className={styles.dialog} onCancel={() => setRestore({ state: 'idle' })}>
+      <dialog ref={dialog} lang={dl} aria-labelledby="restore-title" className={styles.dialog} onCancel={() => setRestore({ state: 'idle' })}>
         <h2 id="restore-title">{t('first-run.restore.title')}</h2>
         {restore.state === 'busy' && <p role="status">{t('common.loading')}</p>}
         {restore.state === 'preview' && (
           <>
             <p>
               {restore.summary.lastAnswerTs
-                ? t('first-run.restore.summary', { answers: fmtNumber(restore.summary.answers), date: fmtDate(restore.summary.lastAnswerTs) })
-                : t('first-run.restore.summaryNoDate', { answers: fmtNumber(restore.summary.answers) })}
+                ? t('first-run.restore.summary', { answers: fmtNumber(restore.summary.answers, dl), date: fmtDate(restore.summary.lastAnswerTs, dl) })
+                : t('first-run.restore.summaryNoDate', { answers: fmtNumber(restore.summary.answers, dl) })}
             </p>
             <p>{t('first-run.restore.merge')}</p>
             <div className={styles.actions}>

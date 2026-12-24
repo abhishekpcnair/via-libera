@@ -196,7 +196,10 @@ describe('Welcome', () => {
     h.api.backup.preview.mockResolvedValue({ answers: 412, lastAnswerTs: Date.UTC(2027, 2, 3, 12), problems: [] });
     h.api.backup.restore.mockResolvedValue({ answersAdded: 412, problems: [] });
     render(<Welcome />);
-    expect(screen.getByRole('button', { name: /I have a saved copy/ }).textContent).toContain('Ho una copia salvata');
+    // one link per language, each in its own language
+    expect(screen.getByRole('button', { name: 'I have a saved copy' }).getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('button', { name: 'Ho una copia salvata' }).getAttribute('lang')).toBe('it');
+    fireEvent.click(screen.getByRole('button', { name: 'I have a saved copy' }));
     const file = new File(['{"app":"via-libera"}'], 'via-libera-2027-03-03.json', { type: 'application/json' });
     fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [file] } });
     const dialog = await screen.findByRole('dialog', { hidden: true });
@@ -220,6 +223,18 @@ describe('Welcome', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Restore', hidden: true }));
     await waitFor(() => expect(location.hash).toBe('#/today'));
     for (const [patch] of h.api.prefs.set.mock.calls) expect(patch).toEqual({});
+  });
+
+  it('the Italian link opens the dialog in Italian', async () => {
+    h.api.backup.preview.mockResolvedValue({ answers: 60, lastAnswerTs: null, problems: [] });
+    render(<Welcome />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ho una copia salvata' }));
+    fireEvent.change(screen.getByTestId('restore-file'), { target: { files: [new File(['{}'], 'copia.json')] } });
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    expect(dialog.getAttribute('lang')).toBe('it');
+    expect(within(dialog).getByRole('heading', { hidden: true }).textContent).toBe('Ripristina da una copia');
+    await within(dialog).findByText('Questa copia contiene 60 risposte.');
+    expect(within(dialog).getByRole('button', { name: 'Ripristina', hidden: true })).toBeTruthy();
   });
 
   it('refuses a file that is not a copy, and changes nothing', async () => {

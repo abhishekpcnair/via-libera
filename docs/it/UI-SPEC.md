@@ -89,7 +89,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ### 5.1 Benvenuto / lingua
 - **Scopo**: scegliere la lingua dell'interfaccia.
 - **Layout**: striscia di strada, logotipo, una riga di promessa, due grandi pulsanti uguali "Italiano" e "English". Ognuno mostra la sua riga nella propria lingua. Sotto, in piccolo: "Free. No account. Your progress stays on this device." / "Gratis. Senza account. I tuoi progressi restano su questo dispositivo."
-- Sotto ancora, un link testuale: **"I have a saved copy"** / **"Ho una copia salvata"**. Apre il ripristino (5.12). Un ripristino riuscito salta la configurazione e porta a Oggi.
+- Sotto ancora, due link testuali affiancati, uno per lingua: **"I have a saved copy"** (`lang="en"`) e **"Ho una copia salvata"** (`lang="it"`). Ognuno apre il ripristino (5.12) nella propria lingua; una copia senza lingua tiene quella del link. Un ripristino riuscito salta la configurazione e porta a Oggi.
 - **Principale**: nessun pulsante pieno; i due pulsanti della lingua sono uguali (l'unica eccezione alla regola del pulsante pieno unico).
 - **Stati**: caricamento = solo logotipo. Errore (contenuti non caricati) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
 
