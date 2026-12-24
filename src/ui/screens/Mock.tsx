@@ -5,7 +5,7 @@ import { api, getOpenSession, getTimedOutMock, type Choice, type SessionView } f
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -19,7 +19,23 @@ import styles from './Mock.module.css';
 export const TIME_UP_KEY = 'vl.mockTimeUp';
 /** The id of the last "time ran out while the app was closed" mock whose notice was shown. */
 export const RAN_OUT_SEEN_KEY = 'vl.mockRanOutSeen';
+/** Dots a row: 2 rows of 15 in the column, 3 rows of 10 below 720px, where 15 cells would be too small to tap. */
 const PER_ROW = 15;
+const PER_ROW_NARROW = 10;
+const NARROW = '(max-width: 719px)';
+
+/** True below 720px wide; follows the window. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(NARROW);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return narrow;
+}
 
 /** True once per mock that timed out while the app was closed (UI-SPEC 5.7): the notice is not repeated. */
 function takeRanOut(): boolean {
@@ -74,6 +90,20 @@ export function Mock() {
     return open ? { name: 'run', s: open } : { name: 'confirm' };
   });
   const [ranOut] = useState(() => phase.name === 'confirm' && takeRanOut());
+  // early in the route (the "All topics" stop not reached yet), a fail is likely: say so before the start (G1)
+  const [early, setEarly] = useState(false);
+  const confirming = phase.name === 'confirm';
+  useEffect(() => {
+    if (!confirming) return;
+    let alive = true;
+    api.getProgress().then(
+      (p) => alive && setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done')),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [confirming]);
 
   const start = async () => {
     setPhase({ name: 'starting' });
@@ -102,6 +132,9 @@ export function Mock() {
             </p>
           )}
           <p>{t('mock.confirmBody')}</p>
+          {/* "no help" in plain words: in English it also means no English meanings (G1) */}
+          <p className={styles.small}>{t('mock.confirmEnglish')}</p>
+          {early && <p data-testid="mock-early">{t('mock.confirmEarly')}</p>}
           <div className={styles.actions}>
             <Button variant="filled" onClick={() => void start()}>
               {t('mock.start')}
@@ -128,11 +161,13 @@ export function Mock() {
 
 /**
  * The height of the scrolling text box, or null when the whole statement fits above the pinned answers. Whole lines only,
- * so no line is ever cut in half. Below 560px nothing is pinned and the page scrolls as usual.
+ * so no line is ever cut in half. Below 560px high (below 800px in a window under 720px wide) nothing is pinned and
+ * the page scrolls as usual.
  */
 function textRoom(text: HTMLElement, pin: HTMLElement | null): number | null {
   const answers = pin?.querySelector('[role="group"]');
-  if (!pin || !answers || window.innerHeight < 560) return null;
+  // nothing pinned (below 560px high, or the narrow short window): the page scrolls, the text needs no box of its own
+  if (!pin || !answers || window.innerHeight < 560 || getComputedStyle(pin).position !== 'sticky') return null;
   const css = getComputedStyle(text);
   const line = parseFloat(css.lineHeight);
   if (!line) return null;
@@ -157,6 +192,8 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const textRef = useRef<HTMLParagraphElement>(null);
   const handInDialog = useRef<HTMLDialogElement>(null);
   const pinned = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const handInRef = useRef<HTMLButtonElement>(null);
   const finishing = useRef(false);
 
   useEffect(() => {
@@ -211,6 +248,9 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       const r = api.answer({ sessionId: session.id, index, choice, ms: performance.now() - shownAt.current });
       setAnswers((prev) => prev.map((a, i) => (i === index ? choice : a)));
       r.saved.catch((e: unknown) => onSaveError(errText(e)));
+      // as in practice: after the answer focus goes to "Next" (to "Hand in" on the last statement); the answer can still
+      // be changed with Shift+Tab or a click
+      requestAnimationFrame(() => (last ? handInRef : nextRef).current?.focus());
     } catch (e) {
       onSaveError(errText(e));
     }
@@ -270,7 +310,17 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         <div className={more ? `${styles.run} ${styles.cued}` : styles.run} aria-busy={busy}>
           {/* at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements;
               a statement that has to scroll keeps its own box of whole lines (D-47) */}
-          <div className={box === null ? styles.stage : undefined}>
+          <div
+            className={box === null ? styles.stage : undefined}
+            onKeyDown={(e) => {
+              // V / F on the statement text, where focus lands on each statement (D-b)
+              if (busy || e.target !== textRef.current) return;
+              const c = answerKey(e, 'mock', api.prefs.get().keys);
+              if (!c) return;
+              e.preventDefault();
+              choose(c);
+            }}
+          >
             <Statement
               key={item.qid}
               ref={textRef}
@@ -290,11 +340,11 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             <AnswerButtons mode="mock" chosen={answers[index] ?? null} onAnswer={choose} disabled={busy} keys={api.prefs.get().keys} />
             <div className={styles.actions}>
               {!last && (
-                <Button variant={all ? 'outlined' : 'filled'} onClick={() => open(index + 1)} disabled={busy}>
+                <Button ref={nextRef} variant={all ? 'outlined' : 'filled'} onClick={() => open(index + 1)} disabled={busy}>
                   {t('common.next')}
                 </Button>
               )}
-              <Button variant={all ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.showModal()} disabled={busy}>
+              <Button ref={handInRef} variant={all ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.showModal()} disabled={busy}>
                 {t('mock.handIn')}
               </Button>
             </div>
@@ -329,13 +379,18 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   );
 }
 
-/** 2 rows of 15 numbered dots. One tab stop; arrows (and Home/End) move, Enter or click opens (UI-SPEC 11). */
+/**
+ * 2 rows of 15 numbered dots (3 rows of 10 below 720px, with a legend). One tab stop; arrows (and Home/End) move,
+ * Enter or click opens (UI-SPEC 11).
+ */
 function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; current: number; onOpen: (i: number) => void }) {
   const { t } = useT();
   const [focus, setFocus] = useState(current);
   const [seen, setSeen] = useState(current);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const n = answers.length;
+  const narrow = useNarrow();
+  const perRow = narrow ? PER_ROW_NARROW : PER_ROW;
 
   // follow the current statement (render-time sync, no effect)
   if (seen !== current) {
@@ -350,7 +405,7 @@ function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; cur
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: PER_ROW, ArrowUp: -PER_ROW };
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRow, ArrowUp: -perRow };
     const by = step[e.key];
     if (by !== undefined) {
       e.preventDefault();
@@ -365,26 +420,45 @@ function DotGrid({ answers, current, onOpen }: { answers: (Choice | null)[]; cur
   };
 
   return (
-    <div role="group" aria-label={t('mock.grid')} className={styles.grid} onKeyDown={onKeyDown}>
-      {answers.map((a, i) => (
-        <button
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          tabIndex={i === focus ? 0 : -1}
-          className={[styles.dot, a !== null ? styles.filled : '', i === current ? styles.current : ''].filter(Boolean).join(' ')}
-          aria-label={a !== null ? t('mock.dotAnswered', { n: i + 1 }) : t('mock.dotOpen', { n: i + 1 })}
-          aria-current={i === current ? 'step' : undefined}
-          onClick={() => {
-            setFocus(i);
-            onOpen(i);
-          }}
-        >
-          <span aria-hidden="true">{i + 1}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div role="group" aria-label={t('mock.grid')} className={styles.grid} onKeyDown={onKeyDown}>
+        {answers.map((a, i) => (
+          <button
+            key={i}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            tabIndex={i === focus ? 0 : -1}
+            className={[styles.dot, a !== null ? styles.filled : '', i === current ? styles.current : ''].filter(Boolean).join(' ')}
+            aria-label={a !== null ? t('mock.dotAnswered', { n: i + 1 }) : t('mock.dotOpen', { n: i + 1 })}
+            aria-current={i === current ? 'step' : undefined}
+            onClick={() => {
+              setFocus(i);
+              onOpen(i);
+            }}
+          >
+            <span aria-hidden="true">{i + 1}</span>
+          </button>
+        ))}
+      </div>
+      {/* the narrow grid explains its three looks; the dots' names already say it to a screen reader */}
+      {narrow && (
+        <p className={styles.legend} aria-hidden="true" data-testid="mock-legend">
+          <span>
+            <span className={`${styles.key} ${styles.keyCurrent}`} />
+            {t('mock.legendCurrent')}
+          </span>
+          <span>
+            <span className={`${styles.key} ${styles.keyFilled}`} />
+            {t('mock.legendAnswered')}
+          </span>
+          <span>
+            <span className={styles.key} />
+            {t('mock.legendOpen')}
+          </span>
+        </p>
+      )}
+    </>
   );
 }

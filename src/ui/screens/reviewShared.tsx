@@ -55,6 +55,23 @@ export function ReviewSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
+/**
+ * A chapter name with its Italian marked for screen readers: the Italian name in the Italian interface, and in English
+ * "Right-of-way signs (Segnali di precedenza)" with the bracketed Italian part in lang="it". Stands in for the shared
+ * G5 helper until that lands; then this one goes.
+ */
+export function TopicName({ name }: { name: string }) {
+  const { lang } = useT();
+  if (lang === 'it') return <span lang="it">{name}</span>;
+  const m = /^(.*\S)\s*\(([^)]*)\)\s*$/.exec(name);
+  if (!m) return <>{name}</>;
+  return (
+    <>
+      {m[1]} (<span lang="it">{m[2]}</span>)
+    </>
+  );
+}
+
 /** Mistakes | Words sub-tabs. */
 export function ReviewTabs({ current }: { current: 'mistakes' | 'words' }) {
   const { t } = useT();

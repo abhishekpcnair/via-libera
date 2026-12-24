@@ -10,6 +10,11 @@
   font-size: var(--fs-stop);
 }
 
+/* focus lands on the word when the sheet opens: no ring on that programmatic focus, as on the page headings */
+.word:focus {
+  outline: none;
+}
+
 .trap {
   padding-left: var(--s-4);
   border-left: 3px solid var(--blu);

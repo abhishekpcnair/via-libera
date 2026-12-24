@@ -11,7 +11,7 @@ import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
 import { Page } from '../shared/Page';
 import { SafeHtml } from '../shared/SafeHtml';
-import { ReviewSkeleton, useReviewData } from './reviewShared';
+import { ReviewSkeleton, TopicName, useReviewData } from './reviewShared';
 import styles from './Revision.module.css';
 
 function leave() {
@@ -73,7 +73,7 @@ function Rules({ chapter }: { chapter: number }) {
         exit="close"
         onStop={leave}
       />
-      <Page title="screen.revision" heading={api.topicName(chapter)}>
+      <Page title="screen.revision" heading={<TopicName name={api.topicName(chapter)} />}>
         {load.state === 'loading' && <ReviewSkeleton rows={2} />}
         {load.state === 'error' && (
           <ErrorCard message={t('review.loadError')} safe actionLabel={t('common.tryAgain')} onAction={retry} details={load.detail} />

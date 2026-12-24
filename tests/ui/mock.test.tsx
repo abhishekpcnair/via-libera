@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     startSession: vi.fn(),
     answer: vi.fn(),
     finishSession: vi.fn(),
+    getProgress: vi.fn(() => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 })),
     prefs: { get: () => ({ keys: true }) },
   },
   getOpenSession: vi.fn(),
@@ -96,6 +97,21 @@ describe('Mock: confirm', () => {
     expect(screen.getByText('30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start the mock' })).toBeTruthy();
     expect(h.api.startSession).not.toHaveBeenCalled();
+  });
+
+  it('says what "no help" means, and that it is early before the All topics stop (G1)', async () => {
+    h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'now', progress: 0.2, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 1 });
+    render(<Mock />);
+    expect(screen.getByText(/^No help means no English meanings/)).toBeTruthy();
+    expect(await screen.findByTestId('mock-early')).toBeTruthy();
+  });
+
+  it('has no early line once All topics is reached', async () => {
+    h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'done', progress: 1, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 9 });
+    render(<Mock />);
+    await waitFor(() => expect(h.api.getProgress).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByTestId('mock-early')).toBeNull();
   });
 
   it('starts a free mock and shows statement 1, the timer and 30 named dots', async () => {
@@ -397,6 +413,28 @@ describe('Debrief', () => {
     } finally {
       h.errorReviewOn.mockReturnValue(false);
     }
+  });
+
+  it('names no topic when the errors are spread, and reassures an early fail with a link to the plan (U-05, G1)', async () => {
+    h.api.getProgress.mockResolvedValue({ stops: [{ id: 'M2', state: 'now', progress: 0.3, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 2 });
+    const wrong = Array.from({ length: 6 }, (_, i) => ({ item: stmt(i + 1, i), choice: 'F' as const, answerTrue: true, why: null, topic: `T${i}` }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 6, passed: false, wrong, weakest: { chapter: 0, name: 'T0', errors: 1 } }));
+    render(<Debrief />);
+    expect(await screen.findByTestId('debrief-spread')).toBeTruthy();
+    expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
+    const early = await screen.findByTestId('debrief-early');
+    expect(within(early).getByRole('link', { name: 'See the plan' }).getAttribute('href')).toBe('#/today');
+    h.api.getProgress.mockResolvedValue({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 });
+  });
+
+  it('"Show all" moves focus to the first row it added; English users get the meaning in each row', async () => {
+    const wrong = Array.from({ length: 7 }, (_, i) => ({ item: stmt(i + 1, 2), choice: 'F' as const, answerTrue: true, why: 'Perché sì.', topic: 'T', meaning: `Meaning ${i + 1}` }));
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 7, passed: false, wrong, weakest: { chapter: 2, name: 'T', errors: 7 } }));
+    render(<Debrief />);
+    expect(await screen.findByText('Meaning 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7 wrong' }));
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Frase numero 6'));
+    expect(document.activeElement?.tagName).toBe('LI');
   });
 
   it('says Non superato in Italian with the exam term once', async () => {

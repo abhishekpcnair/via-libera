@@ -25,7 +25,7 @@ import { go } from '../../app/router';
 import { type Key, type Translator, useT } from '../../i18n/t';
 import { SessionBar } from '../session/SessionBar';
 import { WordSheet } from '../session/WordSheet';
-import { AnswerButtons } from '../shared/AnswerButtons';
+import { AnswerButtons, answerKey } from '../shared/AnswerButtons';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
 import { ErrorCard } from '../shared/ErrorCard';
@@ -191,6 +191,8 @@ export function Session() {
   const [start] = useState(initial);
   const [load, setLoad] = useState<Load>(start.load);
   const [index, setIndex] = useState(start.index);
+  /** The statement the block was opened on: the bar gives the reason there, then only the topic (w6 G4). */
+  const [blockStart, setBlockStart] = useState(start.index);
   const [chosen, setChosen] = useState<Choice | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -205,6 +207,8 @@ export function Session() {
   const verdictRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  /** Below 560px nothing is pinned: "Next" is past the panel, so a line says Enter goes on (200% zoom, w6 G4). */
+  const [enterCue, setEnterCue] = useState(false);
 
   const finish = useCallback(
     (v: SessionView) =>
@@ -247,23 +251,34 @@ export function Session() {
     const body = v.querySelector('details[open] [data-why-body]');
     const need = body ? body.getBoundingClientRect().bottom - floor : 0;
     if (need > by) by = shown.figure ? Math.min(need, box.top - bar - 8) : Math.max(by, Math.min(need, keepTop));
-    by = Math.max(by, line + 8 - floor);
-    // the "True, on the same rule" card (D-56) is read in full when the statement can stay in view (D-45); otherwise at
-    // least its heading and two lines clear the fade, so the learner sees there is more, as long as the verdict line
-    // stays under the session bar (w5-r1-ux M1). A card with a figure would otherwise start under "Next".
+    const lineMin = line + 8 - floor;
+    by = Math.max(by, lineMin);
+    // the "True, on the same rule" card (D-56) is read in full when the statement can stay in view (D-45). It never
+    // pushes the statement under the session bar, and it never sits half behind the pinned "Next": when its heading and
+    // two lines cannot clear the fade, it starts below the fade and the fade says there is more (w6 G4)
     const card = v.querySelector('[data-same-rule]');
     if (card) {
       const c = card.getBoundingClientRect();
-      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
-      const keepLine = lineTop - bar - 8;
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
-      const head = (card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24;
-      by = Math.max(by, Math.min(Math.min(head, c.bottom) - floor, keepLine));
+      const lineTop = v.querySelector('p')?.getBoundingClientRect().top ?? box.top;
+      const head = Math.min((card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24, c.bottom);
+      if (c.top - by < floor && head - by > floor + 1) {
+        const below = c.top - floor;
+        if (below >= Math.max(lineMin, 0)) by = Math.min(by, below);
+        // the card already starts above the fade with no scroll at all: it cannot go below it, so its heading and two
+        // lines are brought clear, as far as the verdict line under the bar (w5-r1-ux M1); here only, the statement
+        // may go under the bar
+        else by = Math.max(by, Math.min(head - floor, lineTop - bar - 8));
+      }
     }
     if (by > 0) {
       const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: by, behavior: smooth ? 'smooth' : 'auto' });
     }
+    // nothing pinned and "Next" below the window: the cue under the verdict line says Enter goes on
+    const pinned = !!pinRef.current && getComputedStyle(pinRef.current).position === 'fixed';
+    const nb = nextRef.current?.getBoundingClientRect();
+    setEnterCue(!pinned && !!nb && nb.bottom - Math.max(by, 0) > window.innerHeight);
   }, [shown]);
   // While "Next" is pinned, a control that takes focus in the panel must sit clear of it and of its fade, so the
   // focus ring is always seen (US-18, UI-SPEC 11). The browser's own focus scroll honours scroll-padding.
@@ -339,6 +354,12 @@ export function Session() {
       <Page title="screen.session" strip>
         <Card>
           <p className={styles.endLine}>{t('daily.session.end', { done: summary.answered, right: summary.correct })}</p>
+          {/* where the wrong ones went (G1 U-09): a link, so the card keeps its one button */}
+          {summary.correct < summary.answered && (
+            <p data-testid="end-saved">
+              {t('daily.session.endErrors', { count: summary.answered - summary.correct })} <a href="#/mistakes">{t('daily.session.toMistakes')}</a>
+            </p>
+          )}
           <div className={styles.endActions}>
             {/* the error review (D-57), only when it is on and the session had errors; never after an error review */}
             {errorReviewOn('practice') && load.view && load.view.reason !== 'errors' && summary.correct < summary.answered && (
@@ -357,6 +378,7 @@ export function Session() {
                       setChosen(null);
                       setShown(null);
                       setIndex(0);
+                      setBlockStart(0);
                       setLoad({ state: 'ready', view: v });
                     },
                     () => go('/today'),
@@ -383,6 +405,14 @@ export function Session() {
   const answered = view.answers.filter((a) => a !== null).length + (shown && view.answers[index] === null ? 1 : 0);
   const keys = api.prefs.get().keys;
   const hidden = isWhyHidden(item.qid);
+  // the reason is read once, on the block's first statement; after that the bar names only the topic
+  // a words review has no reason and no topic: the bar says what it is (w6 G4)
+  const barLabel =
+    view.stepId === 'review-words'
+      ? t('daily.session.words')
+      : index === blockStart
+        ? firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight))
+        : (shortTopic(view.topic) ?? '');
 
   const onAnswer = (choice: Choice) => {
     if (shown) return;
@@ -405,6 +435,7 @@ export function Session() {
     setLoad({ state: 'ready', view: next });
     setChosen(null);
     setShown(null);
+    setEnterCue(false);
     setIndex(index + 1);
   };
 
@@ -422,9 +453,19 @@ export function Session() {
 
   return (
     <>
-      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight)) || undefined} exit="pause" onStop={() => go('/today')} />
+      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={barLabel || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
-        <div className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}>
+        <div
+          className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}
+          onKeyDown={(e) => {
+            // V / F on the statement text, where focus lands on each new statement (D-b)
+            if (shown || e.target !== textRef.current) return;
+            const c = answerKey(e, 'practice', keys);
+            if (!c) return;
+            e.preventDefault();
+            onAnswer(c);
+          }}
+        >
           {view.rules?.[index] && <RuleCard r={view.rules[index]!} />}
           <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
           <div className={styles.answers}>
@@ -441,6 +482,13 @@ export function Session() {
               }}
             >
             <Verdict correct={shown.correct} answerTrue={shown.answerTrue}>
+              {enterCue && (
+                <p className={styles.cue} aria-hidden="true" data-enter-cue>
+                  {t('session.enterCue', { next: isLast ? t('common.finish') : t('common.next') })}
+                </p>
+              )}
+              {/* under the verdict line, next to the statement it is about (G1) */}
+              <p className={styles.small}>{t('word.hint')}</p>
               <WhyLine
                 key={item.qid}
                 why={hidden ? null : shown.why}
@@ -449,7 +497,6 @@ export function Session() {
                 onReport={() => report.current?.showModal?.()}
               />
               {shown.sameRule && <SameRule s={shown.sameRule} onEnlarge={setFigure} />}
-              <p className={styles.small}>{t('word.hint')}</p>
             </Verdict>
             </div>
           )}

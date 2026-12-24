@@ -46,6 +46,7 @@ vi.mock('../../src/app/api', () => ({
     startSession: m.startSession,
     answer: m.answer,
     finishSession: m.finishSession,
+    getProgress: () => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 }),
     prefs: { get: m.prefsGet, set: m.prefsSet },
   },
   ISSUES_URL: 'https://github.com/example/via-libera/issues',
@@ -795,12 +796,36 @@ describe('Session (practice)', () => {
     await flush();
     expect(m.finishSession).toHaveBeenCalledWith('p1', 'done');
     expect(screen.getByText('3 done, 2 correct')).toBeTruthy();
+    // where the wrong one went (G1 U-09): a line and a link, not a second button
+    expect(screen.getByTestId('end-saved').textContent).toBe('The one you got wrong is saved in Mistakes. Open Mistakes');
+    expect(screen.getByRole('link', { name: 'Open Mistakes' }).getAttribute('href')).toBe('#/mistakes');
     const back = screen.getByRole('button', { name: 'Back to today' });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(document.activeElement).toBe(back);
     expect(sessionStorage.getItem('vl.session')).toBeNull();
     fireEvent.click(back);
     expect(location.hash).toBe('#/today');
+  });
+
+  it('the session bar gives the reason on the first statement, then only the topic (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ reason: 'share', topic: 'Right of way (Precedenza)', weight: 3 }));
+    m.answer.mockReturnValue(answerResult(true, true));
+    render(<Session />);
+    await flush();
+    const bar = () => document.querySelector('[data-session-bar] p')?.textContent ?? '';
+    expect(bar()).toMatch(/^1 of 3Right of way: /);
+    fireEvent.click(screen.getByRole('button', { name: 'VERO' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await flush();
+    expect(bar()).toBe('2 of 3Right of way');
+  });
+
+  it('a words review names itself in the session bar (w6 G4)', async () => {
+    m.getLatestOpenSession.mockReturnValue(sessionView({ stepId: 'review-words', reason: null }));
+    render(<Session />);
+    await flush();
+    expect(document.querySelector('[data-session-bar] p')?.textContent).toBe('1 of 3Review words');
   });
 
   it('Next goes to the next statement and moves focus to it', async () => {
@@ -883,7 +908,9 @@ describe('Session: words, sheets and Esc', () => {
     expect(screen.getByRole('button', { name: 'sempre' }).hasAttribute('data-mark')).toBe(true);
     expect(screen.getByRole('button', { name: 'casco' }).hasAttribute('data-mark')).toBe(false);
     // the whole statement is one tab stop; the arrows move inside it
-    const words = ['Il', 'casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
+    // a function word ("Il") is plain text: nothing to keep (w6 G4); every other word is tappable
+    expect(screen.queryByRole('button', { name: 'Il' })).toBeNull();
+    const words = ['casco', 'va', 'sempre', 'allacciato'].map((name) => screen.getByRole('button', { name }));
     expect(words.filter((w) => w.tabIndex === 0)).toHaveLength(1);
     fireEvent.keyDown(words[0]!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(words[1]);
@@ -922,6 +949,30 @@ describe('Session: words, sheets and Esc', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
+  it('the word sheet opens on the word, scrolled to the top, and announces add and remove (w6 G4)', async () => {
+    m.getWordHelp.mockResolvedValue({ word: 'casco', meaning: 'helmet', trap: null, saved: false });
+    m.setWordSaved.mockResolvedValue(undefined);
+    render(<LiveRegion />);
+    await start();
+    await answer();
+    fireEvent.click(screen.getByRole('button', { name: 'casco' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'casco' });
+    expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: 'casco' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add to my words' }));
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe('“casco” added to your words.'));
+  });
+
+  it('V and F answer while focus is on the statement text (D-b)', async () => {
+    await start();
+    const text = screen.getByText('Il casco va sempre allacciato');
+    text.focus();
+    fireEvent.keyDown(text, { key: 'f' });
+    await flush();
+    expect(m.answer).toHaveBeenCalledWith(expect.objectContaining({ choice: 'F' }));
+  });
+
   it('Esc with the lightbox or the report sheet open does not open Pause', async () => {
     await start();
     fireEvent.click(screen.getByRole('button', { name: 'Enlarge the figure' }));
@@ -935,6 +986,10 @@ describe('Session: words, sheets and Esc', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1);
     open().forEach((d) => (d as HTMLDialogElement).close());
+    // the Esc that has just closed a dialog does not go on to open Pause (w6 G4)
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(open()).toHaveLength(0);
+    await act(() => new Promise((r) => setTimeout(r, 450)));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(open()).toHaveLength(1); // nothing open: Esc is Pause
     expect(open()[0]?.getAttribute('aria-labelledby')).toBe('session-sheet-title');

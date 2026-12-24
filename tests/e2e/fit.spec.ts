@@ -44,7 +44,8 @@ async function misfit(page: Page, text?: string): Promise<string[]> {
 
 /**
  * w5-r1-ux M1: the same-rule card ends above the fade over "Next", or its heading and two lines are clear of the fade
- * with the verdict line still in view (the statement stays on screen first, D-45).
+ * with the verdict line still in view (the statement stays on screen first, D-45). When neither fits without pushing
+ * the statement under the session bar, the card starts below the fade, never half behind "Next" (w6 G4).
  */
 async function cardReadable(page: Page): Promise<void> {
   const place = await page.locator('[data-same-rule]').evaluate((c) => {
@@ -56,10 +57,11 @@ async function cardReadable(page: Page): Promise<void> {
     const head = c.querySelector('h2')!.getBoundingClientRect();
     const line = c.closest('section')!.querySelector('p')!.getBoundingClientRect();
     const r = c.getBoundingClientRect();
-    return { whole: r.bottom <= fade + 1, head: Math.min(head.bottom + 48, r.bottom) <= fade + 1 && line.top >= bar - 1, top: Math.round(r.top), bottom: Math.round(r.bottom), fade: Math.round(fade), fig: !!c.querySelector('img') };
+    const stage = c.closest('section')!.parentElement!.parentElement!.getBoundingClientRect();
+    return { whole: r.bottom <= fade + 1, head: Math.min(head.bottom + 48, r.bottom) <= fade + 1 && line.top >= bar - 1, below: r.top >= fade - 1 && stage.top >= bar - 5, top: Math.round(r.top), bottom: Math.round(r.bottom), fade: Math.round(fade), fig: !!c.querySelector('img') };
   });
   if (process.env.VL_FIT_LOG) console.log('same-rule card', JSON.stringify(place));
-  expect(place.whole || place.head, `the card is readable: ${JSON.stringify(place)}`).toBe(true);
+  expect(place.whole || place.head || place.below, `the card is readable: ${JSON.stringify(place)}`).toBe(true);
 }
 
 test('normal text 1024x640, English: the same-rule card is reached by the verdict scroll (E7, w5-r1-ux M1) @full', async ({ page }) => {

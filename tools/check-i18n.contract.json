@@ -31,7 +31,6 @@
     "mock.earlyNext": "Debrief: next line after mock.earlyFail",
     "mock.weakestSpread": "Debrief: instead of mock.weakest when no topic has most of the errors",
     "mock.exit": "Mock: short label of the leave button on narrow screens (aria-label stays session.leaveMock)",
-    "mock.legendBlank": "Mock: legend under the statement grid",
     "review.topics.rankNote": "Progress: one line under the topics heading",
     "review.goal.studyMore": "Progress goal card: first option when the date is tight (before move and change)",
     "review.goal.reason.margin": "Progress goal card: reason line when the far-date margin applies",

@@ -16,6 +16,7 @@ vi.mock('../../src/app/api', async (orig) => {
 import { getNotes, wordUnits } from '../../src/app/api';
 import { setLang } from '../../src/i18n/t';
 import { Revision } from '../../src/ui/screens/Revision';
+import { TopicName } from '../../src/ui/screens/reviewShared';
 import { WordSheet } from '../../src/ui/session/WordSheet';
 import { SafeHtml } from '../../src/ui/shared/SafeHtml';
 
@@ -26,6 +27,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Rules for this topic', () => {
+  it('marks the Italian part of an English chapter name (G5)', () => {
+    setLang('en');
+    const { container } = render(<TopicName name="Right-of-way signs (Segnali di precedenza)" />);
+    expect(container.textContent).toBe('Right-of-way signs (Segnali di precedenza)');
+    expect(screen.getByText('Segnali di precedenza').getAttribute('lang')).toBe('it');
+    setLang('it');
+  });
+
   it('shows one rule per card, "n di m", Avanti, then Fatto', async () => {
     h.getRules.mockResolvedValue([
       { title: 'Prima regola', html: '<p>Uno</p>' },
@@ -34,6 +43,8 @@ describe('Rules for this topic', () => {
     render(<Revision />);
     expect(await screen.findByRole('heading', { level: 2, name: 'Prima regola' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Precedenza' })).toBeTruthy();
+    // the chapter name is marked as Italian (G5)
+    expect(screen.getByText('Precedenza').getAttribute('lang')).toBe('it');
     expect(screen.getByText('1 di 2')).toBeTruthy();
     expect(screen.getByText(/^Regola scritta per questa app\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
