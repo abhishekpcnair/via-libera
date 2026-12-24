@@ -66,10 +66,18 @@ export const PASS_MIN = 1;
 export const PASS_MAX = 9;
 const clampPass = (x: number) => Math.min(PASS_MAX, Math.max(PASS_MIN, x));
 
-/** The pass chance as "about n of 10 mocks", with its range; integers, 1 <= lo <= n <= hi <= 9 (D-71). */
-export function passOf10(pass: number, lo = pass, hi = pass): { n: number; lo: number; hi: number } {
-  const n = clampPass(Math.round(10 * pass));
-  return { n, lo: Math.min(n, clampPass(Math.round(10 * lo))), hi: Math.max(n, clampPass(Math.round(10 * hi))) };
+/** The pass chance as "about n of 10 mocks", with its range; integers, 1 <= lo <= n <= hi <= 9 (D-71).
+ *  `top` / `bottom` mark the clamped ends from the unclamped count: round(10 x pass) is 10 / 0 (D-72). */
+export function passOf10(pass: number, lo = pass, hi = pass): { n: number; lo: number; hi: number; top: boolean; bottom: boolean } {
+  const raw = Math.round(10 * pass);
+  const n = clampPass(raw);
+  return {
+    n,
+    lo: Math.min(n, clampPass(Math.round(10 * lo))),
+    hi: Math.max(n, clampPass(Math.round(10 * hi))),
+    top: raw >= 10,
+    bottom: raw <= 0,
+  };
 }
 
 /** A chance right (0 to 1) and its range as whole numbers out of 10, lo <= mid <= hi. */

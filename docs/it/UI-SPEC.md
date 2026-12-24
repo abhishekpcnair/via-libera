@@ -228,7 +228,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Principale**: nessuno, tranne "Finisci il test" nello stato vuoto (meno di 25 risposte nel test iniziale).
 - **Stati**: elencati nella storia, sezione 6.
 - **Come realizzata** (D-70): l'intervallo del giorno è quello del Risultato; la fascia del grafico parte dal primo giorno di `statsDaily`; i gruppi di stime sono la stima arrotondata su 10; l'elenco degli argomenti apre le regole di ogni capitolo in un riquadro chiuso; l'indice della pagina è una riga di pulsanti testuali che portano il focus al titolo di ogni scheda.
-- **Correzioni dalla revisione** (D-71): il numero di simulazioni superate è mostrato tra 1 e 9 ("9 o più", "1 o meno"); i giudizi sulle stime avvertono invece di promettere una correzione; la riga "Calcolato alla prima apertura di oggi" aspetta il merge di D-67.
+- **Correzioni dalla revisione** (D-71): il numero di simulazioni superate è mostrato tra 1 e 9 ("9 o più", "1 o meno"); i giudizi sulle stime avvertono invece di promettere una correzione; la riga "Calcolato alla prima apertura di oggi" aspetta il merge di D-67. Secondo giro (D-72): "9 o più" / "1 o meno" solo quando round(10 × pass) è 10 / 0; i giudizi sulle stime dicono da che parte sbaglia la stima d'esame in alto.
 
 ## 6. Stringhe chiave
 

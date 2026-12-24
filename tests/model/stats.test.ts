@@ -54,23 +54,31 @@ describe('the exam card numbers', () => {
     expect(errorsRange(0.2, [1])).toEqual({ mid: 0, lo: 0, hi: 0 });
   });
   it('pass chance as about n of 10, integers, lo <= n <= hi', () => {
-    expect(passOf10(0.64, 0.41, 0.83)).toEqual({ n: 6, lo: 4, hi: 8 });
-    expect(passOf10(0.5, 0.6, 0.4)).toEqual({ n: 5, lo: 5, hi: 5 });
+    expect(passOf10(0.64, 0.41, 0.83)).toEqual({ n: 6, lo: 4, hi: 8, top: false, bottom: false });
+    expect(passOf10(0.5, 0.6, 0.4)).toEqual({ n: 5, lo: 5, hi: 5, top: false, bottom: false });
   });
   it('the shown pass count stays within 1 to 9 (D-71): never "10 of 10" nor "0 of 10"', () => {
-    expect(passOf10(0.97)).toEqual({ n: 9, lo: 9, hi: 9 });
-    expect(passOf10(1, 0.9, 1)).toEqual({ n: 9, lo: 9, hi: 9 });
-    expect(passOf10(0.92, 0.7, 0.99)).toEqual({ n: 9, lo: 7, hi: 9 });
-    expect(passOf10(0.02)).toEqual({ n: 1, lo: 1, hi: 1 });
-    expect(passOf10(0, 0, 0.3)).toEqual({ n: 1, lo: 1, hi: 3 });
-    expect(passOf10(0.5, 0, 1)).toEqual({ n: 5, lo: 1, hi: 9 });
+    expect(passOf10(0.97)).toEqual({ n: 9, lo: 9, hi: 9, top: true, bottom: false });
+    expect(passOf10(1, 0.9, 1)).toEqual({ n: 9, lo: 9, hi: 9, top: true, bottom: false });
+    expect(passOf10(0.92, 0.7, 0.99)).toEqual({ n: 9, lo: 7, hi: 9, top: false, bottom: false });
+    expect(passOf10(0.02)).toEqual({ n: 1, lo: 1, hi: 1, top: false, bottom: true });
+    expect(passOf10(0, 0, 0.3)).toEqual({ n: 1, lo: 1, hi: 3, top: false, bottom: true });
+    expect(passOf10(0.5, 0, 1)).toEqual({ n: 5, lo: 1, hi: 9, top: false, bottom: false });
     for (let p = 0; p <= 1; p += 0.01) {
       const r = passOf10(p, Math.max(0, p - 0.2), Math.min(1, p + 0.2));
       expect(r.lo).toBeGreaterThanOrEqual(1);
       expect(r.hi).toBeLessThanOrEqual(9);
       expect(r.lo).toBeLessThanOrEqual(r.n);
       expect(r.n).toBeLessThanOrEqual(r.hi);
+      expect(r.top).toBe(Math.round(10 * p) >= 10);
+      expect(r.bottom).toBe(Math.round(10 * p) <= 0);
     }
+  });
+  it('"9 or more" and "1 or fewer" only at the unclamped ends, round(10 x pass) of 10 or 0 (D-72)', () => {
+    expect(passOf10(0.86)).toMatchObject({ n: 9, top: false, bottom: false });
+    expect(passOf10(0.96)).toMatchObject({ n: 9, top: true, bottom: false });
+    expect(passOf10(0.12)).toMatchObject({ n: 1, top: false, bottom: false });
+    expect(passOf10(0.03)).toMatchObject({ n: 1, top: false, bottom: true });
   });
   it('out of 10 with its range, no decimals', () => {
     const r = of10(0.734, 0.61, 0.86);

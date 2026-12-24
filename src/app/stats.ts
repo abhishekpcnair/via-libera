@@ -131,7 +131,7 @@ export async function getStats(): Promise<StatsView> {
     answers: src.predN,
     firstEstimate,
     firstAnswers: st.n,
-    today: { mid: er.mid, lo: er.lo, hi: er.hi, pass: pass.n, passLo: pass.lo, passHi: pass.hi },
+    today: { mid: er.mid, lo: er.lo, hi: er.hi, pass: pass.n, passLo: pass.lo, passHi: pass.hi, passTop: pass.top, passBottom: pass.bottom },
     series,
     bandSince: snapDays[0] ?? null,
     days: days28,

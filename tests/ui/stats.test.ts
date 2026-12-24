@@ -61,7 +61,10 @@ describe('Stats facade (D-68)', () => {
     expect([v.today.mid, v.today.lo, v.today.hi]).toEqual([result.errors.mid, result.errors.lo, result.errors.hi]);
     expect(v.today.passLo).toBeLessThanOrEqual(v.today.pass);
     expect(v.today.passHi).toBeGreaterThanOrEqual(v.today.pass);
-    for (const x of Object.values(v.today)) expect(Number.isInteger(x)).toBe(true);
+    const { passTop, passBottom, ...counts } = v.today;
+    expect(typeof passTop).toBe('boolean');
+    expect(typeof passBottom).toBe('boolean');
+    for (const x of Object.values(counts)) expect(Number.isInteger(x)).toBe(true);
     // the line closes on today; the mock is a square on its day
     expect(v.series[v.series.length - 1]!.day).toBe(day(T0));
     expect(v.series.find((p) => p.day === day(T0 - 2 * DAY))?.mockErrors).toEqual([5]);

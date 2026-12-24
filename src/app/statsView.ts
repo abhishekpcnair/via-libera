@@ -100,7 +100,7 @@ export interface StatsView {
   firstEstimate: boolean;
   /** answers the first estimate rests on */
   firstAnswers: number;
-  today: { mid: number; lo: number; hi: number; pass: number; passLo: number; passHi: number };
+  today: { mid: number; lo: number; hi: number; pass: number; passLo: number; passHi: number; passTop: boolean; passBottom: boolean };
   series: StatsPoint[];
   bandSince: string | null;
   days: StatsDay[];

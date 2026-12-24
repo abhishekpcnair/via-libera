@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({ getStats: vi.fn() }));
 vi.mock('../../src/app/stats', () => ({ getStats: h.getStats }));
 
 import { fmtDate, setLang } from '../../src/i18n/t';
+import { passOf10 } from '../../src/model/stats';
 import { Stats } from '../../src/ui/screens/Stats';
 
 const chapter = (over: Partial<StatsChapter> = {}): StatsChapter => ({
@@ -33,7 +34,7 @@ const view = (over: Partial<StatsView> = {}): StatsView => ({
   answers: 400,
   firstEstimate: false,
   firstAnswers: 60,
-  today: { mid: 5, lo: 3, hi: 7, pass: 3, passLo: 2, passHi: 5 },
+  today: { mid: 5, lo: 3, hi: 7, pass: 3, passLo: 2, passHi: 5, passTop: false, passBottom: false },
   series: [
     { day: '2027-03-27', mid: 6, lo: 4, hi: 8, mockErrors: [] },
     { day: '2027-03-28', mid: 5, lo: 3, hi: 7, mockErrors: [5] },
@@ -92,7 +93,7 @@ describe('Stats: the exam card', () => {
   });
 
   it('the first estimate: the tag and how many answers it rests on', async () => {
-    await show(view({ firstEstimate: true, firstAnswers: 30, today: { mid: 6, lo: 2, hi: 10, pass: 2, passLo: 1, passHi: 6 } }));
+    await show(view({ firstEstimate: true, firstAnswers: 30, today: { mid: 6, lo: 2, hi: 10, pass: 2, passLo: 1, passHi: 6, passTop: false, passBottom: false } }));
     const c = card('stats-exam');
     expect(within(c).getByText('First estimate')).toBeTruthy();
     expect(within(c).getByText('It rests on 30 answers, so the range is wide.')).toBeTruthy();
@@ -105,20 +106,27 @@ describe('Stats: the exam card', () => {
     expect(within(c).getByText('Shaded band: the likely range.')).toBeTruthy();
   });
 
-  it('the pass count at the top says "9 or more", never "10 of 10" (D-71)', async () => {
-    await show(view({ today: { mid: 1, lo: 0, hi: 2, pass: 9, passLo: 9, passHi: 9 } }));
-    expect(card('stats-pass').textContent).toBe('Out of 10 mocks today, you would pass 9 or more.');
+  /** The Exam card's pass line for a pass chance and its range, through passOf10 as getStats() builds it. */
+  const passText = async (pass: number, lo = pass, hi = pass) => {
+    const r = passOf10(pass, lo, hi);
+    await show(view({ today: { mid: 5, lo: 3, hi: 7, pass: r.n, passLo: r.lo, passHi: r.hi, passTop: r.top, passBottom: r.bottom } }));
+    const text = card('stats-pass').textContent;
     cleanup();
-    await show(view({ today: { mid: 1, lo: 0, hi: 3, pass: 9, passLo: 7, passHi: 9 } }));
-    expect(card('stats-pass').textContent).toBe('Out of 10 mocks today, you would pass 9 or more (at least 7).');
+    return text;
+  };
+
+  it('the pass count at the top says "9 or more" only when round(10 x pass) is 10, never "10 of 10" (D-71, D-72)', async () => {
+    expect(await passText(0.96)).toBe('Out of 10 mocks today, you would pass 9 or more.');
+    expect(await passText(0.96, 0.7, 1)).toBe('Out of 10 mocks today, you would pass 9 or more, and likely at least 7.');
+    expect(await passText(0.86)).toBe('Out of 10 mocks today, you would pass about 9.');
+    expect(await passText(0.86, 0.7, 0.97)).toBe('Out of 10 mocks today, you would pass about 9 (between 7 and 9).');
   });
 
-  it('the pass count at the bottom says "1 or fewer", never "0 of 10" (D-71)', async () => {
-    await show(view({ today: { mid: 12, lo: 9, hi: 15, pass: 1, passLo: 1, passHi: 1 } }));
-    expect(card('stats-pass').textContent).toBe('Out of 10 mocks today, you would pass 1 or fewer.');
-    cleanup();
-    await show(view({ today: { mid: 9, lo: 6, hi: 12, pass: 1, passLo: 1, passHi: 3 } }));
-    expect(card('stats-pass').textContent).toBe('Out of 10 mocks today, you would pass 1 or fewer (at most 3).');
+  it('the pass count at the bottom says "1 or fewer" only when round(10 x pass) is 0, never "0 of 10" (D-71, D-72)', async () => {
+    expect(await passText(0.03)).toBe('Out of 10 mocks today, you would pass 1 or fewer.');
+    expect(await passText(0.03, 0, 0.3)).toBe('Out of 10 mocks today, you would pass 1 or fewer, and likely at most 3.');
+    expect(await passText(0.12)).toBe('Out of 10 mocks today, you would pass about 1.');
+    expect(await passText(0.12, 0.02, 0.3)).toBe('Out of 10 mocks today, you would pass about 1 (between 1 and 3).');
   });
 });
 
@@ -188,11 +196,11 @@ describe('Stats: does the app guess right?', () => {
     expect(within(c).queryByRole('progressbar')).toBeNull();
   });
 
-  it('the three verdicts on the page; none promises that it corrects itself (D-71)', async () => {
+  it('the three verdicts on the page say which way the exam estimate is off; none promises that it corrects itself (D-71, D-72)', async () => {
     const cases = [
       ['match', 'Its guesses match your answers well.'],
-      ['hopeful', 'It has been too hopeful: you got fewer right than it expected. Read the estimate above as a little better than you are, and trust your mocks more.'],
-      ['careful', 'It has been too careful: you got more right than it expected. The estimate above may be a little low.'],
+      ['hopeful', 'It has been too hopeful: you got fewer right than it expected. You may be doing a little worse than the exam estimate at the top shows, so trust your mocks more.'],
+      ['careful', 'It has been too careful: you got more right than it expected. You may be doing a little better than the exam estimate at the top shows.'],
     ] as const;
     for (const [verdict, text] of cases) {
       await show(view({ calibration: { ...view().calibration!, verdict, gap: verdict === 'hopeful' ? -0.8 : verdict === 'careful' ? 0.8 : 0.1 } }));
@@ -247,7 +255,7 @@ describe('Stats in Italian', () => {
         firstEstimate: true,
         firstAnswers: 30,
         bandSince: '2027-03-27',
-        today: { mid: 1, lo: 0, hi: 3, pass: 9, passLo: 7, passHi: 9 },
+        today: { mid: 1, lo: 0, hi: 3, pass: 9, passLo: 7, passHi: 9, passTop: true, passBottom: false },
         days: days(28),
         studyDays28: 0,
         mocks: [],
@@ -260,7 +268,7 @@ describe('Stats in Italian', () => {
     expect(within(card('stats-exam')).getByText("Si basa su 30 risposte, quindi l'intervallo è ampio.")).toBeTruthy();
     expect(card('stats-exam').textContent).toMatch(/L'intervallo è mostrato dal/);
     expect(card('stats-exam').textContent).not.toMatch(/prima apertura|Cambia domani/);
-    expect(card('stats-pass').textContent).toBe('Su 10 simulazioni oggi, ne supereresti 9 o più (almeno 7).');
+    expect(card('stats-pass').textContent).toBe('Su 10 simulazioni oggi, ne supereresti 9 o più, e probabilmente almeno 7.');
     expect(within(card('stats-practice')).getByText('Ancora nessun giorno di studio negli ultimi 28.')).toBeTruthy();
     expect(within(card('stats-mocks')).getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
     expect(within(card('stats-guess')).getByText('Compare dopo circa 300 risposte tra esercizi e simulazioni. Finora ne hai 120.')).toBeTruthy();
@@ -270,13 +278,16 @@ describe('Stats in Italian', () => {
     expect(within(table).getByText('Ancora poche risposte')).toBeTruthy();
   });
 
-  it('the hopeful verdict in Italian', async () => {
+  it('the hopeful and careful verdicts in Italian (D-72)', async () => {
     setLang('it');
-    await show(view({ calibration: { ...view().calibration!, verdict: 'hopeful', gap: -0.8 } }));
-    await waitFor(() =>
-      expect(within(card('stats-guess')).getByTestId('guess-verdict').textContent).toBe(
-        "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Considera la stima qui sopra un po' migliore di te e fidati di più delle simulazioni.",
-      ),
-    );
+    const cases = [
+      ['hopeful', -0.8, "È stata troppo ottimista: ne hai fatte giuste meno del previsto. Forse stai andando un po' peggio di quanto dice la stima d'esame in alto: fidati di più delle simulazioni."],
+      ['careful', 0.8, "È stata troppo prudente: ne hai fatte giuste più del previsto. Forse stai andando un po' meglio di quanto dice la stima d'esame in alto."],
+    ] as const;
+    for (const [verdict, gap, text] of cases) {
+      await show(view({ calibration: { ...view().calibration!, verdict, gap } }));
+      await waitFor(() => expect(within(card('stats-guess')).getByTestId('guess-verdict').textContent).toBe(text));
+      cleanup();
+    }
   });
 });

@@ -57,11 +57,12 @@ const range = (t: Translator['t'], lo: number, hi: number) => (lo === hi ? Strin
 
 // ---------- S2 ----------
 
-/** "About n of 10 mocks"; at the clamped ends (D-71) "9 or more" and "1 or fewer", never "10" or "0". */
+/** "About n of 10 mocks"; "9 or more" and "1 or fewer" only when the unclamped count is 10 or 0 (D-71, D-72),
+ *  never "10" or "0". */
 function passLine(t: Translator['t'], p: StatsView['today']): string {
   const { pass: n, passLo: lo, passHi: hi } = p;
-  if (n >= PASS_MAX && hi >= PASS_MAX) return lo >= PASS_MAX ? t('stats.exam.passTopOne') : t('stats.exam.passTop', { lo });
-  if (n <= PASS_MIN && lo <= PASS_MIN) return hi <= PASS_MIN ? t('stats.exam.passBottomOne') : t('stats.exam.passBottom', { hi });
+  if (p.passTop) return lo >= PASS_MAX ? t('stats.exam.passTopOne') : t('stats.exam.passTop', { lo });
+  if (p.passBottom) return hi <= PASS_MIN ? t('stats.exam.passBottomOne') : t('stats.exam.passBottom', { hi });
   return lo === hi ? t('stats.exam.passOne', { n }) : t('stats.exam.pass', { n, lo, hi });
 }
 
