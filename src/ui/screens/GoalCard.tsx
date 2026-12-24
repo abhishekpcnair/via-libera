@@ -51,6 +51,16 @@ export function GoalCard({
       setBusy(false);
     }
   };
+  const keep = (
+    <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)} className={styles.keep}>
+      {t('review.goal.keep')}
+    </Button>
+  );
+  const move = goal.moveTo && (
+    <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
+      {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
+    </Button>
+  );
   return (
     <Card
       tone="check"
@@ -80,10 +90,15 @@ export function GoalCard({
         )}
         {/* the move button with its helper and "Keep my plan" under it: the helper is about the move only */}
         <div className={styles.move}>
-          {goal.moveTo && (
-            <Button variant="outlined" disabled={busy} onClick={act(() => api.prefs.set({ examDate: goal.moveTo }))}>
-              {t('review.goal.move', { date: fmtDate(goal.moveTo) })}
-            </Button>
+          {/* Today (compact): "Keep my plan" sits beside the move button, one row less under the reason line (D-70),
+              so the step's "Start" stays in view at 1024x640 (D-76) */}
+          {compact ? (
+            <div className={styles.under}>
+              {move}
+              {keep}
+            </div>
+          ) : (
+            move
           )}
           {/* only the move is offered: say why there is no minutes option (D-51). On Today (compact) the two helper
               lines run as one paragraph, so the step under the card keeps its "Start" in view at 1024x640 (D-76) */}
@@ -96,9 +111,7 @@ export function GoalCard({
                   .join(' ')}
               </p>
             )}
-            <Button variant="text" disabled={busy} onClick={act(keepGoalPlan)} className={styles.keep}>
-              {t('review.goal.keep')}
-            </Button>
+            {!compact && keep}
           </div>
         </div>
       </div>

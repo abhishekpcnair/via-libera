@@ -203,7 +203,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - Uno o due pulsanti, di pari peso:
   - "Study 50 minutes a day" / "Studia 50 minuti al giorno": solo quando il nuovo totale è 120 o meno. Cambia i minuti.
   - "Ask to move your exam to about 2 April" / "Chiedi di spostare l'esame verso il 2 aprile", con la nota "Check with your driving school first: your exam application has a deadline and a limited number of attempts." / "Prima chiedi all'autoscuola: la pratica per l'esame ha una scadenza e i tentativi sono limitati." (testo di w6/fix-2). Cambia solo la data salvata nell'app. Sulla scheda compatta di Oggi, la riga "Neanche 120 minuti al giorno renderebbero sicura questa data." apre lo stesso paragrafo della nota, così "Inizia" del passo resta visibile a 1024×640 (D-76).
-- Link testuale: "Keep my plan" / "Tieni il mio piano". Dopo, la scheda si riduce alla riga di stato dell'obiettivo in Progressi e torna dopo 7 giorni o quando lo scarto cresce di 10 minuti al giorno o più.
+- Link testuale: "Keep my plan" / "Tieni il mio piano"; sulla scheda compatta di Oggi sta accanto al pulsante per spostare l'esame (D-76). Dopo, la scheda si riduce alla riga di stato dell'obiettivo in Progressi e torna dopo 7 giorni o quando lo scarto cresce di 10 minuti al giorno o più.
 - L'obiettivo non viene mai abbassato.
 - **Data passata**: "Your exam date has passed." [Set a new date].
 - **Nessuna data**: Progressi dice "At this pace you are ready between 10 March and 2 April."
