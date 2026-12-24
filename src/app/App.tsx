@@ -1,5 +1,5 @@
 // Root: boot (store, content, window lock), first-run guards (D-03), shell and screen switch.
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/t';
 import { About } from '../ui/screens/About';
 import { Check } from '../ui/screens/Check';
@@ -26,6 +26,9 @@ import { api, type Prefs } from './api';
 import { AppShell, RoadStrip } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 import { type RouteName, go, useRoute } from './router';
+
+/** Stats is its own chunk (D-68): read now and then, so it is not in the first load. */
+const Stats = lazy(() => import('../ui/screens/Stats').then((m) => ({ default: m.Stats })));
 
 type Boot = { state: 'loading' } | { state: 'ready'; lock: 'ok' | 'elsewhere' } | { state: 'error'; detail: string };
 
@@ -67,6 +70,12 @@ function Screen({ name }: { name: RouteName }) {
       return <Words />;
     case 'progress':
       return <Progress />;
+    case 'stats':
+      return (
+        <Suspense fallback={null}>
+          <Stats />
+        </Suspense>
+      );
     case 'settings':
       return <Settings />;
     case 'about':

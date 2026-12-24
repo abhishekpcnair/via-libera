@@ -4,7 +4,7 @@
 // One filled button: "Go to today's plan". No pass-% headline anywhere.
 import { api, chaptersWithRules, getGoalStatus, type GoalStatus, type MileCheck, type ProgressView, type RuleName } from '../../app/api';
 import { useEffect, useRef } from 'react';
-import { GOAL_PATH, go, pathOf, useRoute } from '../../app/router';
+import { GOAL_PATH, STATS_TOPICS_PATH, go, pathOf, useRoute } from '../../app/router';
 import { type Key, useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { Card } from '../shared/Card';
@@ -16,6 +16,7 @@ import { dateSentence, GoalCard } from './GoalCard';
 import styles from './Progress.module.css';
 import shared from './Review.module.css';
 import { ReviewSkeleton, useReviewData } from './reviewShared';
+import { ProgressTabs } from './ProgressTabs';
 
 /** Stop names and the one line on what moves each forward (D-20 names). */
 const STOPS: Record<string, { name: Key; move: Key }> = {
@@ -399,6 +400,12 @@ function TopicBars({ topics, rules }: { topics: ProgressView['topics']; rules: S
           </ul>
         </>
       )}
+      {/* D-68: how the app works these out, on the Stats sub-tab */}
+      <p>
+        <a href={`#${STATS_TOPICS_PATH}`} className={styles.change}>
+          {t('review.topics.statsLink')}
+        </a>
+      </p>
     </section>
   );
 }
@@ -410,6 +417,7 @@ export function Progress() {
   const [load, retry] = useReviewData(loadAll);
   return (
     <Page title="screen.progress">
+      <ProgressTabs current="progress" />
       {load.state === 'loading' && <ReviewSkeleton rows={4} />}
       {load.state === 'error' && (
         <ErrorCard message={t('review.loadError')} safe actionLabel={t('common.tryAgain')} onAction={retry} details={load.detail} />

@@ -10,7 +10,7 @@ const TABS: ReadonlyArray<{ key: Key; path: string; match: RouteName[] }> = [
   { key: 'nav.today', path: '/today', match: ['today'] },
   { key: 'nav.practice', path: '/practice', match: ['practice'] },
   { key: 'nav.mistakes', path: '/mistakes', match: ['mistakes', 'words'] },
-  { key: 'nav.progress', path: '/progress', match: ['progress', 'revision'] },
+  { key: 'nav.progress', path: '/progress', match: ['progress', 'stats', 'revision'] },
 ];
 
 export interface AppShellProps {
