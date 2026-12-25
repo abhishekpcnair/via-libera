@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Settings, Help and About (UI-SPEC 5.12): component tests over a mocked facade.
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../src/i18n/t';
@@ -68,6 +69,7 @@ vi.mock('../../src/app/api', () => {
     openExternal: vi.fn(async () => undefined),
     getAboutInfo: vi.fn(async () => ({ version: '1.2.3', listCheckedOn: '2026-12-18' })),
     saveBackupFile: vi.fn(async () => ({ fileName: 'via-libera-progress-2027-03-03.json', where: 'downloads' })),
+    markBackupSaved: vi.fn(async () => undefined),
     resetAll: vi.fn(async () => undefined),
   };
 });
@@ -272,6 +274,24 @@ describe('Settings', () => {
         'Saved as via-libera-progress-2027-03-03.json in your downloads (on a phone: the Files or Downloads app). To bring it back: Settings, then Restore from a copy.',
       ),
     ).toBeTruthy();
+    // a saved copy clears Today's "Save a copy" reminder (M-11)
+    expect(mocked.markBackupSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cancelled save does not count as a saved copy (M-11)', async () => {
+    mocked.saveBackupFile!.mockResolvedValueOnce({ fileName: '', where: 'cancelled' });
+    render(<Settings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
+    await waitFor(() => expect(mocked.saveBackupFile).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(mocked.markBackupSaved).not.toHaveBeenCalled();
+  });
+
+  it('the Help link is at least 44px wide (m-21)', () => {
+    const css = readFileSync('src/ui/screens/Settings.module.css', 'utf8');
+    const rule = css.slice(css.indexOf('.links a {'), css.indexOf('}', css.indexOf('.links a {')));
+    expect(rule).toMatch(/min-width: var\(--tap\)/);
+    expect(rule).toMatch(/min-height: var\(--tap\)/);
   });
 
   it('keeps focus on "Save a copy" while and after it saves', async () => {
@@ -509,6 +529,19 @@ describe('Help', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show the hints again' }));
     expect(api.prefs.set).toHaveBeenCalledWith({ hintsSeen: false });
     expect(await screen.findByText('The hints will show on Today.')).toBeTruthy();
+  });
+
+  it('has a retake section right after booking (m-16), in EN and IT', () => {
+    render(<Help />);
+    const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(heads.indexOf('Already taken the exam?')).toBe(heads.indexOf('Booking the exam') + 1);
+    expect(screen.getByText(/at least a month after the first and within 6 months of the application/)).toBeTruthy();
+    cleanup();
+    setLang('it');
+    render(<Help />);
+    expect(screen.getByRole('heading', { name: "Hai già fatto l'esame?" })).toBeTruthy();
+    expect(screen.getByText(/almeno un mese dopo il primo ed entro 6 mesi dalla domanda/)).toBeTruthy();
+    setLang('en');
   });
 
   it('puts the phone install first and the Windows app second, then booking and the keys with the arrows', () => {

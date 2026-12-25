@@ -2,6 +2,12 @@
 // Every number is already rounded for the screen: integers, "out of 10" where the spec says so, lo <= mid <= hi.
 import type { ReasonCode, TodayStep } from './api';
 
+/** M-07: the mistakes today's plan reviews: the statements of its review steps, done or not. Stats and Mistakes both
+ *  read it, so the two say the same number as Today. */
+export function plannedReviews(steps: readonly { kind: string; size: number }[]): number {
+  return steps.filter((s) => s.kind === 'due').reduce((a, s) => a + s.size, 0);
+}
+
 export type HowSure = 'fair' | 'unsure' | 'few';
 
 export interface StatsRange {
@@ -108,7 +114,8 @@ export interface StatsView {
   medianMinutes: number;
   weeks: StatsWeek[];
   chapters: StatsChapter[];
-  mistakes: { open: number; closed: number; dueToday: number; days: string[]; dueNext7: number[]; week: number; openSeries: { day: string; open: number }[] };
+  /** planned: the mistakes today's plan reviews (M-07); the rest due today is optional extra review */
+  mistakes: { open: number; closed: number; dueToday: number; planned: number; days: string[]; dueNext7: number[]; week: number; openSeries: { day: string; open: number }[] };
   mocks: { id: string; day: string; errors: number; expected: number | null }[];
   mocksPassed5: number;
   mocksLast5: number;

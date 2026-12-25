@@ -175,6 +175,8 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
+  /* a short word ("Help", "Aiuto") is still a 44px target (m-21) */
+  min-width: var(--tap);
   font-size: var(--fs-s);
 }
 

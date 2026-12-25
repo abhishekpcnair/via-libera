@@ -9,6 +9,7 @@ import {
   type TextSize,
   type Theme,
   api,
+  markBackupSaved,
   resetAll,
   saveBackupFile,
 } from '../../app/api';
@@ -30,7 +31,7 @@ const LANG_OPTIONS: ReadonlyArray<{ value: Lang; label: Key }> = [
   { value: 'it', label: 'lang.it' },
   { value: 'en', label: 'lang.en' },
 ];
-const SIZE_OPTIONS: ReadonlyArray<{ value: TextSize; label: Key }> = [
+export const SIZE_OPTIONS: ReadonlyArray<{ value: TextSize; label: Key }> = [
   { value: 0, label: 'settings.textSize.normal' },
   { value: 1, label: 'settings.textSize.large' },
   { value: 2, label: 'settings.textSize.larger' },
@@ -87,7 +88,7 @@ interface ChoiceGroupProps<V extends string | number> {
   children?: ReactNode;
 }
 
-function ChoiceGroup<V extends string | number>({ legend, name, value, options, onChange, children }: ChoiceGroupProps<V>) {
+export function ChoiceGroup<V extends string | number>({ legend, name, value, options, onChange, children }: ChoiceGroupProps<V>) {
   // the picked option shows as chosen at once and stays so until the save ends; then the stored value rules again.
   // Without it a controlled radio snaps back to the old value while the save is still running (DEF-23).
   const [picked, setPicked] = useState<V | null>(null);
@@ -247,6 +248,8 @@ function useSaveCopy() {
     setState({ kind: 'saving' });
     try {
       const r = await saveBackupFile();
+      // a saved copy clears Today's "Save a copy" reminder, as the reminder's own button does (M-11)
+      if (r.where !== 'cancelled') await Promise.resolve().then(() => markBackupSaved()).catch(() => undefined);
       const text =
         r.where === 'cancelled'
           ? t('settings.backup.cancelled')

@@ -135,3 +135,11 @@ describe('true on the same rule (D-56)', () => {
     expect(cards).toBeGreaterThan(0);
   }, 120_000);
 });
+
+describe('the same-rule card label (m-08)', () => {
+  it('says "same topic", not "same rule", in EN and IT: the bank groups broad subtopics', async () => {
+    const { tIn } = await import('../../src/i18n/t');
+    expect(tIn('en', 'sameRule.title')).toBe('Another statement on the same topic');
+    expect(tIn('it', 'sameRule.title')).toBe("Un'altra domanda sullo stesso tema");
+  });
+});

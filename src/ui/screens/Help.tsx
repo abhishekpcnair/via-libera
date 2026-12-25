@@ -1,6 +1,6 @@
 // Help (UI-SPEC 5.12 Help & About, D-28): how it works and "Show the hints again"; then the install cards, the phone
 // first and the Windows app second (web only; the Windows app has Updates instead); Help with Italian (EN only);
-// booking the exam; keyboard keys; one learner per browser profile; moving progress; screen readers; contact.
+// booking the exam; a retake; keyboard keys; one learner per browser profile; moving progress; screen readers; contact.
 // Before v0.6 the web build has no installer to offer: windowsInstallerPublished() hides the download steps.
 import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import {
@@ -226,6 +226,12 @@ export function Help() {
         <h2 id="help-booking">{t('settings.help.booking')}</h2>
         <p>{t('settings.help.bookingWho')}</p>
         <p>{t('settings.help.bookingWhen')}</p>
+      </Card>
+
+      {/* m-16: a learner who sat the exam and did not pass (SME wording, D-82) */}
+      <Card aria-labelledby="help-retake">
+        <h2 id="help-retake">{t('settings.help.retake')}</h2>
+        <p>{t('settings.help.retakeBody')}</p>
       </Card>
 
       <Card aria-labelledby="help-keys">

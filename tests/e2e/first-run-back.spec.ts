@@ -13,6 +13,8 @@ async function tabTo(page: Page, role: 'button' | 'link' | 'radio', name: string
   throw new Error(`no Tab stop reached ${role} "${String(name)}"`);
 }
 
+const MARK = /^(In uso \/ Current|Current \/ In uso)$/;
+
 test('Back from Setup to the language: Italian after English keeps the choices, then Back from the check @full', async ({ page }) => {
   const noErrors = watchErrors(page);
   await welcome(page, 'en');
@@ -22,9 +24,9 @@ test('Back from Setup to the language: Italian after English keeps the choices, 
 
   await page.getByRole('link', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/#\/welcome$/);
-  // the language already chosen is marked, in its own language
-  await expect(page.getByRole('button', { name: /^English/ })).toContainText('Current');
-  await expect(page.getByRole('button', { name: /^Italiano/ })).not.toContainText('In uso');
+  // the language already chosen is marked in both languages, as the rest of Welcome (m-13)
+  await expect(page.getByRole('button', { name: /^English/ }).locator('#lang-current')).toHaveText(MARK);
+  await expect(page.getByRole('button', { name: /^Italiano/ }).locator('#lang-current')).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Italiano/ }).click();
   await expect(page).toHaveURL(/#\/setup$/);
@@ -37,7 +39,7 @@ test('Back from Setup to the language: Italian after English keeps the choices, 
   // the browser's Back does the same, and a reload keeps the draft
   await page.goBack();
   await expect(page).toHaveURL(/#\/welcome$/);
-  await expect(page.getByRole('button', { name: /^Italiano/ })).toContainText('In uso');
+  await expect(page.getByRole('button', { name: /^Italiano/ }).locator('#lang-current')).toHaveText(MARK);
   await page.goForward();
   await expect(page).toHaveURL(/#\/setup$/);
   await page.reload();

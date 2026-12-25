@@ -46,3 +46,12 @@
 .under > .helper + .keep {
   margin-left: 0;
 }
+
+/* M-01: the confirm row under the move button: its line, then Confirm and Cancel */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+

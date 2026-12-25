@@ -31,7 +31,7 @@ import { Page } from '../shared/Page';
 import { RouteSteps, type RouteStep } from '../shared/RouteSteps';
 import { CHECK_MIN_RESULT } from './Check';
 import { FirstRunHint, holdHints, useCurrentHint } from './FirstRunHints';
-import { GoalCard } from './GoalCard';
+import { GoalCard, GoalMovedNote, useGoalMove } from './GoalCard';
 import { useRestored } from './restoredNote';
 import { Loading, reasonText, showSession } from './Session';
 import styles from './Today.module.css';
@@ -244,9 +244,13 @@ function InstallNotice({ onGone }: { onGone: () => void }) {
 }
 
 function NoticeSlot({ extras }: { extras: TodayExtras }) {
+  const { t } = useT();
   const [gone, setGone] = useState<TodayNotice | 'update' | null>(null);
+  // a date just moved from the goal card: the note with Undo takes the card's place and its focus (M-01)
+  const moved = useGoalMove();
   // the Windows app's "A new version is ready" comes right after the goal card (D-29, D-54)
   const update = useUpdateNotice() && extras.noticeDay;
+  if (moved) return <GoalMovedNote move={moved} as="aside" label={t('daily.notice.label')} testId="notice-goal-moved" />;
   const notice = extras.notice;
   if (notice === 'goal') return <GoalNotice goal={extras.goal} />;
   // "Not now" on the update leaves the slot empty for this visit, as for the other notices
@@ -265,6 +269,7 @@ export function Today() {
   const version = useSyncExternalStore(api.subscribe, api.version);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [extras, setExtras] = useState<TodayExtras | null>(null);
+  const moved = useGoalMove();
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -354,7 +359,7 @@ export function Today() {
   const { view } = load;
   const left = view.steps.filter((s) => s.state !== 'done');
   const showNotice = hint === null && extras !== null;
-  const goalFirst = showNotice && extras.notice === 'goal';
+  const goalFirst = showNotice && (extras.notice === 'goal' || moved !== null);
   // while it saves, the count follows the status line, outside it: a count that changes every second is not announced
   const offlineCount = offline === 'pending' && offlineNow.kind === 'saving' && offlineNow.total > 0 ? offlineNow : null;
   const offlineLine = offline && (

@@ -99,7 +99,7 @@ export async function knowledgeCheck(page: Page): Promise<void> {
 /** Result after a full check: the estimate and the fixed lines. */
 export async function result(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#\/result$/, { timeout: 20_000 });
-  await expect(page.getByText(/^(If you took the exam today|More than 10 errors)/)).toBeVisible();
+  await expect(page.getByText(/^In a 30-question exam today you would make /)).toBeVisible();
   await expect(page.getByText('To be safe, aim for about 2 errors or fewer in your mocks.')).toBeVisible();
   await expect(page.getByText('Every number here is an estimate.')).toBeVisible();
 }
