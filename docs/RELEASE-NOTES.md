@@ -2,6 +2,18 @@
 
 Newest first. Each tag's Release page links here. Italian lines follow each English list.
 
+## v0.9.1
+
+- The v1 release candidate, the same app as v0.9.0. v0.9.0 was not published: a check of the Windows app looked for a
+  link by its old name. The check is fixed and a new test keeps those names in step with the app. What is new since
+  v0.6.3 is listed under v0.9.0.
+
+In italiano:
+
+- Il candidato al rilascio della v1, la stessa app della v0.9.0. La v0.9.0 non è stata pubblicata: un controllo dell'app
+  per Windows cercava un link con il suo vecchio nome. Il controllo è corretto e un nuovo test tiene quei nomi allineati
+  all'app. Le novità dalla v0.6.3 sono elencate sotto la v0.9.0.
+
 ## v0.9.0
 
 The release candidate for v1. It carries the work since v0.6.3 (waves 6 to 8) and the fixes from the v0.9 usability
