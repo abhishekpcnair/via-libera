@@ -8,7 +8,7 @@ i18n key. The shared docs (`DECISIONS`, `RELEASE-NOTES`, `UI-SPEC`, EN and IT) a
 
 | Item | Change | Files | Test |
 |---|---|---|---|
-| B-02 | The same-rule card push is worked out where the verdict panel lands, not where its 8px entrance slide draws it (the slide is read from the panel's computed transform and taken off every measure inside the panel). The push is held by `holdBelowFade()`: set at once, then again from a `ResizeObserver` on the verdict and the card, on the next 12 frames, at `scrollend`, at 450 ms and at 1.5 s, against the scroll's resting place in document coordinates (`max(rest, scrollY)`). The margin only grows. It is cleared only when the card element changes (`pushed` ref). The hold stops when the verdict goes. | `Session.tsx` | `fit.spec.ts`: `cardReadable` is an `expect.poll` that needs the card readable on two reads in a row with the page still; the statement check waits for the scroll to rest (`atRest`), no fixed 500 ms wait. New variant of the 1024×640 card test on a CPU 4× slower (CDP throttling). |
+| B-02 | Two causes, both fixed. (1) A card whose top came to rest inside the 16px clear room over the fade (between the text floor and the fade's top) matched no case: not whole, heading not clear, not "below the fade". It was left with its heading under the fade. "Below the fade" now means below the fade's top (`fadeTop()`), the line the push already used and the one `fit.spec` checks. (2) The verdict effect measured the panel during its 8px entrance slide, so a push or a "start below" scroll could come out up to 8px short. The slide is read from the panel's computed transform and taken off every measure inside the panel. The push is held by `holdBelowFade()`: set at once, then again from a `ResizeObserver` on the verdict and the card, on the next 12 frames, at `scrollend`, at 450 ms and at 1.5 s, against the verdict scroll's resting place in document coordinates. The margin only grows. It is cleared only when the card element changes (`pushed` ref). The first key, tap, click or wheel ends the hold, so a control the learner focuses in the card, scrolled clear of "Next", is not pushed back under it (seen in the first loaded runs: the card's figure button under the fade after Shift+Tab). | `Session.tsx` | `fit.spec.ts`: `cardReadable` is an `expect.poll` that needs the card readable on two reads in a row with the page still; the statement check waits for the scroll to rest (`atRest`), no fixed 500 ms wait. New variant of the 1024×640 card test on a CPU 4× slower (CDP throttling). |
 | M-03 | Phone (under 720px) at Grande and Più grande: the mock pins nothing, so `textRoom()` gives no inner box. The statement grows and the page scrolls, the answers follow its last line. The figure above it gives up height first (180px down to 140px with the window height). At Normale the inner box and its cue stay (D-44, D-47), and the cue becomes a tappable expand once the integrator applies the `Mock.tsx` patch in section 3 (the CSS is in this branch). | `Mock.module.css`, `Statement.module.css` | `fit.spec.ts`: 360×800 and 390×844 at Large and Larger, 12 mock statements each plus the two longest of the bank in their place: no inner box, nothing pinned, answers under the text, figure 180px at most, no side scroll, no "continues" cue. |
 | M-04 (underline) | IT pack: after the answer only trap words (marked) and words with help in Italian are underlined and tappable. The help set is the IT trap-word pack (`traps.json`, 34 words: the marked ones plus deve, devono, può, possono, anche, comunque, almeno). Italian has no gloss pack yet; the same prop takes its words when one ships (the facade has to expose them, `api.ts` is P-ENGINE's). English is unchanged: every content word is tappable. The keyboard stop follows when the set arrives late. | `Session.tsx`, `Statement.tsx`, `StatementWords.tsx` | `practice.spec.ts`: IT topic practice at 390×844, every tappable word of four statements is marked or in the IT pack. |
 | M-10 (practice) | The statement text takes focus on the block's first statement too (it did only after "Next"), after the Page's heading focus, as `Check.tsx` does. V and F work at once. | `Session.tsx` | `verdict-focus.spec.ts`: Practice, Start with the keyboard, the statement is focused, V gives the verdict, Enter, the next statement is focused, F answers. |
@@ -23,6 +23,10 @@ i18n key. The shared docs (`DECISIONS`, `RELEASE-NOTES`, `UI-SPEC`, EN and IT) a
 | m-30 | `language-pack.spec.ts`: the Back link is asserted visible with a 10 s timeout before the click. | `language-pack.spec.ts` | itself. |
 
 `ProgressTabs.tsx` needed no change (its tabs take `Review.module.css`).
+
+**Unowned spec changed:** `tests/e2e/layers.spec.ts` (in no package) tapped the last word of the first Italian practice
+statement. Under M-04 a statement with no trap word has no tappable word, so the test waited to its 420 s timeout. It now
+opens the word sheet on the first statement that has a word to tap, and asserts one was found in the 9.
 
 **Cross-package touch (integrator, please keep):** `tests/ui/daily.test.tsx` (P-COPY's) gets two lines in its `api` mock:
 `api.topicName` and `getTraps`. The Session screen now calls both, and a vitest module mock throws on a missing export.
@@ -47,10 +51,15 @@ The merge is a plain addition next to whatever P-COPY adds there.
   is true. Plan blocks keep the reason on the first statement and the short topic after it (w6 G4).
 - **m-29 bar width**. UX checked 720px in Italian at Più grande: wordmark, four tabs and "Impostazioni" stay on one row;
   tabs still wrap as before if a window is narrower than that with a larger text.
-- **B-02 approach**. The triage's three steps were taken as written. The root cause found: the verdict effect measured the
-  panel during its 8px entrance slide, so the push or the "start below the fade" scroll came out up to 8px short, and the
-  one re-measure at `scrollend` (or 450 ms) depended on timing. Tester accepts the fix only with the six loaded runs
-  (section 4) and the throttled variant.
+- **B-02 approach**. The triage's three steps were taken as written, and the poll in `fit.spec` then showed what the fixed
+  500 ms wait had hidden: on the old code the card can rest at 550px with the fade at 556px and no push at all (the
+  in-between case, cause 1), and the same draw failed on the first version of this branch until "below the fade" was
+  measured from the fade's top. The slide measure (cause 2) is the timing part: it explains "under load". The first
+  loaded runs also showed the hold fighting a keyboard scroll in the card, so the hold now yields to any learner input.
+  Tester accepts the fix only with the six loaded runs (section 4) and the throttled variant. UX accepts the card
+  resting with its top on the fade's top, as UI-SPEC 5.6 says.
+- **`verdict-focus.spec`**: the check that focus is on "Next" after a wrong answer now accepts "Finish", for a wrong
+  answer on the block's last statement (a draw-dependent failure seen once in the first loaded runs).
 
 ## 3. Patch for the integrator: `Mock.tsx` (after P-COPY lands)
 
@@ -87,7 +96,29 @@ statement has no box and the page scrolls.
 
 ## 4. Checks
 
-Filled in below at the end of the package.
+On 4fea0c5 (the code of this branch's head; the head commit adds only this file):
+
+- `npm run typecheck`, `npm run lint`, `npm run check-i18n -- --strict` (800 keys, 0 errors, 0 warnings): pass.
+- `npm test` without the stress file: 54 files, 862 passed, 8 skipped. `tests/calibration/stress.test.ts` alone: 2 passed.
+  The machine was not quiet then (load about 40 from other packages), so the stress row's timing still wants its quiet
+  run before main is pushed, as D-78 says. One earlier full unit run under the e2e load ended with a vitest worker RPC
+  timeout ("Timeout calling onTaskUpdate") with every test passed; it did not come back on the rerun.
+- Calibration gates: not needed (no engine change). The e2e runs were not started while P-ENGINE's gate run
+  (`w9-engine-gate`, 12 bases) was on the machine, except the first short runs of this package's own specs at about
+  02:12 to 02:20, which overlapped that run's base 1000. The gate rows are seeded and do not depend on timing; the
+  P-ENGINE owner may want to know for the stress row.
+- **Done check (B-02)**: 3 full e2e runs at 1280×800 and 3 at 1024×640 (`pw-1024.config.ts`, local only, as in the RC),
+  3 workers each, each 1280 run side by side with a 1024 run, plus 8 busy CPU loops, against `vite preview` on port
+  4391 (`PW_LOCAL=1 PW_BASE_URL=http://127.0.0.1:4391/`). All six green: 64 passed, 2 skipped (the deployed-site phone
+  cases) each. Load average over the rounds: 30 to 69, 40 to 46, 36 to 54 (22 cores).
+- Two earlier attempts of the done check are kept in `~/vl-wt/w9-session-attempt1` and `-attempt2` (not in the repo).
+  They found `layers.spec` (M-04 left no tappable word), the "Finish" case in `verdict-focus.spec`, and the hold fighting
+  a keyboard scroll; all three are fixed above, and the six counted runs are on the fixed code only.
+- Before and after on the same build setup: with `origin/main`'s `Session.tsx`, `fit.spec -g 1024x640 --repeat-each=3`
+  failed once (the card at 550px, the fade at 556px, no push). With this branch, `--repeat-each=5`: 15 of 15 passed,
+  the CPU-4× variant included.
+- Visual checks (screenshots, not in the repo): the top bar at 720 and 1024px in Italian at Più grande, one row with
+  "Impostazioni"; Italian practice at 390×844, only "non", "può" and "mai" underlined, "La tua risposta" under VERO.
 
 ## 5. UI-SPEC lines (EN; IT in `docs/it/UI-SPEC.md` at the same places)
 
@@ -145,10 +176,12 @@ In italiano:
   proposed no pin in the mock on phones at every size; UX kept the box at Normale on tall phones. SME asked that an
   Italian gloss, when it ships, joins the tappable set.
 - **Decision**:
-  - **B-02**: the verdict effect measures the panel where it lands (its entrance slide taken off), and the push is held
-    against the scroll's resting place in document coordinates from a `ResizeObserver`, 12 frames, `scrollend` and two
-    timers, growing only, cleared only when the card changes. `fit.spec` polls `cardReadable` until it holds with the
-    page still, and has a CPU-4× variant. D-45 and D-78 unchanged.
+  - **B-02**: a card starts "below the fade" when its top is at or below the fade's top, not merely below the clear room
+    over it (a card resting in those 16px was left with its heading under the fade). The verdict effect measures the
+    panel where it lands (its entrance slide taken off), and the push is held against the verdict scroll's resting place
+    in document coordinates from a `ResizeObserver`, 12 frames, `scrollend` and two timers, growing only, cleared only
+    when the card changes, and ended by the learner's first key, tap, click or wheel. `fit.spec` polls `cardReadable`
+    until it holds with the page still, and has a CPU-4× variant. D-45 and D-78 unchanged.
   - **M-03**: under 720px at Grande and Più grande the mock pins nothing; the statement grows and the page scrolls; the
     figure is 140 to 180px. At Normale the box stays; its cue becomes a button that shows the whole statement (the
     integrator applies the `Mock.tsx` part after P-COPY).
@@ -177,9 +210,12 @@ In italiano:
   riquadro a Normale sui telefoni alti. Lo SME ha chiesto che un glossario italiano, quando ci sarà, entri nelle parole
   toccabili.
 - **Decisione**:
-  - **B-02**: l'effetto del verdetto misura il pannello dove arriva (senza il suo scivolamento d'entrata) e lo
-    spostamento è tenuto rispetto al punto in cui lo scorrimento si ferma, in coordinate del documento, da un
-    `ResizeObserver`, 12 fotogrammi, `scrollend` e due timer; cresce soltanto e si azzera solo quando cambia la scheda.
+  - **B-02**: una scheda comincia «sotto la sfumatura» quando il suo bordo alto è all'altezza del bordo alto della
+    sfumatura o più in basso, non solo sotto lo spazio libero sopra di essa (una scheda ferma in quei 16px restava con il
+    titolo sotto la sfumatura). L'effetto del verdetto misura il pannello dove arriva (senza il suo scivolamento
+    d'entrata) e lo spostamento è tenuto rispetto al punto in cui lo scorrimento del verdetto si ferma, in coordinate del
+    documento, da un `ResizeObserver`, 12 fotogrammi, `scrollend` e due timer; cresce soltanto, si azzera solo quando
+    cambia la scheda e finisce al primo tasto, tocco, clic o rotella di chi studia.
     `fit.spec` interroga `cardReadable` finché vale a pagina ferma e ha una variante con CPU 4 volte più lenta. D-45 e
     D-78 non cambiano.
   - **M-03**: sotto i 720px a Grande e Più grande la simulazione non fissa nulla; la domanda cresce e scorre la pagina; la
