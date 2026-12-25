@@ -13,6 +13,7 @@ import { ChapterName } from '../shared/ChapterName';
 import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { Page } from '../shared/Page';
+import { PlanShare } from './Mistakes';
 import { ProgressTabs } from './ProgressTabs';
 import { ReviewSkeleton, useReviewData } from './reviewShared';
 import { reasonText } from './Session';
@@ -141,7 +142,8 @@ function PracticeCard({ v }: { v: StatsView }) {
   const last = v.days[v.days.length - 1]?.day ?? '';
   return (
     <StatsCard id="stats-practice" title="stats.practice.title">
-      <p>{v.studyDays28 ? t('stats.practice.days', { days: v.studyDays28, minutes: v.medianMinutes }) : t('stats.practice.daysNone')}</p>
+      {/* m-10: counted from the first answer day; a study day is one with 1 minute of study or more (STUDY_DAY_MS) */}
+      <p>{v.studyDays28 ? t('stats.practice.days', { days: v.studyDays28, total: v.days.length, minutes: v.medianMinutes }) : t('stats.practice.daysNone')}</p>
       <ChartFrame
         title={t('stats.practice.chart')}
         table={
@@ -155,7 +157,7 @@ function PracticeCard({ v }: { v: StatsView }) {
         <Bars
           values={v.days.map((d) => d.answers)}
           labels={[fmtDate(first), fmtDate(last)]}
-          label={t('stats.practice.summary', { days: v.studyDays28, max: Math.max(0, ...v.days.map((d) => d.answers)) })}
+          label={t('stats.practice.summary', { days: v.studyDays28, total: v.days.length, max: Math.max(0, ...v.days.map((d) => d.answers)) })}
           testId="chart-days"
         />
       </ChartFrame>
@@ -255,8 +257,9 @@ function TopicsCard({ v }: { v: StatsView }) {
           <TopicRow key={c.chapter} c={c} />
         ))}
       </ul>
+      {/* its own caption: the table region must not share the card's name (m-19) */}
       <StatsTable
-        caption={t('stats.topics.title')}
+        caption={t('stats.topics.tableCaption')}
         head={[t('stats.col.topic'), t('stats.col.rule'), t('stats.col.likely'), t('stats.col.range'), t('stats.col.sure'), t('stats.col.answers')]}
         rows={rows}
       />
@@ -277,6 +280,8 @@ function MistakesCard({ v }: { v: StatsView }) {
       {m.open === 0 && <p>{t('stats.mistakes.none')}</p>}
       {(m.open > 0 || m.closed > 0) && <p>{t('stats.mistakes.counts', { open: m.open, closed: m.closed })}</p>}
       {m.open > 0 && <p>{t('stats.mistakes.due', { today: m.dueToday, week: m.week })}</p>}
+      {/* M-07: the same number as Today; what is due beyond it is optional */}
+      {m.dueToday > m.planned && <PlanShare planned={m.planned} />}
       {m.open > 0 && (
         <ChartFrame
           title={t('stats.mistakes.chart')}
@@ -459,7 +464,7 @@ function GuessCard({ v }: { v: StatsView }) {
             }
             table={
               <StatsTable
-                caption={t('stats.guess.title')}
+                caption={t('stats.guess.tableCaption')}
                 head={[t('stats.col.guess'), t('stats.col.expected10'), t('stats.col.of10'), t('stats.col.answers')]}
                 rows={c.bins.map((b) => [groupName(b.group), b.expected, b.actual, b.n])}
               />

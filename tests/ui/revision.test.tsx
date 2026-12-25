@@ -74,7 +74,8 @@ describe('Rules for this topic', () => {
       setLang('en');
       expect(await getNotes()).toEqual(notes);
       expect(asked.some((u) => u.endsWith('lang/en/notes.json'))).toBe(true);
-      expect(asked.some((u) => u.includes('lang/it/'))).toBe(false);
+      // no Italian notes in English (the EN pack reads only lang/it/rules.json, for the rule names in brackets, D-84)
+      expect(asked.some((u) => u.includes('lang/it/') && !u.endsWith('lang/it/rules.json'))).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }

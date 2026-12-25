@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOOK_RULE, BOOK_RULE_D05, bookFacts, bookingMocks, bookMocksOk, bookTheExam, type BookingMock, repeatedRules,
-  ADD_CAP, addDay, dailyTarget, effectiveMinutes, farMargin, hoursNeeded, learningCurve, MAX_MINUTES, MIN_MOVE_DAYS, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, paceLow, planGoal, seededRng, type HoursRange,
+  ADD_CAP, addDay, addMonths, dailyTarget, EARLY, effectiveMinutes, farMargin, hoursNeeded, learningCurve, margin, MAX_MINUTES, MIN_MOVE_DAYS, minutesToAdd, N0_DEFAULT, nextWeekday, NOT_REACHABLE_K, paceLow, planGoal, seededRng, THEORY_WINDOW_MONTHS, type HoursRange,
 } from '../../../src/model/engine';
 
 const H = (lo: number, mid: number, hi: number, firstGuess = false): HoursRange => ({ lo, mid, hi, firstGuess });
 
 describe('goals: learning curve and hours', () => {
   it('uses the simulator default before 5 study days', () => {
-    expect(learningCurve([[100, 5]], 4)).toEqual({ floor: 0.5, n0: N0_DEFAULT, n0Recent: N0_DEFAULT, firstGuess: true });
+    expect(learningCurve([[100, 5]], 4)).toEqual({ floor: 0.5, n0: N0_DEFAULT, n0Recent: N0_DEFAULT, firstGuess: true, early: true });
   });
   it('fits N0 from an exponential series after 5 study days', () => {
     const n0 = 900,
@@ -61,7 +61,7 @@ describe('goals: suggested dates on weekdays (ruling #25)', () => {
       const left = 1 + Math.floor(r() * 60),
         date = new Date(Date.parse(today) + left * 86400000).toISOString().slice(0, 10),
         g = planGoal({ today, examDate: date, minutes: eff, effective: eff, hours: h });
-      if (g.kind !== 'unreachable') continue;
+      if (g.kind !== 'unreachable' || g.moveTo === undefined) continue;
       expect([0, 6]).not.toContain(dow(g.moveTo));
       expect(Date.parse(g.moveTo) - Date.parse(date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
       expect(planGoal({ today, examDate: g.moveTo, minutes: eff, effective: eff, hours: h }).kind).toBe('onTrack');
@@ -108,10 +108,10 @@ describe('goals: plan status', () => {
     if (g.kind !== 'unreachable') return;
     expect(g.addMinutes! % 5).toBe(0);
     expect(((30 + g.addMinutes!) * 20) / 60).toBeGreaterThanOrEqual(20); // the new minutes really fit
-    expect(g.moveTo > g.date).toBe(true);
+    expect(g.moveTo! > g.date).toBe(true);
   });
-  it('unreachable over 120 minutes: only the date option, never zero options', () => {
-    const g = planGoal({ today: '2027-01-10', examDate: '2027-01-12', minutes: 30, effective: 30, hours: H(30, 40, 60) });
+  it('unreachable over 120 minutes: only the date option, never zero options inside the theory-exam window', () => {
+    const g = planGoal({ today: '2027-01-10', examDate: '2027-01-12', minutes: 30, effective: 30, hours: H(10, 12, 20) });
     expect(g.kind).toBe('unreachable');
     if (g.kind !== 'unreachable') return;
     expect(g.addMinutes).toBeUndefined();
@@ -132,7 +132,7 @@ describe('goals: plan status', () => {
             expect(eff + g.addMinutes).toBeLessThanOrEqual(MAX_MINUTES);
             expect((eff + g.addMinutes) * left).toBeGreaterThanOrEqual(hi * 60 * farMargin(left) - 1e-9);
           }
-          expect(g.moveTo > date).toBe(true);
+          if (g.moveTo !== undefined) expect(g.moveTo > date).toBe(true);
         }
       } else expect(g.kind).toBe('onTrack');
     }
@@ -150,13 +150,14 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
     if (g.kind === 'unreachable') expect(g.state).toBe('notReachable');
   });
   it('a never-ready learner (far more hours than any date in the window holds) is never on track', () => {
-    // 1,200 hours at 30 minutes a day: no date within 400 days fits, and every one is not reachable
+    // 1,200 hours at 30 minutes a day: no date within 400 days fits, and every one is not reachable; the first date
+    // that fits is years away, past the theory-exam window, so no date is suggested (B-03)
     for (const left of [0, 1, 7, 30, 90, 200, 400]) {
       const g = plan(left, 30, H(500, 800, 1200));
       expect(g.kind).toBe('unreachable');
       if (g.kind === 'unreachable') {
         expect(g.state).toBe('notReachable');
-        expect(g.moveTo > g.date).toBe(true);
+        expect(g.moveTo).toBeUndefined();
       }
     }
   });
@@ -180,7 +181,7 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
     expect(g.effective + g.addMinutes!).toBe(65);
     expect(g.effective + g.addMinutes!).toBeLessThanOrEqual(MAX_MINUTES);
     // the first date that fits is only a few days later; the advice is never a move of under a week
-    expect(Date.parse(g.moveTo) - Date.parse(g.date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
+    expect(Date.parse(g.moveTo!) - Date.parse(g.date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
     expect(planGoal({ today: '2027-01-10', examDate: g.moveTo, minutes: 60, effective: 60, hours: H(20, 30, 37.2) }).kind).toBe('onTrack');
   });
   it('property: the move date is at least a week later and passes the on-track test', () => {
@@ -190,7 +191,7 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
         eff = 1 + Math.floor(r() * 120),
         hi = r() * 100,
         g = plan(left, eff, H(hi / 3, hi / 2, hi));
-      if (g.kind !== 'unreachable') continue;
+      if (g.kind !== 'unreachable' || g.moveTo === undefined) continue;
       expect(Date.parse(g.moveTo) - Date.parse(g.date)).toBeGreaterThanOrEqual(MIN_MOVE_DAYS * 86400000);
       expect(planGoal({ today: '2027-01-10', examDate: g.moveTo, minutes: eff, effective: eff, hours: H(hi / 3, hi / 2, hi) }).kind).toBe('onTrack');
     }
@@ -204,7 +205,7 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
     expect(not.state).toBe('notReachable');
     expect(tight.addMinutes).toBe(not.addMinutes);
     expect(tight.moveTo).toBe(not.moveTo);
-    expect(tight.moveTo > tight.date).toBe(true);
+    expect(tight.moveTo! > tight.date).toBe(true);
     // over 120 minutes: only the date option
     const far = plan(2, 30, H(10, 12, 20));
     expect(far.kind === 'unreachable' && far.addMinutes === undefined && !!far.moveTo).toBe(true);
@@ -235,6 +236,112 @@ describe('goals: three states, tight and not reachable (D-49, DEF-07)', () => {
         if (g.kind === 'unreachable') expect(g.state).toBe(mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight');
       }
     }
+  });
+});
+
+describe('goals: DEF-07 early-read margin (D-80, D-81)', () => {
+  const today = '2027-02-01';
+  const at = (left: number) => addDay(today, left);
+  // an exponential series of n study days, so the curve is fitted from 5 days on
+  const series = (n: number): [number, number][] => Array.from({ length: n }, (_, k) => [k * 150, 0.5 + 6 * Math.exp((-k * 150) / 1400)]);
+  const E = { mid: 4, lo: 3.5, hi: 4.6 };
+  it('EARLY is frozen at 20 study days and 1.5', () => expect(EARLY).toEqual({ days: 20, m: 1.5 }));
+  it('19 study days: early; 20 study days: not early; first guess: early but no margin', () => {
+    expect(learningCurve(series(19), 19).early).toBe(true);
+    expect(learningCurve(series(19), 19).firstGuess).toBe(false);
+    expect(learningCurve(series(20), 20).early).toBe(false);
+    const fg = learningCurve(series(4), 4);
+    expect(fg.firstGuess && fg.early).toBe(true);
+    expect(hoursNeeded(E, learningCurve(series(19), 19), 25).early).toBe(true);
+    expect(hoursNeeded(E, learningCurve(series(20), 20), 25).early).toBe(false);
+    // the first guess has its own wide range: the early margin is not added on top
+    expect(hoursNeeded(E, fg, 25).early).toBe(false);
+  });
+  it('the shown hours range does not widen: hours are the same with and without the early flag', () => {
+    const c19 = learningCurve(series(19), 19),
+      h19 = hoursNeeded(E, c19, 25),
+      hLate = hoursNeeded(E, { ...c19, early: false }, 25);
+    expect([h19.lo, h19.mid, h19.hi]).toEqual([hLate.lo, hLate.mid, hLate.hi]);
+  });
+  it('margin(L, early) is the far margin, times EARLY.m on an early read', () => {
+    expect(margin(20, false)).toBe(1);
+    expect(margin(20, true)).toBe(1.5);
+    expect(margin(75, true)).toBeCloseTo(farMargin(75) * 1.5, 12);
+    expect(margin(75)).toBe(farMargin(75));
+  });
+  it('a date on track at 20 study days is not on track at 19 (fits needs the top × 1.5), and the options pass the same test', () => {
+    // 30 days at 30 minutes = 15 h; the top of the range 12 h fits plain, not with × 1.5 (18 h)
+    const late: HoursRange = { lo: 5, mid: 8, hi: 12, firstGuess: false, early: false },
+      early: HoursRange = { ...late, early: true };
+    expect(planGoal({ today, examDate: at(30), minutes: 30, effective: 30, hours: late }).kind).toBe('onTrack');
+    const g = planGoal({ today, examDate: at(30), minutes: 30, effective: 30, hours: early });
+    expect(g.kind).toBe('unreachable');
+    if (g.kind !== 'unreachable') return;
+    // the middle estimate fits easily: tight (the state reads mid, with no margin)
+    expect(g.state).toBe('tight');
+    // fits without the early margin: the reason is the few study days, not "the date is far"
+    expect(g.reason).toBe('studyDays');
+    // 18 h in 30 days is 36 minutes: the option is 40
+    expect(g.effective + g.addMinutes!).toBe(40);
+    expect(minutesToAdd({ today, minutes: 30, effective: 30, hours: early }, 30)).toBe(10);
+    expect(planGoal({ today, examDate: at(30), minutes: 40, effective: 40, hours: early }).kind).toBe('onTrack');
+    expect(planGoal({ today, examDate: g.moveTo, minutes: 30, effective: 30, hours: early }).kind).toBe('onTrack');
+  });
+  it('property: with the early flag, on track iff hi × 60 × margin(left, true) fits; the no-date window end is on track', () => {
+    const r = seededRng(807);
+    for (let k = 0; k < 2000; k++) {
+      const left = 1 + Math.floor(r() * 150),
+        eff = 5 + Math.floor(r() * 115),
+        hi = r() * 60,
+        h: HoursRange = { lo: hi / 3, mid: hi / 2, hi, firstGuess: false, early: true },
+        g = planGoal({ today, examDate: at(left), minutes: eff, effective: eff, hours: h });
+      expect(g.kind).toBe(hi * 60 * margin(left, true) <= left * eff ? 'onTrack' : 'unreachable');
+      const w = planGoal({ today, minutes: eff, effective: eff, hours: h });
+      if (w.kind === 'noDate') expect(planGoal({ today, examDate: w.hi, minutes: eff, effective: eff, hours: h }).kind).toBe('onTrack');
+    }
+  });
+  it('a hold from an older version has no early flag: no early margin', () => {
+    const h = { lo: 5, mid: 8, hi: 12, firstGuess: false } as HoursRange;
+    expect(planGoal({ today, examDate: at(30), minutes: 30, effective: 30, hours: h }).kind).toBe('onTrack');
+  });
+});
+
+describe('goals: no options from a first guess, no date past the theory-exam window (B-03, D-80)', () => {
+  const today = '2027-02-01';
+  const at = (left: number) => addDay(today, left);
+  it('a first guess that is not on track has no moveTo and no addMinutes, and keeps its state and reason', () => {
+    const g = planGoal({ today, examDate: at(20), minutes: 30, effective: 30, hours: { lo: 5, mid: 8, hi: 20, firstGuess: true } });
+    expect(g.kind).toBe('unreachable');
+    if (g.kind !== 'unreachable') return;
+    expect(g.moveTo).toBeUndefined();
+    expect(g.addMinutes).toBeUndefined();
+    expect(g.state).toBe('tight');
+    expect(g.reason).toBe('studyDays');
+  });
+  it('the same hours once fitted get the options back', () => {
+    const g = planGoal({ today, examDate: at(20), minutes: 30, effective: 30, hours: { lo: 5, mid: 8, hi: 20, firstGuess: false } });
+    expect(g.kind === 'unreachable' && !!g.moveTo && g.addMinutes !== undefined).toBe(true);
+  });
+  it('moveTo is never past today + THEORY_WINDOW_MONTHS; past it no date is given', () => {
+    expect(THEORY_WINDOW_MONTHS).toBe(6);
+    const cap = addMonths(today, THEORY_WINDOW_MONTHS);
+    expect(cap).toBe('2027-08-01');
+    // 60 h at 20 minutes: 180 plain days, far margin 3 → no fitting date inside 6 months
+    const far = planGoal({ today, examDate: at(30), minutes: 20, effective: 20, hours: { lo: 30, mid: 40, hi: 60, firstGuess: false } });
+    expect(far.kind === 'unreachable' && far.moveTo === undefined).toBe(true);
+    const r = seededRng(303);
+    for (let k = 0; k < 2000; k++) {
+      const left = 1 + Math.floor(r() * 120),
+        eff = 5 + Math.floor(r() * 115),
+        hi = r() * 100,
+        g = planGoal({ today, examDate: at(left), minutes: eff, effective: eff, hours: { lo: hi / 3, mid: hi / 2, hi, firstGuess: false } });
+      if (g.kind === 'unreachable' && g.moveTo !== undefined) expect(g.moveTo <= cap).toBe(true);
+    }
+  });
+  it('addMonths keeps the day, or the last day of a shorter month', () => {
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonths('2027-08-31', 6)).toBe('2028-02-29');
+    expect(addMonths('2027-12-15', 6)).toBe('2028-06-15');
   });
 });
 

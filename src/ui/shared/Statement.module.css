@@ -53,6 +53,14 @@
   outline: none;
 }
 
+/* focus lands on the statement text on each new statement, so V and F work there (D-70). A keyboard user sees it: the
+   focus ring, kept clear of the letters with a wider offset and soft corners. A click or a tap shows none (m-22) */
+.text:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
+  border-radius: var(--r-1);
+}
+
 .scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -141,5 +149,16 @@
     width: 180px;
     min-height: 0;
     max-height: max(180px, var(--fig-max, 340px));
+  }
+}
+
+/* mock on a phone at the two larger text sizes (M-03): nothing is pinned there, the statement grows and the page
+   scrolls. The figure above it gives up height first (180px down to 140px), so more of the sentence is in view
+   before the answers. The figure still opens enlarged on a tap */
+@media (max-width: 719px) {
+  :global(html[data-size='1']) .side .img,
+  :global(html[data-size='2']) .side .img {
+    height: clamp(140px, calc(100vh - 680px), 180px);
+    min-height: 0;
   }
 }

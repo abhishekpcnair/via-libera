@@ -78,7 +78,10 @@ test('a late language pack leaves a learner who came Back to Welcome on Welcome 
   const noErrors = watchErrors(page);
   const pack = await holdPack(page);
   await welcome(page, 'en');
-  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  // asserted first with a short wait: a missing Back link fails here in 10 s, not at the 420 s test timeout (m-30)
+  const back = page.getByRole('link', { name: 'Back', exact: true });
+  await expect(back).toBeVisible({ timeout: 10_000 });
+  await back.click();
   await expect(page).toHaveURL(/#\/welcome$/);
 
   await pack.release();

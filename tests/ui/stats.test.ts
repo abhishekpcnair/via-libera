@@ -68,16 +68,23 @@ describe('Stats facade (D-72)', () => {
     // the line closes on today; the mock is a square on its day
     expect(v.series[v.series.length - 1]!.day).toBe(day(T0));
     expect(v.series.find((p) => p.day === day(T0 - 2 * DAY))?.mockErrors).toEqual([5]);
-    // S3: 28 slots, study days from the log
-    expect(v.days).toHaveLength(28);
+    // S3: the axes start at the first answer day (m-10): 7 slots from T0 - 6 days; study days from the log
+    expect(v.days).toHaveLength(7);
+    expect(v.days[0]!.day).toBe(day(T0 - 6 * DAY));
     expect(v.studyDays28).toBe(6);
-    expect(v.weeks).toHaveLength(8);
+    expect(v.weeks).toHaveLength(1);
+    expect(v.weeks[0]!.start).toBe(day(T0 - 6 * DAY));
     // S4: weight × chance wrong, highest first; integer ranges with lo <= mid <= hi
     expect(v.chapters).toHaveLength(E.chapters);
     for (const c of v.chapters) {
       expect(c.of10.lo).toBeLessThanOrEqual(c.of10.mid);
       expect(c.of10.hi).toBeGreaterThanOrEqual(c.of10.mid);
       for (const r of c.rules) expect(r.answers).toBeGreaterThanOrEqual(3);
+      // M-09: under 20 own answers a topic has no estimate, and its rules none either
+      if (c.answers < 20) {
+        expect(c.sure).toBe('few');
+        expect(c.rules).toEqual([]);
+      }
     }
     const answered = progress.topics.reduce((a, x) => a + x.total, 0);
     expect(v.chapters.reduce((a, c) => a + c.answers, 0)).toBe(answered);
@@ -96,6 +103,8 @@ describe('Stats facade (D-72)', () => {
       if (r.reason === 'mock') expect(r.daysSinceMock).toBe(2);
       if (r.reason === 'due') expect(r.dueCount).toBe(mistakes.dueToday);
     }
+    // M-07: the reviews today's plan holds, the same count as Today's review steps
+    expect(v.mistakes.planned).toBe(today.steps.filter((s) => s.kind === 'due').reduce((a, s) => a + s.size, 0));
     // S8: 190 answers outside the check: not yet
     expect(v.answers).toBe(190);
     expect(v.calibration).toBeNull();

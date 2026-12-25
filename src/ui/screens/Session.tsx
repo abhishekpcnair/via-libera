@@ -8,6 +8,7 @@ import {
   ISSUES_URL,
   getLatestOpenSession,
   getSessionView,
+  getTraps,
   getWordHelp,
   hideWhy,
   isWhyHidden,
@@ -33,12 +34,15 @@ import { Lightbox } from '../shared/Lightbox';
 import { clearAnnouncement } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
+import { tappable } from '../shared/StatementWords';
+import { ChapterName } from '../shared/ChapterName';
 import { SameRule } from '../shared/SameRule';
 import { Verdict } from '../shared/Verdict';
 import { WhyLine } from '../shared/WhyLine';
 import styles from './Session.module.css';
 
 const ACTIVE_KEY = 'vl.session';
+const NO_WORDS: ReadonlySet<string> = new Set();
 
 /** Open the Session screen on this session (used by Today, Debrief and the Practice tab). */
 export function showSession(id: string): void {
@@ -98,6 +102,13 @@ function clearFloor(pin: HTMLElement | null): number {
   return pin.getBoundingClientRect().top - FADE - CLEAR;
 }
 
+/** The top of the fade over the pinned "Next" (the window's bottom when nothing is pinned): a card that starts below it
+ *  is seen to go on under "Next"; one that starts above it, even inside the 16px clear room, sits half behind it. */
+function fadeTop(pin: HTMLElement | null): number {
+  if (!pin || getComputedStyle(pin).position !== 'fixed') return window.innerHeight;
+  return pin.getBoundingClientRect().top - FADE;
+}
+
 const barBottom = (): number => document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
 
 /** Scroll a focused control in the verdict panel clear of the pinned "Next" and of the session bar. */
@@ -107,6 +118,77 @@ function keepClear(el: Element, pin: HTMLElement | null) {
   const top = barBottom() + CLEAR;
   if (r.bottom > floor) window.scrollBy({ top: r.bottom - floor, behavior: 'auto' });
   else if (r.top < top) window.scrollBy({ top: r.top - top, behavior: 'auto' });
+}
+
+/** How far the verdict panel is drawn below its place by its entrance slide (0 once the slide has ended). */
+function slide(v: HTMLElement): number {
+  const panel = v.firstElementChild;
+  if (!(panel instanceof HTMLElement) || typeof DOMMatrixReadOnly !== 'function') return 0;
+  const tf = getComputedStyle(panel).transform;
+  if (!tf || tf === 'none') return 0;
+  try {
+    return new DOMMatrixReadOnly(tf).m42;
+  } catch {
+    return 0;
+  }
+}
+
+/** Frames, and the time, the push below is checked again after the verdict shows. */
+const HOLD_FRAMES = 12;
+const HOLD_MS = 1500;
+
+/**
+ * Move the same-rule card down until, with the page scrolled to `rest`, its top sits at the top of the fade over the
+ * pinned "Next" (w6 G4, D-78). The margin only grows. It is set at once, then again whenever the verdict or the card
+ * changes size (figures, fonts), on the next frames and where the scroll comes to rest, so a late layout under load
+ * cannot leave the card half behind "Next" (B-02). The learner comes first: the first key, tap, click or wheel ends the
+ * hold, so a control focused in the card and scrolled clear of "Next" is never pushed back under it. Returns the cleanup.
+ */
+function holdBelowFade(card: HTMLElement, v: HTMLElement, pinRef: { current: HTMLElement | null }, rest: number): () => void {
+  const push = () => {
+    if (!card.isConnected) return;
+    const fade = fadeTop(pinRef.current);
+    let mt = parseFloat(getComputedStyle(card).marginTop) || 0;
+    for (let k = 0; k < 3; k++) {
+      // the card's top in the document, as laid out (the slide taken off), less where the page rests
+      const top = card.getBoundingClientRect().top - slide(v) + window.scrollY - rest;
+      const gap = fade + 1 - top;
+      if (gap <= 0.5) break;
+      mt += gap;
+      card.style.marginTop = `${Math.ceil(mt)}px`;
+    }
+  };
+  push();
+  let frames = 0;
+  let raf = 0;
+  const tick = () => {
+    push();
+    if (++frames < HOLD_FRAMES) raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(push) : null;
+  ro?.observe(v);
+  ro?.observe(card);
+  const onEnd = () => push();
+  window.addEventListener('scrollend', onEnd);
+  const timers = [setTimeout(push, 450)];
+  const INPUT = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    ro?.disconnect();
+    window.removeEventListener('scrollend', onEnd);
+    INPUT.forEach((e) => window.removeEventListener(e, stop, true));
+    timers.forEach(clearTimeout);
+  };
+  INPUT.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+  // the panel's slide (200ms) and a smooth scroll are long over by then
+  timers.push(
+    setTimeout(() => {
+      push();
+      stop();
+    }, HOLD_MS),
+  );
+  return stop;
 }
 
 /** The first sentence only: the exam weight after it is already on Today, and the session bar is narrow. */
@@ -203,7 +285,10 @@ export function Session() {
   const endRef = useRef<HTMLButtonElement>(null);
   const [word, setWord] = useState<WordHelp | null>(null);
   const report = useRef<HTMLDialogElement>(null);
-  const moved = useRef(false);
+  /** The same-rule card that holds a push (its marginTop), so it is cleared only when the card changes (B-02). */
+  const pushed = useRef<HTMLElement | null>(null);
+  /** IT pack: the words that have help in Italian (the trap words of traps.json); null until loaded, or in English. */
+  const [helpWords, setHelpWords] = useState<ReadonlySet<string> | null>(null);
   const verdictRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -241,15 +326,24 @@ export function Session() {
     // that the verdict line itself is hidden may lose its first lines.
     const v = verdictRef.current;
     if (!v) return;
+    const stops: (() => void)[] = [];
+    // the panel slides in (verdict-in, 8px): everything inside it is measured where it lands, not where it is drawn
+    // now, so what is worked out here still holds once the slide ends, however late this effect runs (B-02)
+    const at = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const s = slide(v);
+      return { top: r.top - s, bottom: r.bottom - s };
+    };
     const box = v.getBoundingClientRect();
     const floor = clearFloor(pinRef.current);
     const bar = barBottom();
-    const line = v.querySelector('p')?.getBoundingClientRect().bottom ?? box.top;
+    const first = v.querySelector('p');
+    const line = first ? at(first).bottom : box.top;
     const stage = v.parentElement?.getBoundingClientRect().top ?? box.top;
     const keepTop = stage - bar - 4;
     let by = Math.min(box.bottom - floor, keepTop);
     const body = v.querySelector('details[open] [data-why-body]');
-    const need = body ? body.getBoundingClientRect().bottom - floor : 0;
+    const need = body ? at(body).bottom - floor : 0;
     if (need > by) by = shown.figure ? Math.min(need, box.top - bar - 8) : Math.max(by, Math.min(need, keepTop));
     const lineMin = line + 8 - floor;
     by = Math.max(by, lineMin);
@@ -257,44 +351,32 @@ export function Session() {
     // pushes the statement under the session bar, and it never sits half behind the pinned "Next": when its heading and
     // two lines cannot clear the fade, it starts below the fade and the fade says there is more (w6 G4)
     const card = v.querySelector('[data-same-rule]');
-    if (card) {
-      if (card instanceof HTMLElement) card.style.marginTop = ''; // a push left from an earlier verdict
-      const c = card.getBoundingClientRect();
+    if (card instanceof HTMLElement) {
+      // a push belongs to its card: cleared only when the card is another one, never under a card it still holds up
+      if (pushed.current !== card) {
+        if (pushed.current) pushed.current.style.marginTop = '';
+        card.style.marginTop = '';
+        pushed.current = card;
+      }
+      const c = at(card);
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
-      const head = Math.min((card.querySelector('h2')?.getBoundingClientRect().bottom ?? c.top + 24) + 2 * 24, c.bottom);
-      if (c.top - by < floor && head - by > floor + 1) {
-        const below = c.top - floor;
+      const h2 = card.querySelector('h2');
+      const head = Math.min((h2 ? at(h2).bottom : c.top + 24) + 2 * 24, c.bottom);
+      // "below the fade" is below the fade's top, not below the clear room over it: a card whose top came to rest in
+      // those 16px had its heading under the fade and was left there (B-02, seen at 1024x640, largest text)
+      const fade = fadeTop(pinRef.current);
+      if (c.top - by < fade && head - by > floor + 1) {
+        const below = c.top - fade - 1;
         if (below >= Math.max(lineMin, 0)) by = Math.min(by, below);
         else {
           // the card already starts above the fade with no scroll at all. Its heading and two lines are brought clear
           // as far as the statement allows (w5-r1-ux M1); a short statement never goes under the bar for it (D-45,
           // D-78). When that is not enough, the card moves down to start below the fade, which says there is more
           by = Math.max(by, Math.min(head - floor, Math.max(keepTop, lineMin)));
-          if (head - by > floor + 1 && card instanceof HTMLElement) {
-            // once scrolled, its top sits at the top of the fade. Measured again after each change, and on the next
-            // frames, as its margin may collapse with the one above it and the pinned bar may still settle
-            const push = (target: number) => {
-              const pin = pinRef.current;
-              const fadeTop = pin && getComputedStyle(pin).position === 'fixed' ? pin.getBoundingClientRect().top - FADE : window.innerHeight;
-              let mt = parseFloat(getComputedStyle(card).marginTop) || 0;
-              for (let k = 0; k < 3; k++) {
-                const gap = fadeTop + 1 - (card.getBoundingClientRect().top + window.scrollY - target);
-                if (gap <= 0.5) break;
-                mt += gap;
-                card.style.marginTop = `${Math.ceil(mt)}px`;
-              }
-            };
-            push(window.scrollY + by);
-            // and again where the scroll came to rest
-            let done = false;
-            const settle = () => {
-              if (done) return;
-              done = true;
-              window.removeEventListener('scrollend', settle);
-              if (card.isConnected) push(window.scrollY);
-            };
-            window.addEventListener('scrollend', settle);
-            setTimeout(settle, 450);
+          if (head - by > floor + 1) {
+            // where the verdict scroll comes to rest, in document coordinates
+            const rest = window.scrollY + Math.max(by, 0);
+            stops.push(holdBelowFade(card, v, pinRef, rest));
           }
         }
       }
@@ -307,6 +389,7 @@ export function Session() {
     const pinned = !!pinRef.current && getComputedStyle(pinRef.current).position === 'fixed';
     const nb = nextRef.current?.getBoundingClientRect();
     setEnterCue(!pinned && !!nb && nb.bottom - Math.max(by, 0) > window.innerHeight);
+    return () => stops.forEach((f) => f());
   }, [shown]);
   // While "Next" is pinned, a control that takes focus in the panel must sit clear of it and of its fade, so the
   // focus ring is always seen (US-18, UI-SPEC 11). The browser's own focus scroll honours scroll-padding.
@@ -337,11 +420,27 @@ export function Session() {
       window.removeEventListener('resize', check);
     };
   }, [shown]);
+  // focus on the statement text, the first one of the block included, as the check does, so V and F work at once
+  // (D-70, M-10). It runs after the Page's own focus on its heading (a child's effect runs first)
+  const viewId = load.state === 'ready' ? load.view.id : null;
   useEffect(() => {
     clearAnnouncement(); // the last verdict belongs to the previous statement
-    if (moved.current) textRef.current?.focus();
+    textRef.current?.focus();
     shownAt.current = performance.now();
-  }, [index]);
+  }, [index, viewId]);
+  // the IT pack underlines only the words that have help in Italian: the trap words, and words with an Italian gloss
+  // once one ships (M-04). English keeps every content word tappable (glossary)
+  useEffect(() => {
+    if (lang !== 'it') return;
+    let live = true;
+    void getTraps().then(
+      (tr) => live && setHelpWords(new Set((tr?.words ?? []).map((w) => w.w))),
+      () => live && setHelpWords(NO_WORDS),
+    );
+    return () => {
+      live = false;
+    };
+  }, [lang]);
   useEffect(() => {
     if (load.state !== 'ended') return;
     clearAnnouncement(); // the session is over: no verdict outlives it
@@ -402,7 +501,6 @@ export function Session() {
                       } catch {
                         /* private mode */
                       }
-                      moved.current = true;
                       setChosen(null);
                       setShown(null);
                       setIndex(0);
@@ -441,6 +539,10 @@ export function Session() {
       : index === blockStart
         ? firstSentence(reasonText(t, view.reason, shortTopic(view.topic), view.weight))
         : (shortTopic(view.topic) ?? '');
+  // practice on one chosen topic (Practice tab) has no step, so no reason and no topic: the bar names the chapter, in
+  // English with the Italian name in brackets for EN users (m-27)
+  const chapter = !view.stepId && view.reason === null && view.items.every((x) => x.chapter === item.chapter) ? api.topicName(item.chapter) : '';
+  const label = barLabel ? barLabel : chapter ? <ChapterName name={chapter} /> : undefined;
 
   const onAnswer = (choice: Choice) => {
     if (shown) return;
@@ -459,7 +561,6 @@ export function Session() {
       void finish(next);
       return;
     }
-    moved.current = true;
     setLoad({ state: 'ready', view: next });
     setChosen(null);
     setShown(null);
@@ -481,7 +582,7 @@ export function Session() {
 
   return (
     <>
-      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={barLabel || undefined} exit="pause" onStop={() => go('/today')} />
+      <SessionBar n={answered} total={total} countText={t('session.progress', { n: index + 1, total })} label={label} labelText={barLabel || chapter || undefined} exit="pause" onStop={() => go('/today')} />
       <Page title="screen.session" session>
         <div
           className={shown ? `${styles.stage} ${styles.answered}` : styles.stage}
@@ -495,7 +596,7 @@ export function Session() {
           }}
         >
           {view.rules?.[index] && <RuleCard r={view.rules[index]!} />}
-          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} />
+          <Statement key={item.qid} ref={textRef} text={item.text} figure={item.figure} onEnlarge={setFigure} words={shown ? wordUnits(item.text) : null} onWord={openWord} helpWords={lang === 'it' ? (helpWords ?? NO_WORDS) : null} />
           <div className={styles.answers}>
             <AnswerButtons mode="practice" chosen={chosen} onAnswer={onAnswer} disabled={!!shown} revealed={!!shown} keys={keys} />
           </div>
@@ -516,7 +617,13 @@ export function Session() {
                 </p>
               )}
               {/* under the verdict line, next to the statement it is about (G1) */}
-              <p className={styles.small}>{t('word.hint')}</p>
+              {/* M-04: in Italian the underlined words have help but no meaning, so the hint only offers to save one,
+                  and a statement with no word to tap has no hint (D-85) */}
+              {lang !== 'it' ? (
+                <p className={styles.small}>{t('word.hint')}</p>
+              ) : (
+                wordUnits(item.text).some((u) => tappable(u, helpWords ?? NO_WORDS)) && <p className={styles.small}>{t('word.hintSave')}</p>
+              )}
               <WhyLine
                 key={item.qid}
                 why={hidden ? null : shown.why}

@@ -136,8 +136,14 @@ export function Welcome() {
               <span className={styles.langName}>{tIn(l, NAME[l])}</span>
               <span className={styles.langLine}>{tIn(l, 'first-run.welcome.promise')}</span>
               {current === l && (
+                // bilingual, as the rest of Welcome: the marker reads the same whichever language is in use (m-13)
                 <span id="lang-current" className={styles.langLine}>
-                  {tIn(l, 'first-run.welcome.current')}
+                  {ORDER.map((m, k) => (
+                    <span key={m} lang={m}>
+                      {k > 0 && ' / '}
+                      {tIn(m, 'first-run.welcome.current')}
+                    </span>
+                  ))}
                 </span>
               )}
             </button>

@@ -13,7 +13,7 @@ import { Lightbox } from '../shared/Lightbox';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
 import { WhyLine } from '../shared/WhyLine';
-import { TIME_UP_KEY } from './Mock';
+import { FROM_PLAN_KEY, TIME_UP_KEY } from './Mock';
 import styles from './Mock.module.css';
 
 type State =
@@ -33,6 +33,26 @@ function takeTimeUp(id: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** True when this mock was a step of today's plan (Mock stores its id at hand-in). Kept, so a reload keeps it. */
+function fromPlan(id: string): boolean {
+  try {
+    return sessionStorage.getItem(FROM_PLAN_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+
+/** m-09: a topic is named only when it holds more than half of the errors, and a rule only with 2 errors or more. */
+export function debriefLines(d: Pick<MockDebriefView, 'wrong' | 'weakest' | 'spread' | 'weakRules'>): {
+  topic: string | null;
+  spread: boolean;
+  rules: MockDebriefView['weakRules'];
+} {
+  const n = d.wrong.length;
+  const topic = n > 1 && d.weakest && d.weakest.errors >= 2 && d.weakest.errors * 2 > n ? d.weakest.name : null;
+  return { topic, spread: n > 1 && !topic && (!!d.weakest || !!d.spread), rules: d.weakRules.filter((r) => r.errors >= 2) };
 }
 
 /** A row; `meaning` is the statement's English meaning (EN users) once the facade gives it, else absent or null. */
@@ -159,10 +179,16 @@ export function Debrief() {
   const [attempt, setAttempt] = useState(0);
   // before the "All topics" stop a fail is expected: the debrief says so and points to the plan (G1)
   const [early, setEarly] = useState(false);
+  // the ids of the handed-in mocks: the first one offered by the plan gets the baseline line (M-02)
+  const [mockIds, setMockIds] = useState<string[] | null>(null);
   useEffect(() => {
     let alive = true;
     api.getProgress().then(
-      (p) => alive && setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done')),
+      (p) => {
+        if (!alive) return;
+        setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done'));
+        setMockIds(p.mocks.map((m) => m.id));
+      },
       () => undefined,
     );
     return () => {
@@ -203,6 +229,7 @@ export function Debrief() {
   const answerWord = (v: boolean) => (v ? t('answer.true') : t('answer.false'));
 
   const [figure, setFigure] = useState<string | null>(null);
+  const lines = state.name === 'ready' ? debriefLines(state.d) : { topic: null, spread: false, rules: [] };
 
   return (
     <Page title="screen.debrief">
@@ -252,25 +279,35 @@ export function Debrief() {
           )}
           {/* a third mock on one day is scored but not counted (ruling #10): say so, once, under the verdict */}
           {!state.d.counted && <p data-testid="debrief-not-counted">{t('mock.notCounted', { count: state.d.perDay })}</p>}
-          {!state.d.passed && early && (
-            <p data-testid="debrief-early">
-              {t('mock.earlyFail')} {t('mock.earlyNext')} <a href="#/today">{t('mock.toPlan')}</a>
-            </p>
-          )}
+          {(() => {
+            // M-02: a mock that the plan offered is never "early"; the first such mock is the learner's baseline
+            const plan = fromPlan(state.d.id);
+            const first = plan && mockIds !== null && mockIds.filter((m) => m !== state.d.id).length === 0;
+            if (first) return <p data-testid="debrief-baseline">{t('mock.baseline')}</p>;
+            if (state.d.passed || !early) return null;
+            return (
+              <div data-testid="debrief-early">
+                <p>
+                  {t('mock.earlyFail')}
+                  {!plan && ` ${t('mock.earlyNext')}`}
+                </p>
+                {/* a text Button, as every other in-app action (m-09, A m7) */}
+                <Button variant="text" onClick={() => go('/today')}>
+                  {t('mock.toPlan')}
+                </Button>
+              </div>
+            );
+          })()}
           {splitLine(t, state.d.wrong) && <p>{splitLine(t, state.d.wrong)}</p>}
-          {/* one topic only when it holds 2 errors or more; else the errors are spread and no topic is named (U-05).
-              The facade names no topic and sets `spread` then (weakestOf), so read both. One error: neither line (D-78) */}
-          {state.d.wrong.length > 1 &&
-            (state.d.weakest && state.d.weakest.errors >= 2 ? (
-              <p>{t('mock.weakest', { topic: state.d.weakest.name })}</p>
-            ) : state.d.weakest || state.d.spread ? (
-              <p data-testid="debrief-spread">{t('mock.weakestSpread')}</p>
-            ) : null)}
-          {/* the rules behind the errors (ruling #8): the bank's Italian names, the topic when there is none */}
-          {state.d.weakRules.length > 0 && (
+          {/* m-09: one topic only when it holds more than half of the errors (and 2 or more); else the spread line.
+              One error: neither line (D-78) */}
+          {lines.topic ? <p>{t('mock.weakest', { topic: lines.topic })}</p> : lines.spread ? <p data-testid="debrief-spread">{t('mock.weakestSpread')}</p> : null}
+          {/* the rules behind the errors (ruling #8), only those with 2 errors or more (m-09): the bank's Italian names,
+              the topic when there is none */}
+          {lines.rules.length > 0 && (
             <p data-testid="debrief-rules">
-              {t('mock.weakRules', { count: state.d.weakRules.length })}{' '}
-              {state.d.weakRules.map((r, k) => (
+              {t('mock.weakRules', { count: lines.rules.length })}{' '}
+              {lines.rules.map((r, k) => (
                 <span key={r.key}>
                   {k > 0 && '; '}
                   {r.name ? <span lang="it">{r.name}</span> : <ChapterName name={r.topic} />}

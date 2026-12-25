@@ -1,10 +1,11 @@
 // Wave 4 review round 2 blockers (D-51). B2: on Today at 1024x640, under the goal card, the first step's "Start" /
-// "Inizia" is fully in view in English and Italian, for a tight and a not-reachable card, on the day the learner
-// comes back after a week (the "Welcome back" line is shown too, the tallest case). B1: the first-run Result of a date
-// that is not on track links to the options, and the link opens Progress at "Your goal" with the card's buttons.
-// The clock is faked so that the check counts as a study day and Today can move a week on (D-29: no card on day one).
+// "Inizia" is fully in view in English and Italian, on the day the learner comes back after a week (the "Welcome back"
+// line is shown too, the tallest case). D-82 (B-03): under 5 study days the card is soft ("First estimate", one line, no
+// buttons), and the first-run Result gives no verdict and no options link; the full card, with its options and the
+// two-step move (M-01), comes after 5 study days.
+// The clock is faked so that each day counts as a study day and Today can move on (D-29: no card on day one).
 import { expect, test, type Page } from '@playwright/test';
-import { CHECK_SIZE, daysAhead, result, setup, toToday, tour, watchErrors, welcome } from './flows';
+import { CHECK_SIZE, daysAhead, result, setup, tab, toToday, tour, watchErrors, welcome } from './flows';
 
 const DAY = 86_400_000;
 const steps = (page: Page) => page.getByRole('list', { name: /^(Today's steps|Le tappe di oggi)$/ });
@@ -39,12 +40,19 @@ async function startInView(page: Page): Promise<void> {
   expect(cardBox.y + cardBox.height, 'the card sits above the route').toBeLessThanOrEqual(box.y);
   expect(box.y, 'Start starts inside the window').toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, `Start ends inside the ${height}px window`).toBeLessThanOrEqual(height);
+  // the soft first-guess card has no buttons, so no helper either (B-03)
+  if ((await card.getAttribute('data-goal-soft')) !== null) {
+    await expect(card.getByRole('button')).toHaveCount(0);
+    return;
+  }
   // the helper belongs to the move button: it sits under it, not under the minutes button
   const move = card.getByRole('button', { name: /^(Ask to move your exam to about|Chiedi di spostare l'esame verso) / });
   // on Today the move helper may follow the no-minutes line in one paragraph (D-77)
   const helper = card.getByText(
     /(Check with your driving school first: your exam application has a deadline and a limited number of attempts\.|Prima chiedi all'autoscuola: la pratica per l'esame ha una scadenza e i tentativi sono limitati\.)$/,
   );
+  // D-81: a date with no later date inside the 6-month window has no move button, and so no helper (D-85)
+  if ((await move.count()) === 0) return;
   const m = (await move.boundingBox())!;
   const hb = (await helper.boundingBox())!;
   expect(hb.y).toBeGreaterThanOrEqual(m.y + m.height);
@@ -62,16 +70,35 @@ async function headingClearOfBar(page: Page, name: string): Promise<void> {
   expect(h.y, `"${name}" starts below the ${Math.round(bar.y + bar.height)}px top bar`).toBeGreaterThanOrEqual(bar.y + bar.height);
 }
 
+/** One more study day: a topic block from Practice, about 7 seconds an answer on the faked clock (STUDY_DAY_MS). */
+async function studyDay(page: Page): Promise<void> {
+  await tab(page, 'Practice');
+  await page.getByRole('button', { name: 'Practise this topic' }).click();
+  await expect(page).toHaveURL(/#\/session$/);
+  const back = page.getByRole('button', { name: 'Back to today' });
+  const go = page.getByRole('button', { name: /^(Next|Finish)$/ });
+  for (let i = 0; i < 30 && !(await back.isVisible()); i++) {
+    await page.clock.fastForward(7000);
+    await page.getByRole('button', { name: 'VERO', exact: true }).click();
+    const last = (await go.textContent()) === 'Finish';
+    await go.click();
+    if (last) await expect(back).toBeVisible();
+  }
+  await back.click();
+  await expect(page).toHaveURL(/#\/today$/);
+}
+
 const CASES = [
-  // [exam date in days, minutes, the state a week later]
-  // tight with the minutes option: the tallest card (two buttons and a two-line Italian sentence)
-  { days: 45, minutes: 45, state: /^(Tight|Tempi stretti)$/, name: 'tight' },
-  { days: 50, minutes: 15, state: /^(Not reachable|Non raggiungibile)$/, name: 'not reachable' },
+  // [exam date in days, minutes]: a date that is not on track a week after the check
+  { days: 45, minutes: 45, name: 'tight' },
+  { days: 50, minutes: 15, name: 'not reachable' },
 ] as const;
+
+const NOT_ON_TRACK = /^(Tight|Not reachable|Tempi stretti|Non raggiungibile)$/;
 
 test.describe('goal card fit and options link @full', () => {
   for (const c of CASES)
-    test(`Start stays in view under a ${c.name} card at 1024x640, en and it`, async ({ page }) => {
+    test(`a first guess a week on: the soft card, and Start stays in view at 1024x640, en and it (${c.name} date, B-03)`, async ({ page }) => {
       const noErrors = watchErrors(page);
       await page.setViewportSize({ width: 1024, height: 640 });
       await page.clock.install();
@@ -84,35 +111,76 @@ test.describe('goal card fit and options link @full', () => {
       await page.clock.setSystemTime(now + 8 * DAY);
       await page.reload();
       await expect(page.getByText('Welcome back. Your plan is updated for today.')).toBeVisible();
-      await expect(page.getByTestId('notice-goal').locator('[data-goal-state]')).toHaveText(c.state);
+      const card = page.getByTestId('notice-goal');
+      await expect(card).toHaveAttribute('data-goal-soft', 'true');
+      await expect(card).toContainText('First estimate');
+      await expect(card.locator('[data-goal-state]')).toHaveCount(0);
+      await expect(card).not.toContainText(/Even 120|Not reachable/);
       await startInView(page);
       await toItalian(page);
-      await expect(page.getByTestId('notice-goal').locator('[data-goal-state]')).toHaveText(c.state);
+      await expect(page.getByTestId('notice-goal')).toContainText('Prima stima');
       await startInView(page);
       noErrors();
     });
+
+  // D-85: with P-ENGINE's 6-month window (D-81) this learner (always VERO, 15 minutes, a week away before the read) has
+  // no later date that fits inside the window, so the full card offers no move; the two-step move with Undo (M-01) is
+  // covered by the screen tests (daily.test.tsx, review.test.tsx)
+  test('after 5 study days the full card fits at 1024x640, with no move past the 6-month window (D-81, B-03)', async ({ page }) => {
+    test.setTimeout(480_000);
+    const noErrors = watchErrors(page);
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await page.clock.install();
+    await welcome(page, 'en');
+    await setup(page, { examDate: daysAhead(24), minutes: 15 });
+    await timedCheck(page);
+    await toToday(page);
+    await tour(page);
+    const t0 = await page.evaluate(() => Date.now());
+    for (let d = 1; d <= 4; d++) {
+      await page.clock.setSystemTime(t0 + d * DAY);
+      await page.reload();
+      await studyDay(page);
+    }
+    await page.clock.setSystemTime(t0 + 11 * DAY);
+    await page.reload();
+    await expect(page.getByText('Welcome back. Your plan is updated for today.')).toBeVisible();
+    const card = page.getByTestId('notice-goal');
+    await expect(card.locator('[data-goal-state]')).toHaveText(NOT_ON_TRACK);
+    await expect(card).not.toHaveAttribute('data-goal-soft', 'true');
+    await expect(card.getByRole('button', { name: /^Ask to move your exam to about / })).toHaveCount(0);
+    await expect(card.getByText(/^Even 120 minutes a day would not make this date safe/)).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Keep my plan' }).or(card.getByRole('button', { name: 'Keep my plan' }))).toBeVisible();
+    await startInView(page);
+    await toItalian(page);
+    await startInView(page);
+    noErrors();
+  });
 
   for (const size of [
     { width: 1024, height: 640 },
     { width: 1280, height: 800 },
   ])
-  test(`the Result of a date that is not on track opens the options on Progress at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`the first-run Result of a date that is not on track is soft, and Progress at "Your goal" says the same at ${size.width}x${size.height} (B-03)`, async ({ page }) => {
     const noErrors = watchErrors(page);
     await page.setViewportSize(size);
     await page.clock.install();
     await welcome(page, 'en');
     await setup(page, { examDate: daysAhead(14), minutes: 30 });
     await timedCheck(page);
-    await expect(page.getByText(/^(Tight|Not reachable)$/)).toBeVisible();
-    // no card and no option buttons on the Result: one link
+    // a first guess: no verdict, no options, the soft line (it does not contradict the hours above it)
+    await expect(page.getByText(/^It is too early to judge your date, .+: this is a first estimate\. We will check again after a few days of study\.$/)).toBeVisible();
+    await expect(page.getByText(/^(Tight|Not reachable)$/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'See your options on Progress' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^(Study \d+ minutes a day|Ask to move|Keep my plan)/ })).toHaveCount(0);
-    await page.getByRole('link', { name: 'See your options on Progress' }).click();
-    await expect(page).toHaveURL(/#\/progress\/goal$/);
+    await toToday(page);
+    await tour(page);
+    await page.goto(page.url().replace(/#.*$/, '#/progress/goal'));
     const goal = page.getByRole('region', { name: 'Your goal' });
     await expect(goal.getByRole('heading', { name: 'Your goal' })).toBeFocused();
     await headingClearOfBar(page, 'Your goal');
-    await expect(goal.getByRole('button', { name: /^Ask to move your exam to about .+/ })).toBeInViewport();
-    await expect(goal.getByRole('button', { name: 'Keep my plan' })).toBeVisible();
+    await expect(goal).toContainText('we do not suggest changing your date or minutes yet');
+    await expect(goal.getByRole('button')).toHaveCount(0);
     // the Progress tab is the current one
     await expect(page.getByRole('banner').getByRole('link', { name: 'Progress', exact: true })).toHaveAttribute('aria-current', 'page');
     // Italian: the same landing, "Il tuo obiettivo" clear of the bar too

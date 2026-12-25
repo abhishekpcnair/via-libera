@@ -17,6 +17,8 @@ import styles from './Mock.module.css';
 
 /** Read by Debrief: the id of a mock that was handed in because time ran out. */
 export const TIME_UP_KEY = 'vl.mockTimeUp';
+/** Read by Debrief: the id of a mock that was a step of today's plan (D-82, M-02). */
+export const FROM_PLAN_KEY = 'vl.mockFromPlan';
 /** The id of the last "time ran out while the app was closed" mock whose notice was shown. */
 export const RAN_OUT_SEEN_KEY = 'vl.mockRanOutSeen';
 /** Dots a row: 2 rows of 15 in the column, 3 rows of 10 below 720px, where 15 cells would be too small to tap. */
@@ -63,6 +65,12 @@ const firstOpen = (answers: (Choice | null)[]) => {
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** m:ss, as the session bar's timer. */
+const mmss = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
 /** Grey column skeleton, shown only after 300ms (UI-SPEC section 4). */
 function Skeleton() {
   const [show, setShow] = useState(false);
@@ -84,7 +92,7 @@ function Skeleton() {
 }
 
 export function Mock() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [phase, setPhase] = useState<Phase>(() => {
     const open = getOpenSession('mock');
     return open ? { name: 'run', s: open } : { name: 'confirm' };
@@ -92,12 +100,18 @@ export function Mock() {
   const [ranOut] = useState(() => phase.name === 'confirm' && takeRanOut());
   // early in the route (the "All topics" stop not reached yet), a fail is likely: say so before the start (G1)
   const [early, setEarly] = useState(false);
+  // a mock that today's plan offers is never "too early" (D-80, M-02): the early line stays for a free mock only
+  const [planStep, setPlanStep] = useState(false);
   const confirming = phase.name === 'confirm';
   useEffect(() => {
     if (!confirming) return;
     let alive = true;
     api.getProgress().then(
       (p) => alive && setEarly(p.stops.some((x) => x.id === 'M2' && x.state !== 'done')),
+      () => undefined,
+    );
+    api.getToday().then(
+      (v) => alive && setPlanStep(v.steps.some((x) => x.kind === 'mock' && x.state !== 'done')),
       () => undefined,
     );
     return () => {
@@ -132,9 +146,10 @@ export function Mock() {
             </p>
           )}
           <p>{t('mock.confirmBody')}</p>
-          {/* "no help" in plain words: in English it also means no English meanings (G1) */}
-          <p className={styles.small}>{t('mock.confirmEnglish')}</p>
-          {early && <p data-testid="mock-early">{t('mock.confirmEarly')}</p>}
+          {/* "no help" in plain words: in English it also means no English meanings (G1). Italian users get no English
+              meanings at all, so the line is for English only (M-05) */}
+          {lang === 'en' && <p className={styles.small}>{t('mock.confirmEnglish')}</p>}
+          {early && !planStep && <p data-testid="mock-early">{t('mock.confirmEarly')}</p>}
           <div className={styles.actions}>
             <Button variant="filled" onClick={() => void start()}>
               {t('mock.start')}
@@ -198,12 +213,17 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
 
   useEffect(() => {
     shownAt.current = performance.now();
+    // the first statement takes focus as every later one does, so V and F work at once (D-70, M-10)
+    const id = requestAnimationFrame(() => textRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
   }, []);
 
   // The statement must be readable to the end while the clock runs (UI-SPEC 4 fit rule). When it is longer than the room
   // above the pinned answers, only its text scrolls, in a box that ends on a whole line; the page itself stays still.
   const [box, setBox] = useState<number | null>(null);
   const [atEnd, setAtEnd] = useState(false);
+  // the cue as a control (M-03, D-83): the whole statement shows, nothing is pinned and the page scrolls
+  const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
     const text = textRef.current;
     if (!text) return;
@@ -219,7 +239,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       ro?.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [index]);
+  }, [index, expanded]);
   // read to the end: the cue goes. Measured again once the box has its height
   useLayoutEffect(() => {
     const text = textRef.current;
@@ -238,6 +258,8 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const last = index >= total - 1;
 
   const open = (i: number) => {
+    // a new statement starts boxed again
+    setExpanded(false);
     setIndex(Math.max(0, Math.min(total - 1, i)));
     shownAt.current = performance.now();
     requestAnimationFrame(() => textRef.current?.focus());
@@ -267,12 +289,12 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
           go('/today');
           return;
         }
-        if (timeUp) {
-          try {
-            sessionStorage.setItem(TIME_UP_KEY, session.id);
-          } catch {
-            /* private mode: the debrief just skips the notice */
-          }
+        try {
+          if (timeUp) sessionStorage.setItem(TIME_UP_KEY, session.id);
+          // a mock that was today's plan step: its debrief leaves out "it is early for mocks" (M-02)
+          if (session.stepId) sessionStorage.setItem(FROM_PLAN_KEY, session.id);
+        } catch {
+          /* private mode: the debrief just skips the notice */
         }
         go('/debrief');
       } catch (e) {
@@ -281,7 +303,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
         onSaveError(errText(e));
       }
     },
-    [session.id, onSaveError],
+    [session.id, session.stepId, onSaveError],
   );
 
   const onTimeUp = useCallback(() => {
@@ -291,6 +313,13 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   }, [finish, t]);
 
   const onLeave = useCallback(() => void finish('leave'), [finish]);
+
+  // the hand-in sheet says how many are answered and the time left, read when it opens (m-17)
+  const [handInLeft, setHandInLeft] = useState<string | null>(null);
+  const openHandIn = () => {
+    setHandInLeft(session.deadline !== null ? mmss(session.deadline - Date.now()) : null);
+    handInDialog.current?.showModal();
+  };
 
   if (!item) return null;
 
@@ -307,7 +336,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       />
       {/* the bar already names the mock and the position: the heading stays for screen readers only (UI-SPEC 4) */}
       <Page title="screen.mock" session>
-        <div className={more ? `${styles.run} ${styles.cued}` : styles.run} aria-busy={busy}>
+        <div className={[styles.run, more ? styles.cued : '', expanded ? styles.expanded : ''].filter(Boolean).join(' ')} aria-busy={busy}>
           {/* at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements;
               a statement that has to scroll keeps its own box of whole lines (D-47) */}
           <div
@@ -332,10 +361,17 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             />
           </div>
           <div ref={pinned} className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
-            {more && (
-              <p className={atEnd ? `${styles.moreCue} ${styles.read}` : styles.moreCue} aria-hidden="true">
+            {more && !expanded && (
+              <button
+                type="button"
+                className={atEnd ? `${styles.moreCue} ${styles.read}` : styles.moreCue}
+                onClick={() => {
+                  setExpanded(true);
+                  requestAnimationFrame(() => textRef.current?.focus());
+                }}
+              >
                 {t('mock.moreBelow')}
-              </p>
+              </button>
             )}
             <AnswerButtons mode="mock" chosen={answers[index] ?? null} onAnswer={choose} disabled={busy} keys={api.prefs.get().keys} />
             <div className={styles.actions}>
@@ -344,7 +380,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
                   {t('common.next')}
                 </Button>
               )}
-              <Button ref={handInRef} variant={all ? 'filled' : 'outlined'} onClick={() => handInDialog.current?.showModal()} disabled={busy}>
+              <Button ref={handInRef} variant={all ? 'filled' : 'outlined'} onClick={openHandIn} disabled={busy}>
                 {t('mock.handIn')}
               </Button>
             </div>
@@ -355,6 +391,11 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
 
       <dialog ref={handInDialog} className={styles.sheet} aria-labelledby="mock-handin-title">
         <h2 id="mock-handin-title">{t('mock.handInTitle')}</h2>
+        {handInLeft !== null && (
+          <p data-testid="mock-handin-status">
+            {all ? t('mock.handInAll', { total, time: handInLeft }) : t('mock.handInSome', { answered, total, time: handInLeft })}
+          </p>
+        )}
         {blank > 0 && <p>{t('mock.handInBlank', { count: blank })}</p>}
         <div className={styles.sheetActions}>
           {/* with blanks going back is the safe default; with all 30 answered, handing in is */}

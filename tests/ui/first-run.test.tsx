@@ -93,6 +93,7 @@ import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHi
 import { Result, noteCheckScore } from '../../src/ui/screens/Result';
 import { Setup, monthsAhead } from '../../src/ui/screens/Setup';
 import { Welcome } from '../../src/ui/screens/Welcome';
+import { redirectOf, useRoute } from '../../src/app/router';
 import { clearRestored, restoredAnswers } from '../../src/ui/screens/restoredNote';
 
 beforeAll(() => {
@@ -564,7 +565,7 @@ describe('Check', () => {
 describe('Result', () => {
   it('shows the range, weak topics, hours, goal, fixed lines and one filled button', async () => {
     render(<Result />);
-    expect(await screen.findByText('If you took the exam today: about 6 to 9 errors. You pass with 3 at most.')).toBeTruthy();
+    expect(await screen.findByText('In a 30-question exam today you would make about 6 to 9 errors. You pass with 3 at most.')).toBeTruthy();
     expect(screen.getByText('Right of way (Precedenza e incroci)')).toBeTruthy();
     expect(screen.getByText('2 of 5 right')).toBeTruthy();
     expect(screen.getByText('A first guess: 14 to 24 hours of study to be ready.')).toBeTruthy();
@@ -605,7 +606,7 @@ describe('Result', () => {
     expect(screen.getByText('You have studied only a few days, so the estimate is still uncertain.')).toBeTruthy();
     cleanup();
     // with a date: the one state line carries the tag; no reason, no line
-    h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, reasonKey: null, goal: { kind: 'tight', date: '2027-03-01' } }));
+    h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, studyDays: 5, reasonKey: null, goal: { kind: 'tight', date: '2027-03-01' } }));
     render(<Result />);
     const state = (await screen.findByText('Tight')).closest('[data-goal-state]')!;
     expect(state.getAttribute('data-goal-state')).toBe('tight');
@@ -616,35 +617,35 @@ describe('Result', () => {
   it('shows one number when the range is narrow, and "more than 10" above 10', async () => {
     h.getCheckResult.mockResolvedValue(result({ errors: { mid: 7, lo: 6, hi: 8 } }));
     render(<Result />);
-    expect(await screen.findByText('If you took the exam today: about 7 errors. You pass with 3 at most.')).toBeTruthy();
+    expect(await screen.findByText('In a 30-question exam today you would make about 7 errors. You pass with 3 at most.')).toBeTruthy();
     cleanup();
     h.getCheckResult.mockResolvedValue(result({ errors: { mid: 13, lo: 10, hi: 16 } }));
     render(<Result />);
-    expect(await screen.findByText('More than 10 errors. That is normal at the start.')).toBeTruthy();
+    expect(await screen.findByText('In a 30-question exam today you would make more than 10 errors. That is normal at the start.')).toBeTruthy();
   });
 
   it('labels an early end "First estimate, very uncertain" and handles no weak topic and a date', async () => {
-    h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], goal: { kind: 'hard', date: '2027-03-12' } }));
+    h.getCheckResult.mockResolvedValue(result({ early: true, answered: 30, weak: [], studyDays: 5, goal: { kind: 'hard', date: '2027-03-12' } }));
     render(<Result />);
     expect(await screen.findByText('First estimate, very uncertain')).toBeTruthy();
     expect(screen.getByText(/Finish the check for a better one\./)).toBeTruthy();
     expect(screen.getByText('No clear weak topic yet.')).toBeTruthy();
     const date = fmtDate('2027-03-12'); // the nbsp is normalized to a space by the matcher
-    expect(screen.getByText(`At 30 minutes a day you will not be ready by ${date}. We will check again after a few days of study.`)).toBeTruthy();
+    expect(screen.getByText(`At 30 minutes a day you would likely not be ready by ${date}. We will check again after a few days of study.`)).toBeTruthy();
     expect(document.querySelector('[data-goal-state="behind"]')?.textContent).toBe('Not reachable');
   });
 
   for (const lang of ['en', 'it'] as const)
     it(`a tight date (${lang}) gets the tight sentence and state, never the on-track one (D-49, w4-r1 B1)`, async () => {
       setLang(lang);
-      h.getCheckResult.mockResolvedValue(result({ minutes: 60, goal: { kind: 'tight', date: '2027-02-26' } }));
+      h.getCheckResult.mockResolvedValue(result({ minutes: 60, studyDays: 5, goal: { kind: 'tight', date: '2027-02-26' } }));
       render(<Result />);
       const date = fmtDate('2027-02-26', lang);
       expect(
         await screen.findByText(
           lang === 'en'
-            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time. We will check again after a few days of study.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti. Ricontrolliamo dopo qualche giorno di studio.`,
+            ? `Your date, ${date}, is tight. At 60 minutes a day you could be ready in time, but it is not a safe date: a slower week would make you late. We will check again after a few days of study.`
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti farcela, ma non è una data sicura: basta una settimana più lenta per arrivare in ritardo. Ricontrolliamo dopo qualche giorno di studio.`,
         ),
       ).toBeTruthy();
       expect(document.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
@@ -656,13 +657,34 @@ describe('Result', () => {
     for (const kind of ['tight', 'hard'] as const)
       it(`a ${kind === 'hard' ? 'not-reachable' : 'tight'} date (${lang}) links to the options on Progress, with no card buttons`, async () => {
         setLang(lang);
-        h.getCheckResult.mockResolvedValue(result({ goal: { kind, date: '2027-03-12' } }));
+        h.getCheckResult.mockResolvedValue(result({ studyDays: 5, goal: { kind, date: '2027-03-12' } }));
         render(<Result />);
         const link = await screen.findByRole('link', { name: lang === 'en' ? 'See your options on Progress' : 'Vedi le opzioni in Progressi' });
         expect(link.getAttribute('href')).toBe('#/progress/goal');
         expect(screen.queryByRole('button', { name: /^(Study|Studia|Ask to move|Chiedi di spostare|Keep my plan|Tieni il mio piano)/ })).toBeNull();
         // the one filled button stays the only button
         expect(screen.getAllByRole('button')).toHaveLength(1);
+      });
+
+  // B-03 (D-82): on a first guess a tight or not-reachable date has no verdict and no options, only the soft line
+  for (const lang of ['en', 'it'] as const)
+    for (const kind of ['tight', 'hard'] as const)
+      it(`a first-guess ${kind === 'hard' ? 'not-reachable' : 'tight'} date (${lang}) is soft: no state word, no options link (B-03)`, async () => {
+        setLang(lang);
+        h.getCheckResult.mockResolvedValue(result({ firstEstimate: true, studyDays: 1, goal: { kind, date: '2027-03-12' } }));
+        render(<Result />);
+        const date = fmtDate('2027-03-12', lang);
+        expect(
+          await screen.findByText(
+            lang === 'en'
+              ? `It is too early to judge your date, ${date}: this is a first estimate. We will check again after a few days of study.`
+              : `È presto per giudicare la tua data, il ${date}: è una prima stima. La controlliamo di nuovo dopo qualche giorno di studio.`,
+          ),
+        ).toBeTruthy();
+        expect(document.querySelector('[data-goal-state]')).toBeNull();
+        expect(screen.getByText(lang === 'en' ? 'First estimate' : 'Prima stima')).toBeTruthy();
+        expect(screen.queryByRole('link', { name: lang === 'en' ? 'See your options on Progress' : 'Vedi le opzioni in Progressi' })).toBeNull();
+        expect(document.body.textContent).not.toMatch(/Not reachable|Non raggiungibile|Even 120|Neanche 120/);
       });
 
   it('an on-track date, no date or a passed date has no options link', async () => {
@@ -695,7 +717,7 @@ describe('Result', () => {
   it('speaks natural Italian', async () => {
     setLang('it');
     render(<Result />);
-    expect(await screen.findByText('Oggi faresti circa 6-9 errori. Si passa con al massimo 3.')).toBeTruthy();
+    expect(await screen.findByText('In un esame da 30 domande oggi faresti circa 6-9 errori. Si passa con al massimo 3.')).toBeTruthy();
     expect(screen.getByText('Per andare sul sicuro, punta a circa 2 errori o meno nelle simulazioni.')).toBeTruthy();
     expect(screen.getByText("All'esame, una risposta lasciata in bianco conta come errore.")).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vedi il piano di oggi' })).toBeTruthy();
@@ -759,6 +781,21 @@ describe('Back in first run', () => {
     expect((screen.getByLabelText('45 minutes') as HTMLInputElement).checked).toBe(true);
   });
 
+  it('Setup offers larger text, the same control as Settings, applied at once (m-14)', async () => {
+    render(<Setup />);
+    const group = screen.getByRole('group', { name: 'Larger text' });
+    const larger = within(group).getByLabelText('Larger') as HTMLInputElement;
+    expect((within(group).getByLabelText('Normal') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(larger);
+    await waitFor(() => expect(h.api.prefs.set).toHaveBeenCalledWith({ textSize: 2 }));
+    expect(larger.checked).toBe(true);
+    cleanup();
+    setLang('it');
+    render(<Setup />);
+    expect(screen.getByRole('group', { name: 'Testo più grande' })).toBeTruthy();
+    setLang('en');
+  });
+
   it('a past date in the draft shows its error again; "Start the check" clears the draft', async () => {
     h.kv.setupDraft = { choice: 'pick', picked: '2020-01-01', minutes: 15 };
     render(<Setup />);
@@ -783,7 +820,7 @@ describe('Back in first run', () => {
     expect(screen.getByRole('link', { name: 'Indietro' }).getAttribute('href')).toBe('#/welcome');
   });
 
-  it('Welcome marks the current language in its own language, and nothing on a first visit', () => {
+  it('Welcome marks the current language in both languages, and nothing on a first visit (m-13)', () => {
     h.prefs.lang = null;
     render(<Welcome />);
     expect(screen.queryByText('Current')).toBeNull();
@@ -792,8 +829,10 @@ describe('Back in first run', () => {
     h.prefs.lang = 'it';
     render(<Welcome />);
     const it_ = screen.getByRole('button', { name: /Italiano/ });
-    expect(it_.textContent).toContain('In uso');
+    expect(it_.textContent).toContain('In uso / Current');
     expect(it_.getAttribute('aria-describedby')).toBe('lang-current');
+    // each half is marked with its own language
+    expect(it_.querySelector('#lang-current [lang="en"]')?.textContent).toContain('Current');
     expect(screen.getByRole('button', { name: /English/ }).textContent).not.toContain('Current');
   });
 
@@ -805,5 +844,31 @@ describe('Back in first run', () => {
     h.prefs.checkState = 'partial';
     render(<Check />);
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+  });
+});
+
+describe('router: unknown addresses (m-12)', () => {
+  it('sends an unknown hash to Today and #/words to the Words tab, replacing the history entry', async () => {
+    expect(redirectOf('#/words')).toBe('/mistakes/words');
+    expect(redirectOf('#/nowhere')).toBe('/today');
+    expect(redirectOf('#/today')).toBeNull();
+    expect(redirectOf('#/revision/4')).toBeNull();
+    expect(redirectOf('')).toBeNull();
+    expect(redirectOf('#/')).toBeNull();
+    function Where() {
+      const r = useRoute();
+      return <p data-testid="where">{r.name}</p>;
+    }
+    history.replaceState(null, '', '#/words');
+    const before = history.length;
+    render(<Where />);
+    expect(screen.getByTestId('where').textContent).toBe('words');
+    await waitFor(() => expect(location.hash).toBe('#/mistakes/words'));
+    expect(history.length).toBe(before);
+    cleanup();
+    history.replaceState(null, '', '#/no-such-page');
+    render(<Where />);
+    expect(screen.getByTestId('where').textContent).toBe('today');
+    await waitFor(() => expect(location.hash).toBe('#/today'));
   });
 });

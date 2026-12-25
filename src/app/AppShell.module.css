@@ -3,6 +3,10 @@
   left: var(--s-4);
   top: -100px;
   z-index: 100;
+  /* a 44px target like every control (m-25) */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   padding: var(--s-2) var(--s-4);
   background: var(--panel);
   color: var(--ink);
@@ -68,9 +72,12 @@
   position: relative;
 }
 
+/* every tab is at least 44px wide, a short one such as "Oggi" included (m-25) */
 .tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 var(--s-1);
   color: var(--ink-2);
@@ -89,24 +96,21 @@
   font-weight: 600;
 }
 
+/* the gear with its word ("Settings" / "Impostazioni") at every width: a bare gear was not read as Settings on a
+   laptop (m-29). The word is also the link's name */
 .gear {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--tap);
+  gap: var(--s-2);
+  min-width: var(--tap);
   height: var(--tap);
+  padding: 0 var(--s-2);
   border-radius: var(--r-2);
   color: var(--ink-2);
-}
-
-.gearLabel {
-  /* wide window: the icon alone, the word stays the link's name */
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  text-decoration: none;
+  font-size: var(--fs-body);
   white-space: nowrap;
 }
 
@@ -146,26 +150,11 @@
   }
 
   .tab {
-    justify-content: center;
-    min-width: var(--tap);
     padding: 0;
     white-space: nowrap;
   }
 
   .gear {
-    width: auto;
-    min-width: var(--tap);
-    gap: var(--s-2);
     padding: 0 var(--s-1);
-    text-decoration: none;
-    font-size: var(--fs-body);
-  }
-
-  .gearLabel {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip: auto;
   }
 }

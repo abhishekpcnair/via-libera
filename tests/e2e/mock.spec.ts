@@ -1,5 +1,6 @@
 // Journey 2 (TEST-PLAN, mock part; the clock is in mock-clock.spec.ts): a mock exam handed in early, then the debrief. Also the review round-3 check: the live region is empty
-// on mock statement 1 (no practice verdict carried over).
+// on mock statement 1 (no practice verdict carried over). W9 (M-10): statement 1 takes the focus, so V answers it at once;
+// the hand-in sheet says how many are answered and the time left (M-06); an early fail links back to the plan (M-02).
 import { expect, test } from '@playwright/test';
 import { firstRun, tab, watchErrors } from './flows';
 
@@ -19,10 +20,15 @@ test('mock exam handed in early leads to the debrief @full', async ({ page }) =>
   await expect(page.getByText(`Statement 1 of ${TOTAL}`, { exact: true })).toBeVisible();
   await expect(page.getByTestId('live-region')).toHaveText('');
   await expect(page.getByText(/^Time left: /).or(page.getByRole('timer'))).toHaveCount(1);
+  // M-10: the first statement has the focus, as every later one, so the V key works without a click
+  const vero = page.getByRole('button', { name: 'VERO', exact: true });
+  await expect(page.locator(':focus')).not.toHaveCount(0);
+  await expect(vero).not.toBeFocused();
+  await page.keyboard.press('v');
+  await expect(vero).toHaveAttribute('aria-pressed', 'true');
 
   for (let i = 0; i < ANSWERED; i++) {
     await expect(page.getByText(`Statement ${i + 1} of ${TOTAL}`, { exact: true })).toBeVisible();
-    const vero = page.getByRole('button', { name: 'VERO', exact: true });
     await vero.click();
     // no verdict in a mock
     await expect(page.getByText(/^(Correct\.|Not right\.) /)).toHaveCount(0);
@@ -36,6 +42,7 @@ test('mock exam handed in early leads to the debrief @full', async ({ page }) =>
   const sheet = page.getByRole('dialog', { name: 'Hand in the mock?' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText(`${TOTAL - ANSWERED} not answered. They count as errors.`)).toBeVisible();
+  await expect(sheet.getByTestId('mock-handin-status')).toHaveText(new RegExp(`^${ANSWERED} of ${TOTAL} answered · \\d{1,2}:\\d{2} left$`));
   await sheet.getByRole('button', { name: 'Hand in', exact: true }).click();
 
   await expect(page).toHaveURL(/#\/debrief$/);
@@ -49,6 +56,8 @@ test('mock exam handed in early leads to the debrief @full', async ({ page }) =>
   // one topic when it stands out, else the spread line (U-05)
   await expect(page.getByText(/^(Most of your errors were in: .+|Errors across different topics)\.$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Practise (these \d+|this one)$/ })).toBeVisible();
+  // M-02: a mock started from Practice on day one is early; the line says so and links to the plan
+  await expect(page.getByTestId('debrief-early').getByRole('button', { name: 'See the plan' })).toBeVisible();
 
   await tab(page, 'Today');
   await expect(page).toHaveURL(/#\/today$/);

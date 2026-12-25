@@ -185,6 +185,64 @@ for (const n of ['notes', 'traps']) {
   if (!Object.keys(enPack.traps.classes ?? {}).length) fail('lang/en/traps.json: no trap-word classes');
 }
 
+// Rule display names (M-08, D-84): lang/it/rules.json and lang/en/rules.json, written by the SME, one name per
+// "chapter:sub" key of quiz.json. The sub strings in quiz.json stay as they are, because they are keys (priors,
+// events); these files only give the name shown. null means "no own name": the app shows the chapter name (the
+// figure-number labels of chapter 13). The Italian names keep their accents. The English value is a gloss; the app
+// shows it with the Italian name in brackets. Checked here, then written back in key order.
+const ruleKeys = quiz.chapters.flatMap((c, ch) => (c.subs ?? []).map((_, i) => `${ch}:${i}`));
+const subOf = (key) => { const [c, s] = key.split(':').map(Number); return String(quiz.chapters[c].subs[s]); };
+const FIGURE_LABEL = /^Figura \d+$/;
+const stripAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const rulesPack = {};
+for (const lang of ['it', 'en']) {
+  const p = join(OUT, 'lang', lang, 'rules.json');
+  if (!existsSync(p)) fail(`missing ${p} (rule display names, M-08)`);
+  const doc = JSON.parse(readFileSync(p, 'utf8'));
+  const names = doc?.names;
+  if (doc?.version !== 1 || doc?.lang !== lang || !names || typeof names !== 'object' || Array.isArray(names)) {
+    fail(`lang/${lang}/rules.json: expected {"version":1,"lang":"${lang}","names":{...}}`);
+  }
+  const missing = ruleKeys.filter((k) => !(k in names));
+  const extra = Object.keys(names).filter((k) => !ruleKeys.includes(k));
+  if (missing.length) fail(`lang/${lang}/rules.json: ${missing.length} rule keys have no entry: ${missing.slice(0, 10).join(', ')}`);
+  if (extra.length) fail(`lang/${lang}/rules.json: ${extra.length} keys are not rules in quiz.json: ${extra.slice(0, 10).join(', ')}`);
+  const badValue = ruleKeys.filter((k) => names[k] !== null && (typeof names[k] !== 'string' || !names[k].trim() || names[k] !== names[k].trim()));
+  if (badValue.length) fail(`lang/${lang}/rules.json: names must be trimmed non-empty strings or null: ${badValue.slice(0, 10).join(', ')}`);
+  // null exactly for the figure-number labels, and no name is a figure number
+  const wrongNull = ruleKeys.filter((k) => (names[k] === null) !== FIGURE_LABEL.test(subOf(k)) || FIGURE_LABEL.test(names[k] ?? ''));
+  if (wrongNull.length) fail(`lang/${lang}/rules.json: null is only for the figure-number labels (and only they are null): ${wrongNull.slice(0, 10).join(', ')}`);
+  // within a chapter, two rules never share a name
+  const dup = quiz.chapters.flatMap((c, ch) => {
+    const seenName = new Map();
+    return (c.subs ?? []).map((_, i) => `${ch}:${i}`).filter((k) => {
+      if (names[k] === null) return false;
+      const n = names[k].toLowerCase();
+      if (seenName.has(n)) return true;
+      seenName.set(n, k);
+      return false;
+    });
+  });
+  if (dup.length) fail(`lang/${lang}/rules.json: names repeated within a chapter: ${dup.slice(0, 10).join(', ')}`);
+  rulesPack[lang] = Object.fromEntries(ruleKeys.map((k) => [k, names[k]]));
+  rulesPack[`${lang}Doc`] = doc;
+}
+{
+  // The Italian names keep their accents: no word may be the accent-less form of an accented word used in the names
+  // or in the glossary (e.g. "velocita" for "velocità").
+  const accented = new Map();
+  for (const w of [...Object.keys(gloss), ...Object.values(rulesPack.it).flatMap((v) => (v ?? '').split(/[\s']+/))]) {
+    const plain = stripAccents(w).toLowerCase();
+    if (plain !== w.toLowerCase() && /^\p{L}+$/u.test(plain)) accented.set(plain, w);
+  }
+  const lost = ruleKeys.flatMap((k) => (rulesPack.it[k] ?? '').split(/[\s']+/)
+    .filter((w) => accented.has(w.toLowerCase()) && !(w.toLowerCase() in gloss))
+    .map((w) => `${k} "${w}" (${accented.get(w.toLowerCase())})`));
+  if (lost.length) fail(`lang/it/rules.json: Italian names lost an accent: ${lost.slice(0, 10).join(', ')}`);
+  const enAccent = ruleKeys.filter((k) => rulesPack.en[k] !== null && stripAccents(rulesPack.en[k]) !== rulesPack.en[k]);
+  if (enAccent.length) fail(`lang/en/rules.json: the English gloss holds Italian text (accented letters): ${enAccent.slice(0, 10).join(', ')}`);
+}
+
 // ---- write
 mkdirSync(OUT, { recursive: true });
 for (const n of readdirSync(OUT)) if (!KEEP.has(n)) rmSync(join(OUT, n), { recursive: true, force: true });
@@ -209,6 +267,11 @@ for (const f of fallback) {
 writeJson('lang/en/meaning.json', en);
 writeJson('lang/en/why.json', why);
 writeJson('lang/en/gloss.json', gloss);
+// rule display names, checked above: written back in key order (chapter, then sub), one entry per line
+for (const lang of ['it', 'en']) {
+  const { version, lang: l, note } = rulesPack[`${lang}Doc`];
+  writeFileSync(join(OUT, 'lang', lang, 'rules.json'), JSON.stringify({ version, lang: l, note, names: rulesPack[lang] }, null, 1) + '\n');
+}
 cpSync(join(BANK, 'LICENSE-QuizPatenteB'), join(OUT, 'LICENSE-QuizPatenteB'));
 
 // D-17: the date of the SME's last check of the ministry list. Missing: a warning here, a failure with --strict
@@ -254,6 +317,8 @@ ${EDITION}.
 | \`lang/it/why.json\` | Why each statement is true or false, in Italian, ${Object.keys(itPack.why).length} statements | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/notes.json\` | Study notes in Italian: ${itPack.notes.rules.length} rules, words, reading tips | Written for this project with AI help at build time | Project licence (MIT) |
 | \`lang/it/traps.json\` | Trap-word help in Italian | Written for this project with AI help at build time | Project licence (MIT) |
+| \`lang/it/rules.json\` | Display name of each rule (chapter:sub key), ${Object.values(rulesPack.it).filter((v) => v !== null).length} names, ${Object.values(rulesPack.it).filter((v) => v === null).length} null (chapter name used) | Written for this project from the sub keys of \`quiz.json\`, accents restored, SME-reviewed | Project licence (MIT) |
+| \`lang/en/rules.json\` | English gloss of each rule name | Written for this project, SME-reviewed | Project licence (MIT) |
 
 The ministry's own figure images are not in this repository. \`content/img/\` is a local-only fallback (git-ignored) for figures whose SME check is open; public builds use the SVGs only.
 
@@ -302,6 +367,8 @@ const counts = {
   why: Object.keys(why).length,
   whyIt: Object.keys(itPack.why).length,
   gloss: Object.keys(gloss).length,
+  rules: ruleKeys.length,
+  ruleNames: Object.values(rulesPack.it).filter((v) => v !== null).length,
   files: files.length,
   bytes,
 };
@@ -311,6 +378,7 @@ writeJson('manifest.json', { edition: EDITION, ...(listCheck ?? {}), counts, fig
 // ---- report
 console.log(`build-content: ${BANK} -> ${OUT}`);
 console.log(`  rows ${counts.rows} (unique ids ${counts.ids}, duplicate-id rows ${counts.duplicateIdRows}); verified ${counts.verified}, unverified ${counts.unverified}`);
+console.log(`  rules ${counts.rules} (named ${counts.ruleNames}, chapter name used for ${counts.rules - counts.ruleNames})`);
 console.log(`  chapters ${counts.chapters}, figures ${counts.figures} (svg ${counts.svg}, png fallback ${fallback.length}, copied ${copied}), meaning ${counts.meaning}, why ${counts.why}, why.it ${counts.whyIt}, gloss ${counts.gloss}`);
 console.log(`  ${counts.files} files, ${(bytes / 1048576).toFixed(2)} MB`);
 const open = Object.entries(gaps).filter(([, v]) => v.length);

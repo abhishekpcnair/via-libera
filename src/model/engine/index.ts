@@ -20,8 +20,9 @@ export * from './goals';
 export * from './checkdraw';
 
 /** The engine that built a stored plan; a plan from another version is rebuilt on the day of the update (D-21, D-55;
- *  v0.9.0: the repeated-rules step and block of ruling #7). */
-export const ENGINE_VERSION = 'v0.9.0';
+ *  v0.9.0: the repeated-rules step and block of ruling #7; v0.9.1: imported paper answers, the learner's recall
+ *  weight, imported answers toward the first mock). */
+export const ENGINE_VERSION = 'v0.9.1';
 
 export interface GoalPrefs {
   minutes: number;

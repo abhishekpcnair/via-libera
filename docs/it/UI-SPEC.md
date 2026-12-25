@@ -61,7 +61,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 ## 3. Navigazione
 
 - Barra superiore sotto la striscia di strada, 56px: logotipo a sinistra, poi **Today · Practice · Mistakes · Progress**, ingranaggio a destra. IT: **Oggi · Esercizi · Errori · Progressi**, ingranaggio = Impostazioni.
-- Sotto i 720px la barra ha due righe: il logotipo a sinistra e l'ingranaggio con la sua parola ("Settings" / "Impostazioni") sul bordo destro, poi le quattro schede su una riga tutta loro, distribuite sulla larghezza. Ogni scheda e l'ingranaggio sono larghi almeno `--tap`. Con i testi più grandi una scheda che non ci sta va a capo su una seconda riga invece di far scorrere la pagina di lato (WCAG 1.4.10). Da 720px l'ingranaggio è solo l'icona, con la stessa parola come nome.
+- Sotto i 720px la barra ha due righe: il logotipo a sinistra e l'ingranaggio con la sua parola ("Settings" / "Impostazioni") sul bordo destro, poi le quattro schede su una riga tutta loro, distribuite sulla larghezza. Ogni scheda e l'ingranaggio sono larghi almeno `--tap`. Con i testi più grandi una scheda che non ci sta va a capo su una seconda riga invece di far scorrere la pagina di lato (WCAG 1.4.10). A ogni larghezza l'ingranaggio mostra accanto la sua parola, e ogni scheda e sottoscheda è larga almeno `--tap` (m-25, m-29, D-83).
 - Scheda di navigazione corrente: testo `--ink` e sottolineatura da 2px. Nessuna icona sulle schede di navigazione.
 - Errori ha due sotto-schede: **Mistakes | Words** (Errori | Parole).
 - Progressi ha due sotto-schede: **Progress | Stats** (Progressi | Statistiche); Statistiche è `#/progress/stats` (5.14, D-72).
@@ -95,6 +95,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Ritorno** (Indietro dalla configurazione, D-73): la stessa schermata; il pulsante della lingua attuale porta "Current" / "In uso" nella sua lingua. Scegliere una lingua porta alla configurazione con i dati inseriti; una lingua diversa ricarica prima i suoi testi di aiuto e l'interfaccia.
 - **Principale**: nessun pulsante pieno; i due pulsanti della lingua sono uguali (l'unica eccezione alla regola del pulsante pieno unico).
 - **Stati**: caricamento = solo logotipo. Errore (contenuti non caricati) = "The questions did not load. Check that you are connected to the internet, then try again." [Try again].
+- Il Benvenuto bilingue segna la lingua in uso in entrambe le lingue, «In uso / Current», ogni parte con il suo `lang` (m-13, D-82).
 
 ### 5.2 Data e minuti
 - **Scopo**: due dati per il piano. Entrambi hanno un valore predefinito, quindi basta un clic per andare avanti.
@@ -104,6 +105,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Focus**: il focus da tastiera su una scelta è l'anello `--focus` da 2px a 4px fuori dal riquadro, così non si confonde con il bordo in inchiostro della scelta fatta; un clic mostra solo la scelta fatta.
 - **Indietro** (D-73): un link testuale "Back" / "Indietro" sopra il titolo, come "Back to Settings", verso Benvenuto. I dati inseriti restano come bozza (chiave `setupDraft`), anche con l'Indietro del browser; "Start the check" la cancella.
 - **Errore**: una data passata → "Pick a date in the future." in linea.
+- La configurazione offre «Testo più grande» / «Larger text» con lo stesso controllo delle Impostazioni, applicato subito (m-14, D-82).
 
 ### 5.3 Test iniziale
 - **Scopo**: misurare il livello di partenza. 60 domande, nessun esito mostrato, nessun timer.
@@ -129,6 +131,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
   6. Righe fisse: "To be safe, aim for about 2 errors or fewer in your mocks." / "Per stare tranquillo, punta a circa 2 errori o meno nelle simulazioni." e "At the exam, a blank answer counts as an error." / "All'esame, una risposta lasciata in bianco conta come errore."
 - **Principale**: "See today's plan" / "Vedi il piano di oggi". I suggerimenti compaiono nella schermata successiva.
 - Nel layout basso, le voci 3 e 4 stanno su due colonne dentro la colonna da 720px.
+- Il titolo usa la scala dell'esame da 30 domande: «In un esame da 30 domande oggi faresti circa …» (m-06). Con meno di 5 giorni di studio la riga dell'obiettivo è `first-run.result.goalFirstGuess`, senza stato e senza collegamento alle opzioni (B-03, D-82).
 
 ### 5.5 Oggi
 - **Scopo**: il percorso del giorno.
@@ -162,6 +165,10 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
   - "Hide this explanation for me" (pieno; nulla lascia il dispositivo).
   - "Tell us on GitHub (needs a free account)". Sotto: "This sends: the question number, the language and the app version."
 - **Principale**: "Next" / "Avanti"; il focus passa lì dopo la risposta. Ultimo elemento: "Finish". Scheda finale: "10 done, 8 correct" ed esattamente un pulsante per tornare a Oggi (o al passo successivo).
+- In italiano sono sottolineate e si possono toccare solo le parole trappola e le parole con una spiegazione in italiano (il pacchetto delle parole trappola, e un glossario italiano quando ci sarà), così un tocco non finisce mai su «nessuna spiegazione» (M-04, D-83). Il suggerimento sotto il verdetto è `word.hint` in inglese; in italiano è `word.hintSave`, mostrato solo se la domanda ha una parola da toccare (D-85).
+- Gli esercizi su un argomento scelto nominano il capitolo nella barra (in inglese con il nome italiano tra parentesi) (m-27). La prima domanda di un blocco riceve il focus, come nel test iniziale (M-10, D-70).
+- Sotto i 720px l'etichetta «La tua risposta» sta sotto VERO / FALSO (m-28).
+- La scheda sulla stessa regola comincia sotto la sfumatura quando il suo bordo alto si fermerebbe tra il fondo del testo e il bordo alto della sfumatura; lo spostamento resta finché chi studia non preme un tasto, tocca, clicca o usa la rotella (B-02, D-83). Il titolo dice «sullo stesso tema» (m-08, D-82).
 
 ### 5.7 Simulazione d'esame
 - **Conferma**: "30 statements, 20 minutes, no help, no pause. You pass with 3 errors at most." Principale: "Start the mock" / "Inizia la simulazione".
@@ -172,15 +179,20 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Tempo scaduto**: consegna automatica, con un breve avviso.
 - **App chiusa a metà simulazione**: il tempo continua a scorrere. Riaperta in tempo → Oggi mostra "Continue: 12 minutes left". Riaperta troppo tardi → "Time ran out while the app was closed. This mock is not counted."
 - Aiuto in inglese e Perché sono disattivati. Una figura che non si carica mostra "Figure not available"; si può comunque rispondere alla domanda.
+- Sotto i 720px a Grande e Più grande non è fissato nulla: la domanda cresce, scorre la pagina e la figura sopra è alta da 140 a 180px (M-03, D-83). Dove la domanda scorre ancora nel suo riquadro, l'avviso sotto è un pulsante che mostra tutta la domanda; la domanda successiva ricomincia nel riquadro (D-85).
+- Nella finestra bassa e larga i pallini distano 8px, così le aree da 44px non si sovrappongono (m-24).
+- La domanda 1 riceve il focus all'apertura (M-10). La finestra di consegna ha una riga di stato, «Tutte le 30 risposte date · restano 8:52» (m-17). Una simulazione avviata da una tappa del piano nasconde la riga «presto» nella conferma; «significati in inglese» si vede solo in inglese (M-02, M-05, D-82).
 
 ### 5.8 Riepilogo
 - **Layout**: esito a parole: "Passed: 2 errors." / "Superato: 2 errori." oppure "Not passed: 6 errors. You pass with 3 at most." / "Non superato: 6 errori. Si passa con al massimo 3." Una volta, in piccolo, solo in IT: "(all'esame: idoneo / respinto)". Se prima della consegna sono state cambiate risposte, una riga sotto: "Hai cambiato 8 risposte. 4 volte una risposta giusta è diventata sbagliata." oppure "… Nessuna risposta giusta è diventata sbagliata." (D-55, D-61). Poi la riga fissa "To be safe, aim for about 2 errors or fewer in your mocks." Poi le domande sbagliate, ciascuna con la risposta corretta e il Perché chiuso. Poi una riga sull'argomento più debole.
 - **Principale**: un solo passo successivo, scelto dal motore: "Practise these 6" oppure "Back to today".
 - **Vuoto**: nessun errore → "No errors. Nothing to review."
+- La prima simulazione proposta dal piano mostra la riga del punto di partenza e nessuna riga «presto». La riga dell'argomento richiede almeno 2 errori e più della metà di essi; la riga delle regole elenca solo le regole con almeno 2 errori (m-09, sostituisce la riga a un errore di D-78). In inglese ogni riga sbagliata può mostrare il significato inglese (M-05, D-82).
 
 ### 5.9 Errori | Parole
 - **Errori**: raggruppati per argomento; argomenti ordinati per peso all'esame × errori aperti; righe per data di ripasso. Ogni riga: domanda (2 righe), ultima risposta, un'etichetta "due today", oppure "new to you" per le domande a cui nel test iniziale si è risposto "Non lo so"; una miniatura da 88px per la figura (apre il lightbox; il nome è "Ingrandisci la figura", descritto dalla domanda della riga). Ogni riga ha una freccia da 44px "Mostra la risposta e il perché" (anche un clic sulla domanda) che apre la domanda intera, la risposta ufficiale in inchiostro e il perché, per chi usa l'inglese con il significato in inglese, segnati come scritti per questa app. Un argomento mostra le prime 3 righe, poi "Mostra tutte le 7 di questo argomento" / "Mostra meno". Se c'è una riga nuova, una riga sopra gli argomenti spiega l'etichetta: "Nuova per te: nel test iniziale hai scelto Non lo so." I nomi degli argomenti usano ChapterName: in inglese "Right of way (Precedenza e incroci)" con la parte italiana in `lang="it"`. Una riga in alto: "34 learned" (errori chiusi). Principale: "Practise due mistakes (12)". Vuoto: "No mistakes yet. They appear here after your first practice."
 - **Parole** (IT: "Parole che non conosco"): parola, significato (EN) o nota personale (IT), la domanda da cui viene. Principale: "Review words". Vuoto: "Tap a word after answering to keep it here."
+- Quando gli errori da ripassare sono più di quelli del piano di oggi: «Il piano di oggi ne include N; il resto è ripasso in più, facoltativo.» (M-07, D-82).
 
 ### 5.10 Progressi
 - **Layout**: (1) la strada con sei fermate: **Check → Trap words → All topics → Mistakes under control → Mock-ready → Book the exam** (IT: Test iniziale → Parole trappola → Tutti gli argomenti → Errori sotto controllo → Pronto per le simulazioni → Prenota l'esame). La fermata corrente è segnata con spunta ed etichetta, non solo con il colore, con una riga su cosa fa avanzare. "Test iniziale" si raggiunge quando il test iniziale è finito, o interrotto con 25 risposte o più. (2) Stato dell'obiettivo, una frase; dice sempre la verità, anche dopo "Keep my plan". (3) Grafico delle simulazioni: errori per simulazione rispetto a una linea a 3; le simulazioni abbandonate non compaiono. (4) Barre degli argomenti, prima i più deboli: "6 of 10 right" e il peso all'esame ("2 questions in the exam"). Una barra apre "Rules for this topic". EN: "Right of way (Precedenza e incroci)".
@@ -207,6 +219,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - L'obiettivo non viene mai abbassato.
 - **Data passata**: "Your exam date has passed." [Set a new date].
 - **Nessuna data**: Progressi dice "At this pace you are ready between 10 March and 2 April."
+- Finché l'obiettivo è una prima stima (meno di 5 giorni di studio) la scheda è leggera: l'etichetta «Prima stima» e una riga, nessuna parola di stato, nessun motivo, nessun pulsante (B-03, D-82). Nessun `moveTo` dalla prima stima e mai oltre oggi + 6 mesi (D-81); una data senza opzioni mostra solo la riga «nessun minuto». «Anche 120 minuti al giorno» va solo con `behind`. Spostare la data richiede due passi (chiedi, poi «Ho chiesto all'autoscuola: imposta come data il …» o Annulla); l'avviso di spostamento riceve il focus e offre «Annulla la modifica» e OK; entrambe le modifiche sono annunciate (M-01).
 
 ### 5.12 Impostazioni
 - Ordine: Lingua · Dimensione del testo (Normale, Grande, Più grande) · Tema (Come il sistema, Chiaro, Scuro) · Minuti al giorno (selettore, da 10 a 120 a passi di 5) · Data dell'esame · Scorciatoie da tastiera (attive/disattivate) · Backup (Salva una copia / Ripristina da una copia) · Aiuto e informazioni · Azzera.
@@ -227,6 +240,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
   - Informazioni comincia con una scheda "Aggiornamenti", sopra "Che cos'è Via Libera", così a 1024×640 il pulsante è visibile senza scorrere: "Versione 0.6.0", poi un pulsante contornato, poi una riga di stato (regione live). La riga della versione in fondo non si ripete.
   - Il pulsante è "Cerca aggiornamenti", oppure "Aggiorna" quando è stata trovata una versione (anche dopo un'installazione non riuscita). "Aggiorna" dopo "L'aggiornamento non è riuscito" chiede di nuovo a GitHub prima di scaricare, quindi un nuovo tentativo non riusa mai il file o la firma falliti (D-60). Una versione trovata prima nello stesso giorno viene offerta di nuovo dopo un riavvio ("La versione 0.6.1 è pronta." con "Aggiorna") solo se è più recente di quella installata. La riga di stato, per stato: niente prima del primo controllo; "Controllo in corso…" (pulsante disattivato); "Hai già l'ultima versione."; "Controllo non riuscito. Sei connesso a internet?"; "La versione 0.6.1 è pronta."; "Aggiornamento in corso. L'app si riavvia da sola."; "L'aggiornamento non è riuscito. I tuoi progressi sono al sicuro. Riprova più tardi." Nessuno stato mostra una scheda di errore.
   - Mai durante una sessione: l'app non controlla e non installa mentre è aperto un test iniziale, un esercizio o una simulazione.
+- L'Aiuto ha una sezione «Hai già fatto l'esame?» dopo la prenotazione (m-16). Un salvataggio della copia riuscito, o un ripristino, toglie il promemoria «Salva una copia» di Oggi (M-11). Il collegamento Aiuto è largo almeno `--tap` (m-21).
 
 ### 5.13 Regole di questo argomento
 - **Scopo**: leggere le brevi note sulle regole di un capitolo. Si arriva da un passo di Oggi e da una barra degli argomenti in Progressi.
@@ -243,6 +257,7 @@ Il blocco tipografico `max-width:719px` resta. Sotto i 720px c'è un unico layou
 - **Stati**: elencati nella storia, sezione 6.
 - **Come realizzata** (D-74): l'intervallo del giorno è quello del Risultato; la fascia del grafico parte dal primo giorno di `statsDaily`; i gruppi di stime sono la stima arrotondata su 10; l'elenco degli argomenti apre le regole di ogni capitolo in un riquadro chiuso; l'indice della pagina è una riga di pulsanti testuali che portano il focus al titolo di ogni scheda.
 - **Correzioni dalla revisione** (D-75): il numero di simulazioni superate è mostrato tra 1 e 9 ("9 o più", "1 o meno"); i giudizi sulle stime avvertono invece di promettere una correzione; la riga "Calcolato alla prima apertura di oggi" aspetta il merge di D-71. Secondo giro (D-76): "9 o più" / "1 o meno" solo quando round(10 × pass) è 10 / 0; i giudizi sulle stime dicono da che parte sbaglia la stima d'esame in alto.
+- Giorni, settimane e grafici cominciano dal giorno della prima risposta (m-10). Un argomento con meno di 20 risposte proprie mostra «Ancora poche risposte» (M-09, `TOPIC_OWN_MIN`). La riga sul piano come in 5.9 (M-07). Nomi delle regole ovunque: in italiano il nome italiano; in inglese «glossa EN (nome IT)»; un nome `null` mostra l'argomento (M-08, D-84).
 
 ## 6. Stringhe chiave
 
@@ -320,7 +335,7 @@ Non ricompaiono più; "Show the hints again" si trova nell'Aiuto. Nessun avviso 
 
 - Contrasto WCAG 2.1 AA in entrambi i temi, dimostrato da un test che legge i token (4.5:1 per il testo; 3:1 per controlli e grafica con significato).
 - Focus: anello `--focus` da 2px, scostamento 2px, sempre visibile. Ordine di tabulazione: VERO → FALSO → Non lo so → Pausa. La domanda non si raggiunge con Tab.
-- Aree cliccabili di almeno 44px; pulsanti di risposta di almeno 56px (64px di default).
+- Aree cliccabili di almeno 44px; pulsanti di risposta di almeno 56px (64px di default). Eccezioni accettate: le parole dentro il testo della domanda sono bersagli in linea (eccezione in linea di WCAG 2.5.8), alte da 33 a 41px (m-26); nella griglia stretta della simulazione a 390px le caselle sono larghe circa 32px e alte 44px, ognuna con la sua area, senza sovrapposizioni (m-24). Il pulsante di uscita della barra di sessione è disegnato alto 32px con un'area di 44px (m-23). Il collegamento per saltare è alto almeno 44px (m-25). La domanda non è una tappa del tasto Tab, ma mostra l'anello di focus (2px `--focus`, 6px di distanza) quando il focus ci arriva dalla tastiera (m-22, D-83).
 - **Tasti**: V e F (e N nel test iniziale) funzionano mentre il focus è dentro il gruppo delle risposte e, nel test iniziale, negli esercizi e nella simulazione, anche sul testo della domanda, dove va il focus a ogni nuova domanda (D-70). "Scorciatoie da tastiera" nelle Impostazioni li disattiva. I tasti sono elencati nell'Aiuto, non sui pulsanti. Non c'è un tasto Invio globale.
 - L'esito è un'area `aria-live="polite"`, annunciata una volta per risposta; il focus passa a "Avanti" dopo la risposta. Nel test iniziale, il focus passa al titolo della nuova domanda.
 - Il timer viene annunciato quando mancano 5 minuti e 1 minuto, non ogni secondo. A 5 minuti diventa `--giallo` con un'icona a forma di orologio.

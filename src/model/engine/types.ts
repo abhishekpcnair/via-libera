@@ -2,7 +2,7 @@
 // No DOM, no Date.now(), no Math.random(): time comes in as a Clock, randomness as an rng.
 
 export type Qid = string;
-export type Mode = 'c' | 'd' | 'p' | 'w' | 'g' | 'f' | 'x' | 'r' | 's';
+export type Mode = 'c' | 'd' | 'p' | 'w' | 'g' | 'f' | 'x' | 'r' | 's' | 'i';
 export interface Ev {
   sid: string;
   seq: number;
@@ -27,7 +27,10 @@ export type Rng = () => number;
 
 /** Review modes update memory and item difficulty, not skill. */
 export const REVIEW_MODES_V2 = new Set(['r', 's']);
-export const KNOWN_MODES = new Set(['c', 'd', 'p', 'w', 'g', 'f', 'x', 'r', 's']);
+export const KNOWN_MODES = new Set(['c', 'd', 'p', 'w', 'g', 'f', 'x', 'r', 's', 'i']);
+/** Answers imported from paper sheets (the old app's 'sd', mapped by store/legacy.ts, V1): level evidence at a reduced
+ *  weight, no learning step, no memory card, not a study day. */
+export const IMPORT_MODES = new Set(['i']);
 export const DAY_MS = 864e5;
 
 /** Local calendar day (YYYY-MM-DD) of a timestamp. The only date function of the engine. */

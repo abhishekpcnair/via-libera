@@ -1,6 +1,6 @@
 // Tiny hash router (TECH-DESIGN-FE section 4). Hash routes work on GitHub Pages under /via-libera/ and in Tauri
 // with no server rewrites, and Back works. A session is state, not a URL.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 export type RouteName =
   | 'welcome'
@@ -61,6 +61,17 @@ export const DEFAULT_PATH = '/today';
 
 /** Progress opened at "Your goal": the Result's "See your options" link for a tight or not-reachable date (D-51). */
 export const GOAL_PATH = '/progress/goal';
+
+/** Old or guessed paths that have a home (m-12): "#/words" is the Words tab under Mistakes. */
+export const ALIASES: Readonly<Record<string, string>> = { '/words': '/mistakes/words' };
+
+/** Where an unknown hash goes (m-12): its alias, else Today. Null when the hash is known, or empty (the start-up
+ *  guards place an empty hash themselves). */
+export function redirectOf(hash: string): string | null {
+  const path = '/' + hash.replace(/^#?\/?/, '').replace(/\/+$/, '');
+  if (path === '/' || parse(hash)) return null;
+  return ALIASES[path] ?? DEFAULT_PATH;
+}
 
 /** Stats opened at "Topics and rules": the link under Progress's topic bars (D-72). */
 export const STATS_TOPICS_PATH = '/progress/stats/topics';
@@ -139,8 +150,13 @@ function subscribe(cb: () => void): () => void {
 }
 const getHash = () => location.hash;
 
-/** The current route; unknown hashes resolve to Today. */
+/** The current route; unknown hashes resolve to Today, and the address bar is set to match (m-12): an alias to its
+ *  home, anything else to #/today, replacing the history entry so Back does not return to the unknown address. */
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, getHash, () => '');
-  return parse(hash) ?? (parse(DEFAULT_PATH) as Route);
+  const to = redirectOf(hash);
+  useEffect(() => {
+    if (to) go(to, { replace: true });
+  }, [to]);
+  return parse(hash) ?? (to ? parse(to) : null) ?? (parse(DEFAULT_PATH) as Route);
 }

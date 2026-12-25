@@ -11,7 +11,7 @@
 //   near the bar: strong learner, 45 minutes (engine ≥ port, DEF-14; "Book the exam")
 //   goal set: learners run to day GOAL_DAYS with exam dates around their true ready day (DEF-07)
 import {
-  applyEvent, repeatedRules, BOOK_RULE, BOOK_RULE_D05, bookTheExam, bookingMocks, FRESH_SHARE, type BookRule, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
+  applyEvent, errorDist, repeatedRules, BOOK_RULE, BOOK_RULE_D05, bookTheExam, bookingMocks, FRESH_SHARE, type BookRule, createEngine, dailyTarget, drawExam, errorReview, expected, TUNE, expectedMid, meanSeconds, nextCheckItem, normal, pCorrect,
   planGoal, retentionGap, seededRng, dayOf, DAY_MS, FRESH_DAYS, TARGET_E, type Engine, type EngineOpts, type EngineState, type Ev, type GoalStatus, type HoursRange,
   type Priors, type Rng, DEFAULT_OPTS,
 } from '../../src/model/engine';
@@ -22,7 +22,7 @@ import { BASE_RATE, HALF_DAYS, K_CH, K_SUB } from '../../src/model/bank';
 
 export type PersonaId =
   | 'novice' | 'weakReader' | 'weakSigns' | 'fastForgetter' | 'returning' | 'irregular' | 'strong' | 'heavyDk' | 'guesser'
-  | 'stressTrap' | 'stressForget' | 'stressFlat';
+  | 'stressTrap' | 'stressForget' | 'stressFlat' | 'confuser';
 export interface Persona {
   id: PersonaId;
   g: number;
@@ -47,6 +47,9 @@ export interface Persona {
   bShift?: number;
   /** stress: no chapter or subtopic structure in the truth */
   flat?: boolean;
+  /** item boost from the feedback after a wrong answer (default 1.4): low = recall after a lapse well below what
+   *  FSRS assumes (a learner who confuses siblings, V2) */
+  lapseBoost?: number;
 }
 const base = { slip: 0.06, learn: 1, tau: 3, d: 0.5, subDecay: 0.004, signs: 0, minutes: 30, skip: 0.15, secs: 22 };
 export const PERSONAS: Record<PersonaId, Persona> = {
@@ -64,11 +67,18 @@ export const PERSONAS: Record<PersonaId, Persona> = {
   stressTrap: { ...base, id: 'stressTrap', g: -0.4, dk: 0.3, trapShift: 0.8 },
   stressForget: { ...base, id: 'stressForget', g: -0.4, dk: 0.3, tau: 10, d: 0.3, subDecay: 0.001, bShift: 0.5 },
   stressFlat: { ...base, id: 'stressFlat', g: -0.4, dk: 0.3, flat: true },
+  // V2: feedback after a miss barely sticks (recall after a lapse far below the FSRS default)
+  confuser: { ...base, id: 'confuser', g: -0.3, dk: 0.3, lapseBoost: 0 },
 };
 /** Seed order: the index of a persona in this list is part of its learners' seeds, so the list only grows at the end. */
 export const ALL_PERSONAS: PersonaId[] = [
   'novice', 'weakReader', 'weakSigns', 'fastForgetter', 'returning', 'irregular', 'strong', 'heavyDk', 'guesser', 'stressTrap', 'stressForget', 'stressFlat',
+  'confuser',
 ];
+/** V2 report set: post-lapse recall below the FSRS default. */
+export const LAPSE_PERSONAS: PersonaId[] = ['confuser'];
+/** V1 report set: learners who bring months of paper-sheet answers into the app (imported history). */
+export const IMPORT_PERSONAS: PersonaId[] = ['novice', 'returning', 'weakSigns', 'strong'];
 export const GATE_PERSONAS: PersonaId[] = ['novice', 'returning', 'weakReader', 'weakSigns', 'fastForgetter', 'irregular'];
 export const GUESS_PERSONAS: PersonaId[] = ['heavyDk', 'guesser'];
 export const STRESS_PERSONAS: PersonaId[] = ['stressTrap', 'stressForget', 'stressFlat'];
@@ -149,7 +159,7 @@ export class Truth {
       k = eb.key[i]!,
       gap = 1 - this.know(i, t),
       l = this.p.learn * f;
-    this.boost.set(i, { a: this.boostAt(i, t) + l * (ok ? 0.5 : 1.4), t });
+    this.boost.set(i, { a: this.boostAt(i, t) + l * (ok ? 0.5 : (this.p.lapseBoost ?? 1.4)), t });
     this.L.set(k, (this.L.get(k) || 0) + l * 0.25 * (0.5 + gap));
     // a little transfer to the rest of the chapter
     for (const k2 of eb.subsOf[eb.ch[i]!]!) if (k2 !== k) this.L.set(k2, (this.L.get(k2) || 0) + l * 0.01);
@@ -242,6 +252,17 @@ export interface Checkpoint {
   hi: number;
   mock: number;
   trueE: number;
+  /** V3/V4 (report only): pass chance (averaged, and at the mean), the predictive range of one exam, one simulated
+   *  mock and the learner's true pass chance */
+  pass?: number;
+  passMid?: number;
+  plo?: number;
+  phi?: number;
+  mock1?: number;
+  truePass?: number;
+  /** the range shown before V4: 10–90% of one exam at the posterior mean only */
+  ulo?: number;
+  uhi?: number;
 }
 export interface RunResult {
   seed: number;
@@ -273,6 +294,8 @@ export interface RunResult {
   /** error review (D-57): sessions run and statements asked in them */
   errReview?: { sessions: number; items: number };
   debug?: { st: EngineState; truth: Truth };
+  /** imported-history set (V1): the estimate when the app opens, before any answer given in it */
+  pre?: Checkpoint;
 }
 
 export interface BookShown {
@@ -313,6 +336,9 @@ export interface RunOpts {
   book?: boolean;
   /** control (D-57): a random planner, statements drawn at random from the bank instead of the engine's plan */
   randomPlan?: boolean;
+  /** V1: months of paper sheets before day 0, given to the engine as mode 'i' (imported), as 'x' (the naive mapping),
+   *  or not at all ('none', what the shipped engine does with them); no check on day 0 */
+  history?: 'i' | 'x' | 'none';
   debug?: boolean;
 }
 /** Checkpoints for the E gates: days 1, 2 and 5 (early, DEF-08) and 10, 20, 30 (the v0.2 gate). */
@@ -335,6 +361,54 @@ function truePass(pw: number[], quota: number[]): number {
   return d.slice(0, 4).reduce((a, b) => a + b, 0);
 }
 
+/** A checkpoint at time `end` (E with its ranges, the truth, one simulated mock). */
+function checkpointAt(eb: Engine['eb'], st: EngineState, truth: Truth, end: number, day: number, seed: number, rngSeed: number): Checkpoint {
+  const E = expected(eb, st, { now: end }, seededRng(rngSeed));
+  return {
+    day, E: E.mid, lo: E.lo, hi: E.hi, mock: truth.mockErrors(end, seededRng(seed * 13 + day - 1)), trueE: truth.trueE(end),
+    pass: E.pass, passMid: E.passMid, plo: E.plo, phi: E.phi, mock1: truth.mocks(end, seededRng(seed * 19 + day), 1)[0]!, truePass: truePass(truth.chapterPWrong(end), eb.quota),
+    ulo: Math.min(Math.round(E.mid), distQ(errorDist(E.pw, eb.quota), 0.1)), uhi: Math.max(Math.round(E.mid), distQ(errorDist(E.pw, eb.quota), 0.9)),
+  };
+}
+function distQ(d: number[], q: number): number {
+  let c = 0;
+  for (let k = 0; k < d.length; k++) {
+    c += d[k]!;
+    if (c >= q - 1e-12) return k;
+  }
+  return d.length - 1;
+}
+/** Paper sheets before the app (V1): mocks and topic sheets on random days over HISTORY_DAYS, with feedback. */
+export const HISTORY = { days: 120, mocks: 30, topics: 60, gap: 7 } as const;
+function paperHistory(eb: Engine['eb'], truth: Truth, seed: number, mode: string): Ev[] {
+  const r = seededRng(seed * 23 + 5),
+    sheets: { day: number; topic: number }[] = [];
+  for (let k = 0; k < HISTORY.mocks; k++) sheets.push({ day: -HISTORY.days + Math.floor(r() * (HISTORY.days - HISTORY.gap)), topic: -1 });
+  for (let k = 0; k < HISTORY.topics; k++) sheets.push({ day: -HISTORY.days + Math.floor(r() * (HISTORY.days - HISTORY.gap)), topic: Math.floor(r() * eb.chapters) });
+  sheets.sort((a, b) => a.day - b.day || a.topic - b.topic);
+  const evs: Ev[] = [];
+  let day = -HISTORY.days,
+    t = 0;
+  sheets.forEach((sh, k) => {
+    while (day < sh.day) {
+      truth.endDay();
+      day++;
+    }
+    t = Math.max(t, T0 + sh.day * DAY_MS + 3600000 * (2 + (k % 8)));
+    const items = sh.topic < 0 ? drawExam(eb, r) : Array.from({ length: 30 }, () => eb.byCh[sh.topic]![Math.floor(r() * eb.byCh[sh.topic]!.length)]!).map((i) => eb.qid[i]!);
+    items.forEach((q, seq) => {
+      const a = truth.answer(eb.idx.get(q)!, t, sh.topic < 0 ? 'x' : 'p', r);
+      evs.push({ sid: 'paper' + k, seq, qid: q, ok: a.ok, ms: 0, changed: 0, mode, ts: t, ...(a.dk ? { dk: 1 as const } : {}) });
+      t += 20000;
+    });
+  });
+  while (day < 0) {
+    truth.endDay();
+    day++;
+  }
+  return evs;
+}
+
 export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpts = {}): RunResult {
   const p = PERSONAS[persona],
     eng = ro.opts ? createEngine(w.bank, w.priors, ro.opts) : w.engine,
@@ -350,6 +424,11 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
   const st: EngineState = eng.replay([], CLOCK_TZ);
   const hook = (s: EngineState, now: number) => expectedMid(eb, s, now);
   const res: RunResult = { seed, persona, policy: 'engine', minutes: 0, answers: 0, trueE: 0, preds: [], checkpoints: [] };
+  if (ro.history) {
+    const evs = paperHistory(eb, truth, seed, ro.history === 'none' ? 'x' : ro.history);
+    if (ro.history !== 'none') for (const ev of evs) applyEvent(st, eb, ev, CLOCK_TZ, hook);
+    res.pre = checkpointAt(eb, st, truth, T0 - 60000, 0, seed, seed + 3);
+  }
   if (ro.trace) res.trace = { trueE: [NaN], cumMin: [0] };
   let seq = 0,
     usedMs = 0,
@@ -425,7 +504,7 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
           .map((x) => st.days[x]!.ms / 60000);
       target = dailyTarget(act, p.minutes, meanSeconds(eb, st)).minutes;
     }
-    if (d === 0) {
+    if (d === 0 && !ro.history) {
       const asked: string[] = [];
       let dk = 0;
       for (let k = 0; k < 60; k++) {
@@ -488,10 +567,7 @@ export function runEngine(w: World, seed: number, persona: PersonaId, ro: RunOpt
     }
     truth.endDay();
     const end = dayStart + DAY_MS - 3600000;
-    if (cps.has(d + 1) && !ro.noChecks) {
-      const E = expected(eb, st, { now: end }, seededRng(seed + d));
-      res.checkpoints.push({ day: d + 1, E: E.mid, lo: E.lo, hi: E.hi, mock: truth.mockErrors(end, seededRng(seed * 13 + d)), trueE: truth.trueE(end) });
-    }
+    if (cps.has(d + 1) && !ro.noChecks) res.checkpoints.push(checkpointAt(eb, st, truth, end, d + 1, seed, seed + d));
     if (res.trace) {
       res.trace.trueE.push(truth.trueE(end));
       res.trace.cumMin.push(cum);
@@ -746,7 +822,8 @@ export const BOOK_DAYS = 60;
 export type Job =
   | { kind: 'cohort'; pid: PersonaId; seed: number; days?: number; legacy: boolean }
   | { kind: 'goal'; pid: PersonaId; seed: number }
-  | { kind: 'book'; pid: PersonaId; seed: number };
+  | { kind: 'book'; pid: PersonaId; seed: number }
+  | { kind: 'import'; pid: PersonaId; seed: number; arm: 'i' | 'x' | 'none' };
 export interface CohortRow {
   pid: PersonaId;
   seed: number;
@@ -761,13 +838,28 @@ export interface JobOut {
   trace?: RunResult['trace'];
   book?: RunResult['book'] | null;
   bookBy?: RunResult['bookBy'];
+  imp?: { arm: 'i' | 'x' | 'none'; pid: PersonaId; pre: Checkpoint; cps: Checkpoint[] };
 }
 export function runJob(w: World, job: Job): JobOut {
   if (job.kind === 'cohort') {
     const examIn = 7 + (job.seed % 39);
-    const en = runEngine(w, job.seed, job.pid, { days: job.days ?? 30, goal: { goalDay: 14, examIn }, book: true });
+    // the low-recall set (V2) gets the app's re-ask of a mock's missed statements (startMockReview), so repeats right
+    // after a miss are measured; TUNE is per worker and jobs run one at a time, so it is set back below
+    const reask = LAPSE_PERSONAS.includes(job.pid),
+      keep = TUNE.errStep;
+    if (reask) TUNE.errStep = true;
+    let en: RunResult;
+    try {
+      en = runEngine(w, job.seed, job.pid, { days: job.days ?? 30, goal: { goalDay: 14, examIn }, book: true });
+    } finally {
+      TUNE.errStep = keep;
+    }
     const lg = job.legacy ? runLegacy(w, job.seed, job.pid, { days: job.days ?? 30 }) : undefined;
     return { job, row: { pid: job.pid, seed: job.seed, en, lg } };
+  }
+  if (job.kind === 'import') {
+    const r = runEngine(w, job.seed, job.pid, { days: 20, history: job.arm, noLegacy: true, checkpoints: [1, 2, 5, 10, 20] });
+    return { job, imp: { arm: job.arm, pid: job.pid, pre: r.pre!, cps: r.checkpoints } };
   }
   if (job.kind === 'goal') {
     const r = runEngine(w, job.seed, job.pid, { days: GOAL_DAYS, trace: true, probeDays: [...GOAL_PROBE_DAYS, ...GOAL_PROBE_DAYS.map((d) => d + 1)], noChecks: true, noLegacy: true });
@@ -782,7 +874,7 @@ export function runJob(w: World, job: Job): JobOut {
 }
 
 /** Jobs of a full gate run. n learners per persona of each set. */
-export function gateJobs(o: { n: number; base?: number; goalN?: number; bookN?: number; legacy?: boolean; sets?: ('gate' | 'guess' | 'stress' | 'bar' | 'goal' | 'book')[] }): Job[] {
+export function gateJobs(o: { n: number; base?: number; goalN?: number; bookN?: number; legacy?: boolean; sets?: ('gate' | 'guess' | 'stress' | 'bar' | 'goal' | 'book' | 'lapse' | 'import')[] }): Job[] {
   const sets = new Set(o.sets ?? ['gate', 'guess', 'stress', 'bar', 'goal', 'book']),
     b = o.base ?? 1000,
     jobs: Job[] = [],
@@ -794,6 +886,11 @@ export function gateJobs(o: { n: number; base?: number; goalN?: number; bookN?: 
   if (sets.has('bar')) cohort(BAR_PERSONAS, legacy);
   if (sets.has('guess')) cohort(GUESS_PERSONAS, legacy);
   if (sets.has('stress')) cohort(STRESS_PERSONAS, legacy);
+  // report-only sets of the replay review (V1, V2); not in the default sets
+  if (sets.has('lapse')) cohort(LAPSE_PERSONAS, false);
+  if (sets.has('import')) IMPORT_PERSONAS.forEach((pid) => {
+    for (let k = 0; k < o.n; k++) for (const arm of ['none', 'i', 'x'] as const) jobs.push({ kind: 'import', pid, seed: seedOf(pid, 700 + k, b), arm });
+  });
   // the goal and book sets use their own seeds (k from 500 on), apart from the cohorts
   if (sets.has('goal')) GOAL_PERSONAS.forEach((pid) => {
     for (let k = 0; k < (o.goalN ?? o.n); k++) jobs.push({ kind: 'goal', pid, seed: seedOf(pid, 500 + k, b) });
@@ -910,6 +1007,9 @@ export interface GoalReport extends GoalStats {
   /** the same exam date read on two days in a row: reads compared, any change of state, and tight ↔ not reachable */
   flips: { pairs: number; changed: number; tightNotReachable: number; fromOnTrack: number; toOnTrack: number };
   nearBoundary: { cases: number; missed: number; falseAlarms: number };
+  /** m-03 (report only): unreachable dates just above the bar (true E at the exam over 1.8, at most NEAR_BAR_E), by state;
+   *  the misses sit here when they happen */
+  nearBar: StateCounts;
   perPersona: ({ pid: PersonaId; missed: number; falseAlarms: number } & GoalStats)[];
   /** the same figures by the day the goal was read */
   perProbe: ({ day: number; missed: number; falseAlarms: number; recall: number } & GoalStats)[];
@@ -934,6 +1034,8 @@ function goalStats(cs: GoalCase[]): GoalStats {
     tightShare: ratio(tight.length, cs.length, 0), tightUnreachable: ratio(tight.filter((c) => c.unreachable).length, tight.length, 0),
   };
 }
+/** Top of the near-bar band (m-03): true E at the exam over TARGET_E and at most this. */
+export const NEAR_BAR_E = 1.9;
 /** Bands of the exam date over the true ready day (D-49 report). */
 const POSITION_BANDS: [string, (f: number | null) => boolean][] = [
   ['under 0.7', (f) => f !== null && f < 0.7],
@@ -979,6 +1081,7 @@ export function summarizeGoals(cs: GoalCase[]): GoalReport {
       toOnTrack: pairs.filter((c) => c.status !== 'onTrack' && c.next === 'onTrack').length,
     },
     nearBoundary: { cases: near.length, missed: miss(near), falseAlarms: fa(near) },
+    nearBar: states(un.filter((c) => c.trueE <= NEAR_BAR_E)),
     perPersona: GOAL_PERSONAS.filter((p) => cs.some((c) => c.pid === p)).map((pid) => {
       const x = cs.filter((c) => c.pid === pid);
       return { pid, missed: miss(x), falseAlarms: fa(x), ...goalStats(x) };
@@ -1093,6 +1196,82 @@ export interface SetStats {
   slope: number;
   eceFirst: number;
   bias: Record<number, number>;
+  /** V2-V4 (report only): repeat answers (calibration slope, mean P(correct) vs share right), pass chance (Brier
+   *  against one mock, mean against the true pass chance; averaged and at the mean) and the coverage of one mock by
+   *  the E band (lo–hi) and by the predictive range (plo–phi), checkpoints from day 5 on */
+  unc?: UncStats;
+}
+export interface UncStats {
+  repeats: number;
+  slopeRepeat: number;
+  meanPRepeat: number;
+  rightRepeat: number;
+  eceRepeat: number;
+  cps: number;
+  brierPass: number;
+  brierPassMid: number;
+  meanPass: number;
+  meanPassMid: number;
+  meanTruePass: number;
+  passRate: number;
+  coverBand: number;
+  coverPred: number;
+  coverShipped: number;
+  /** repeats split: items missed before (tracked) and items only answered right before */
+  missed: { n: number; meanP: number; right: number; slope: number };
+  onlyRight: { n: number; meanP: number; right: number; slope: number };
+}
+const grp = (ps: Pred[]) => ({ n: ps.length, meanP: mean(ps.map((p) => p.p)), right: mean(ps.map((p) => p.y)), slope: calSlope(ps) });
+export function uncStats(preds: Pred[], cps: Checkpoint[]): UncStats {
+  const rp = preds.filter((p) => !p.first),
+    c = cps.filter((x) => x.mock1 !== undefined && x.day >= 5);
+  return {
+    repeats: rp.length, slopeRepeat: calSlope(rp), meanPRepeat: mean(rp.map((p) => p.p)), rightRepeat: mean(rp.map((p) => p.y)), eceRepeat: ece(rp),
+    cps: c.length,
+    brierPass: mean(c.map((x) => (x.pass! - (x.mock1! <= 3 ? 1 : 0)) ** 2)), brierPassMid: mean(c.map((x) => (x.passMid! - (x.mock1! <= 3 ? 1 : 0)) ** 2)),
+    meanPass: mean(c.map((x) => x.pass!)), meanPassMid: mean(c.map((x) => x.passMid!)), meanTruePass: mean(c.map((x) => x.truePass!)), passRate: mean(c.map((x) => (x.mock1! <= 3 ? 1 : 0))),
+    coverBand: mean(c.map((x) => (x.mock1! >= x.lo && x.mock1! <= x.hi ? 1 : 0))), coverPred: mean(c.map((x) => (x.mock1! >= x.plo! && x.mock1! <= x.phi! ? 1 : 0))),
+    coverShipped: mean(c.map((x) => (x.mock1! >= x.ulo! && x.mock1! <= x.uhi! ? 1 : 0))),
+    missed: grp(rp.filter((p) => p.tracked)), onlyRight: grp(rp.filter((p) => !p.tracked)),
+  };
+}
+export interface ImportArm {
+  arm: 'i' | 'x' | 'none';
+  learners: number;
+  /** at the app's first opening: E − true E, MAE, coverage of one mock by the predictive range and by the band */
+  preBias: number;
+  preMae: number;
+  preCover: number;
+  preCoverBand: number;
+  /** the same at days 1, 2 and 5 (early) and 10, 20 (late) */
+  early: { bias: number; mae: number; cover: number };
+  late: { bias: number; mae: number; cover: number };
+  brierPass: number;
+}
+export function summarizeImport(outs: NonNullable<JobOut['imp']>[]): ImportArm[] {
+  const arms = ['none', 'i', 'x'] as const;
+  const agg = (c: Checkpoint[]) => ({ bias: mean(c.map((x) => x.E - x.trueE)), mae: mean(c.map((x) => Math.abs(x.E - x.trueE))), cover: mean(c.map((x) => (x.mock1! >= x.plo! && x.mock1! <= x.phi! ? 1 : 0))) });
+  return arms.filter((a) => outs.some((o) => o.arm === a)).map((arm) => {
+    const os = outs.filter((o) => o.arm === arm),
+      pre = os.map((o) => o.pre),
+      all = os.flatMap((o) => [o.pre, ...o.cps]);
+    return {
+      arm, learners: os.length, preBias: mean(pre.map((x) => x.E - x.trueE)), preMae: mean(pre.map((x) => Math.abs(x.E - x.trueE))),
+      preCover: mean(pre.map((x) => (x.mock1! >= x.plo! && x.mock1! <= x.phi! ? 1 : 0))), preCoverBand: mean(pre.map((x) => (x.mock1! >= x.lo && x.mock1! <= x.hi ? 1 : 0))),
+      early: agg(os.flatMap((o) => o.cps.filter((c) => c.day <= 5))), late: agg(os.flatMap((o) => o.cps.filter((c) => c.day >= 10))),
+      brierPass: mean(all.map((x) => (x.pass! - (x.mock1! <= 3 ? 1 : 0)) ** 2)),
+    };
+  });
+}
+export function formatImport(a: ImportArm[]): string {
+  const name = { none: 'paper history ignored (shipped)', i: "imported as mode 'i' (V1)", x: "naive: imported as mock answers 'x'" };
+  const L = ['| Imported history (V1, report only) | learners | at first opening: E − true E / MAE / one mock in predictive range (in E band) | days 1-5: bias / MAE / cover | days 10-20: bias / MAE / cover | Brier pass |', '|---|---|---|---|---|---|'];
+  for (const x of a)
+    L.push(`| ${name[x.arm]} | ${x.learners} | ${sgn(x.preBias)} / ${f(x.preMae)} / ${f(x.preCover * 100, 0)}% (${f(x.preCoverBand * 100, 0)}%) | ${sgn(x.early.bias)} / ${f(x.early.mae)} / ${f(x.early.cover * 100, 0)}% | ${sgn(x.late.bias)} / ${f(x.late.mae)} / ${f(x.late.cover * 100, 0)}% | ${f(x.brierPass, 4)} |`);
+  return L.join('\n');
+}
+export function formatUnc(label: string, u: UncStats): string {
+  return `${label} (report only): repeat answers ${u.repeats}, calibration slope ${f(u.slopeRepeat)}, mean P(correct) ${f(u.meanPRepeat)} vs right ${f(u.rightRepeat)}, ECE ${f(u.eceRepeat, 4)}; pass chance over ${u.cps} checkpoints (day 5 on): Brier against one mock ${f(u.brierPass, 4)} (at the mean ${f(u.brierPassMid, 4)}), mean ${f(u.meanPass)} (at the mean ${f(u.meanPassMid)}) vs true ${f(u.meanTruePass)} and one-mock pass rate ${f(u.passRate)}; one mock inside the E band ${f(u.coverBand * 100, 1)}%, inside the range at the mean (shipped Result) ${f(u.coverShipped * 100, 1)}%, inside the predictive 10–90% range ${f(u.coverPred * 100, 1)}%; repeats of items missed before ${u.missed.n}: P ${f(u.missed.meanP)} vs right ${f(u.missed.right)}, slope ${f(u.missed.slope)}; of items only right before ${u.onlyRight.n}: P ${f(u.onlyRight.meanP)} vs right ${f(u.onlyRight.right)}, slope ${f(u.onlyRight.slope)}.`;
 }
 export interface GateReport extends SetStats {
   perPersona: PersonaRow[];
@@ -1104,6 +1283,8 @@ export interface GateReport extends SetStats {
   targets: { min: number; max: number; overall: number };
   guess?: SetStats & { perPersona: PersonaRow[] };
   stress?: SetStats & { perPersona: PersonaRow[] };
+  lapse?: SetStats & { perPersona: PersonaRow[] };
+  imported?: ImportArm[];
   bar?: PersonaRow[];
   goalSet?: GoalReport;
   /** ms per engine view on the 20,000-answer history, measured alone */
@@ -1167,6 +1348,7 @@ function setStats(rows: CohortRow[]): SetStats {
     slope: calSlope(preds),
     eceFirst: ece(preds.filter((p) => p.first)),
     bias: Object.fromEntries([10, 20, 30].map((d) => [d, mean(cps.filter((c) => c.day === d).map((c) => c.E - c.trueE))])),
+    unc: uncStats(preds, cps),
   };
 }
 export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: (RunResult['book'] | null)[]; bookBy?: RunResult['bookBy'][] } = {}): GateReport {
@@ -1199,6 +1381,7 @@ export function summarize(rows: CohortRow[], extra: { goal?: GoalCase[]; book?: 
   };
   rep.guess = sub(GUESS_PERSONAS);
   rep.stress = sub(STRESS_PERSONAS);
+  rep.lapse = sub(LAPSE_PERSONAS);
   const bar = of(BAR_PERSONAS);
   if (bar.length) rep.bar = BAR_PERSONAS.filter((pid) => bar.some((r) => r.pid === pid)).map((pid) => personaRow(pid, bar.filter((r) => r.pid === pid)));
   if (extra.goal && extra.goal.length) rep.goalSet = summarizeGoals(extra.goal);
@@ -1238,8 +1421,13 @@ export const LIMITS = {
 
 const f = (x: number, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
 const sgn = (x: number, d = 2) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(d) : 'n/a');
-export function formatReport(r: GateReport): string {
-  const L: string[] = [];
+/** Learners per persona of a full gate run (tools/simulate.mjs default). */
+export const FULL_RUN_N = 50;
+/** The gate table. A reduced run (fewer than FULL_RUN_N learners per gate persona, unless `reduced` says otherwise) marks
+ *  its rows "reported (reduced run)", never pass or FAIL: only a full run is a gate result (m-02). */
+export function formatReport(r: GateReport, opts: { reduced?: boolean } = {}): string {
+  const L: string[] = [],
+    reduced = opts.reduced ?? r.perPersona.some((p) => p.n < FULL_RUN_N);
   L.push(`Gate learners: ${r.learners} (${r.perPersona.map((p) => p.pid + ' ' + p.n).join(', ')})`);
   L.push('');
   L.push('| Persona | engine true E | port true E | engine − port (95%) | engine wins | ECE | minutes engine / port | E MAE d10-30 | Result E − true | daily targets met |');
@@ -1255,7 +1443,7 @@ export function formatReport(r: GateReport): string {
   L.push('');
   L.push('| Gate | Value | Limit | Result |');
   L.push('|---|---|---|---|');
-  const row = (n: string, v: string, lim: string, ok: boolean) => L.push(`| ${n} | ${v} | ${lim} | ${ok ? 'pass' : 'FAIL'} |`);
+  const row = (n: string, v: string, lim: string, ok: boolean) => L.push(`| ${n} | ${v} | ${lim} | ${reduced ? 'reported (reduced run)' : ok ? 'pass' : 'FAIL'} |`);
   row('Engine gain: mean true E (engine vs port)', `${f(r.engineE)} vs ${f(r.legacyE)}`, 'lower', r.engineE < r.legacyE);
   row('Engine gain: gate personas better', `${r.personasBetter} of ${r.perPersona.length}`, 'all but one at most', r.personasBetter >= r.perPersona.length - 1);
   if (r.bar) for (const b of r.bar) row(`Engine ≥ port near the bar: ${b.pid}`, `${sgn(b.diff)} (${sgn(b.diffLo)} to ${sgn(b.diffHi)})`, '≤ 0', b.diff <= 0);
@@ -1286,6 +1474,8 @@ export function formatReport(r: GateReport): string {
   if (r.goalSet) {
     const g = r.goalSet;
     row('Goal set: unreachable dates shown on track', `${g.missed} of ${g.unreachable}`, '0', g.missed === 0);
+    const nb = g.nearBar;
+    if (nb) row(`Goal set: near-bar unreachable dates (true E over 1.8 to ${NEAR_BAR_E}) by state`, `${nb.cases}: on track ${nb.onTrack}, tight ${nb.tight}, not reachable ${nb.notReachable}`, 'reported', true);
     row('Goal set: clear cases (need > 1.5 × hours, or never ready) not shown on track', `${g.clearFlagged} of ${g.clear}`, 'all', g.clearFlagged === g.clear);
     row('Goal set: recall of "not on track" (tight or not reachable)', f(g.recall, 4), '≥ 0.95', g.recall >= LIMITS.goalRecall);
     row('Goal set: precision of "not reachable"', `${f(g.precision, 4)} (${g.hitNotReachable} of ${g.shownNotReachable})`, '≥ 0.7', g.precision >= LIMITS.goalPrecision);
@@ -1309,6 +1499,13 @@ export function formatReport(r: GateReport): string {
   L.push(
     `Ranking and calibration (D-57, report only): within-learner AUC ${f(r.aucWithin)} (running accuracy ${f(r.aucRunning)}), calibration slope ${f(r.slope)}, ECE on first answers ${f(r.eceFirst, 4)}, E − true E at days 10 / 20 / 30 ${[10, 20, 30].map((d) => sgn(r.bias[d] ?? NaN)).join(' / ')}.`,
   );
+  if (r.unc) L.push(formatUnc('Repeats and uncertainty, gate personas (V2-V4)', r.unc));
+  if (r.lapse?.unc) L.push(formatUnc(`Low recall after a lapse, confuser (V2; ECE ${f(r.lapse.ece, 4)}, ECE tracked ${f(r.lapse.eceTracked, 4)}, E MAE d10-30 ${f(r.lapse.maeTruth)}, E − true E d10/20/30 ${[10, 20, 30].map((d) => sgn(r.lapse!.bias[d] ?? NaN)).join(' / ')})`, r.lapse.unc));
+  if (r.imported?.length) {
+    L.push('');
+    L.push(formatImport(r.imported));
+    L.push('');
+  }
   {
     const ps = [...r.perPersona, ...(r.bar || []), ...(r.guess?.perPersona || []), ...(r.stress?.perPersona || [])];
     L.push(`Mock freshness (mean share of a mock's 30 statements not answered in the 14 days before it, D-56, report only): ${ps.map((p) => `${p.pid} ${f(p.fresh, 2)}`).join(', ')}.`);
