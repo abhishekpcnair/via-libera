@@ -2,7 +2,7 @@
 // all wrong, an exam tomorrow or ten years away, 5 minutes a day, and damaged rows in the answer log.
 import { describe, expect, it } from 'vitest';
 import {
-  buildPlan, createEngine, dayOf, DEFAULT_OPTS, effectiveMinutes, farMargin, initAbility, pCorrect, planGoal, PRIOR, seededRng, studyDays, update,
+  buildPlan, createEngine, dayOf, DEFAULT_OPTS, effectiveMinutes, margin, initAbility, pCorrect, planGoal, PRIOR, seededRng, studyDays, update,
   type Engine, type EngineState, type Ev, type GoalStatus,
 } from '../../../src/model/engine';
 import { bank, DAY, priors, T0 } from './fixture';
@@ -93,7 +93,8 @@ function views(st: EngineState, now: number): void {
       // the status follows from the top of the hours range (with the far-date margin) and the effective minutes, and nothing else
       if (examDate && examDate >= today) {
         const left = Math.round((Date.parse(examDate) - Date.parse(today)) / DAY);
-        expect(g.status.kind).toBe(g.hours.hi * 60 * farMargin(left) <= left * Math.max(1, g.effective) ? 'onTrack' : 'unreachable');
+        // with the early-read margin below 20 study days (D-80)
+        expect(g.status.kind).toBe(g.hours.hi * 60 * margin(left, g.hours.early) <= left * Math.max(1, g.effective) ? 'onTrack' : 'unreachable');
       }
     }
   for (const minutes of [5, 30, 120]) {
@@ -116,7 +117,8 @@ function options(s: GoalStatus, examDate: string | null, today: string): void {
   if (s.kind === 'noDate') expect(s.lo <= s.hi && s.lo >= today).toBe(true);
   if (s.kind === 'unreachable') {
     // one or two options, never zero; the move date is after the exam date; more minutes never pass 120
-    expect(s.moveTo > s.date).toBe(true);
+    // B-03 (D-80): no move date in a first guess or past the theory-exam window
+    if (s.moveTo !== undefined) expect(s.moveTo > s.date).toBe(true);
     if (s.addMinutes !== undefined) {
       expect(s.addMinutes).toBeGreaterThanOrEqual(5);
       expect(s.effective + s.addMinutes).toBeLessThanOrEqual(121);

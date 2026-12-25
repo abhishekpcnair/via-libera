@@ -128,7 +128,7 @@ function pPoint(s: Ability, eb: EngineBank, st: EngineState, i: number, now: num
   const it = st.items.get(eb.qid[i]!),
     d = st.opts.itemDelta && it ? it.delta.mu : 0,
     t = st.opts.readSkill ? eb.trap[i]! : 0;
-  return joinRecall(linkP(s.g.mu + s.ch[eb.ch[i]!]!.mu + s.sub[eb.key[i]!]!.mu - eb.b0[i]! - d + t * s.read.mu, 0, st.opts), it, now, st.opts);
+  return joinRecall(linkP(s.g.mu + s.ch[eb.ch[i]!]!.mu + s.sub[eb.key[i]!]!.mu - eb.b0[i]! - d + t * s.read.mu, 0, st.opts), it, now, st.opts, st.a.rs);
 }
 
 /** The chapters ranked by their share of E (1 = largest). */
@@ -259,7 +259,9 @@ export function buildPlan(eb: EngineBank, st: EngineState, ctx: PlanCtx, clock: 
     .sort();
   const lastMock = mockDays[mockDays.length - 1],
     gap = lastMock ? Math.round((Date.parse(day) - Date.parse(lastMock)) / DAY_MS) : 99;
-  if ((ctx.checkState === undefined || ctx.checkState === 'done') && ctx.minutes >= 20 && gap >= (ctx.mockGap ?? 7) && st.n >= CHECK_N) {
+  // imported paper answers (V1) count toward the CHECK_N answers a first mock needs: a learner with months of paper
+  // mocks does not need 60 answers in the app first (V6)
+  if ((ctx.checkState === undefined || ctx.checkState === 'done') && ctx.minutes >= 20 && gap >= (ctx.mockGap ?? 7) && st.n + (st.nImport ?? 0) >= CHECK_N) {
     const items = drawExam(eb, r, ctx.available, TUNE.unseenDraw ? seenOf(st, clock.now, ctx.seen) : undefined);
     items.forEach((q) => used.add(q));
     blocks.push({ id: 'mock', mode: 'x', items, minutes: 20, reason: 'mock', reasonKey: REASON_KEY.mock, exam: true });

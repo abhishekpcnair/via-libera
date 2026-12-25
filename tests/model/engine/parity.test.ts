@@ -90,6 +90,17 @@ describe('M5 parity (D-55)', () => {
     expect(bookTheExam(E, bookingMocks(sim))).toBe(true);
   });
 
+  it('a paper test imported from the old app (imported: true) never counts toward M5 (V5)', () => {
+    const E = { mid: 1, hi: 2 };
+    const days = ['2027-03-01', '2027-03-02', '2027-03-03'];
+    const sessions: SessionRow[] = days.map((day, k) => ({ id: `m${k}`, day, start: k, activeMs: 0, n: 30, kind: 'mock', qids: Array.from({ length: 30 }, (_, i) => `q${i}`) }));
+    const tests: TestRow[] = sessions.map((s) => ({ id: s.id, date: s.day, errors: 1 }));
+    expect(bookTheExam(E, appBookingMocks(tests, sessions, dayAt))).toBe(true);
+    tests[0] = { ...tests[0]!, imported: true, fresh: false };
+    expect(appBookingMocks(tests, sessions, dayAt).map((m) => m.day)).toEqual(days.slice(1));
+    expect(bookTheExam(E, appBookingMocks(tests, sessions, dayAt))).toBe(false);
+  });
+
   it('at most 2 mocks a day count (ruling #10): a third one that day is left out, in the app and in the simulator', () => {
     expect(MOCKS_PER_DAY).toBe(2);
     const days = ['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-03', '2027-03-03'];
