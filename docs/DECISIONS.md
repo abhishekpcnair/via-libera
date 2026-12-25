@@ -1209,6 +1209,15 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - `VL_RELEASE=1` build; full e2e on an own `vite preview` (127.0.0.1:4481, `PW_LOCAL=1 PW_BASE_URL`, 3 workers): 66 passed, 2 skipped (the deployed-site phone cases). The first run found two integration seams, both fixed in tests: `goal-fit.spec.ts`'s 5-study-day journey waited for a move that D-81 rightly no longer gives (the date that fits is past the 6-month window), and the new cue case needed a text longer than the bank's longest to need the box.
 - **Known effect** (UX, PO): in the first 20 study days a learner who is behind often gets no "Ask to move" at all, because the pace's lower bound and the far and early margins put the first date that fits past the 6-month window; the card then shows "Keep my plan" and the "no minutes" line only. Accepted as D-81 says; the v1 usability round watches it.
 
+### D-86 v0.9.0 Windows smoke: a renamed restore link, fixed forward as v0.9.1
+- **Issue**: the v0.9.0 release run (51763604915) built the installer and the draft Release, but its Windows smoke stopped at the 30-minute job limit: W2.5 (save a copy, reset, restore through the native dialogs) timed out three times at 10 minutes. The installed app was fine. The spec still looked for the Welcome link as "I have a saved copy", while the w9 copy work (m-13, D-82) renamed it "I have used Via Libera before and saved a copy" and made one link per language. `tests/windows` runs only in `release.yml`, so no PR check saw it; the same flow passes on the web build once the name is current.
+- **Views**: Tester: a renamed control must fail in a PR, not after a tag; v0.9.0 is not published and stays as it is (tags are never moved). PO: fix forward as v0.9.1 with the same content, no app change. BE: with no 0.9 release published, the update rehearsal runs again on v0.9.1 and the update proof waits for the first tag after it (D-59); nothing else in the release path changes.
+- **Decision**:
+  - `tests/windows/smoke.spec.ts` W2.5 clicks the English restore link by its exact current name.
+  - New `tests/ui/windowsStrings.test.ts` (runs in `npm test` on every PR): every button name, label and text that the Windows specs look for must match an English app string, placeholders filled with sample values. It fails on the old name.
+  - v0.9.0 stays an unpublished draft with its tag; v0.9.1 is released from main the v0.6.x way with the v0.9.0 notes plus one line.
+- **Acceptance**: Tester and PO, on a green v0.9.1 `release.yml` (Windows smoke included) and the live `@smoke`.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

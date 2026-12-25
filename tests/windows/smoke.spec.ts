@@ -63,7 +63,7 @@ test('W2.5 journey 3: save a copy, reset, restore through the native dialogs', a
   await sheet.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page).toHaveURL(/#\/welcome$/);
 
-  await page.getByRole('button', { name: /I have a saved copy/ }).click();
+  await page.getByRole('button', { name: 'I have used Via Libera before and saved a copy', exact: true }).click();
   ps('Dialog.ps1', '-Kind', 'open', '-Path', file);
   const restore = page.getByRole('dialog', { name: 'Restore from a copy' });
   await expect(restore).toBeVisible({ timeout: 20_000 });

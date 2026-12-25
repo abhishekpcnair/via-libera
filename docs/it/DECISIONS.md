@@ -1146,6 +1146,15 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - Build `VL_RELEASE=1`; e2e completi su un proprio `vite preview` (127.0.0.1:4481, `PW_LOCAL=1 PW_BASE_URL`, 3 worker): 66 superati, 2 saltati (i casi del telefono sul sito pubblicato). La prima esecuzione ha trovato due giunture, corrette nei test: il percorso a 5 giorni di studio di `goal-fit.spec.ts` aspettava uno spostamento che D-81 giustamente non dà più (la data che rientra è oltre la finestra di 6 mesi), e il nuovo caso dell'avviso serviva un testo più lungo del più lungo del bank.
 - **Effetto noto** (UX, PO): nei primi 20 giorni di studio chi è indietro spesso non riceve alcun «Chiedi di spostare», perché il limite basso del ritmo e i margini per le date lontane e precoci portano la prima data che rientra oltre la finestra di 6 mesi; la scheda mostra allora solo «Tieni il mio piano» e la riga «nessun minuto». Accettato come dice D-81; il round di usabilità della v1 lo osserva.
 
+### D-86 Smoke Windows della v0.9.0: un link di ripristino rinominato, corretto in avanti con la v0.9.1
+- **Problema**: il rilascio v0.9.0 (run 51763604915) ha prodotto l'installer e la Release in bozza, ma lo smoke su Windows si è fermato al limite di 30 minuti del job: W2.5 (salva una copia, azzera, ripristina con le finestre native) è andato in timeout tre volte a 10 minuti. L'app installata era a posto. Il test cercava ancora il link di Benvenuto come "I have a saved copy", mentre il lavoro sui testi w9 (m-13, D-82) lo ha rinominato "I have used Via Libera before and saved a copy", con un link per lingua. `tests/windows` gira solo in `release.yml`, quindi nessun controllo delle PR lo ha visto; lo stesso flusso passa sulla build web con il nome attuale.
+- **Pareri**: Tester: un controllo rinominato deve far fallire una PR, non un tag; la v0.9.0 non è pubblicata e resta com'è (i tag non si spostano mai). PO: correzione in avanti come v0.9.1 con lo stesso contenuto, nessuna modifica all'app. BE: senza una 0.9 pubblicata, la prova generale di aggiornamento gira di nuovo sulla v0.9.1 e la prova vera aspetta il primo tag successivo (D-59); il resto del percorso di rilascio non cambia.
+- **Decisione**:
+  - W2.5 in `tests/windows/smoke.spec.ts` clicca il link inglese di ripristino con il suo nome esatto attuale.
+  - Nuovo `tests/ui/windowsStrings.test.ts` (gira in `npm test` su ogni PR): ogni nome di pulsante, etichetta e testo cercato dai test Windows deve corrispondere a una stringa inglese dell'app, con i segnaposto riempiti da valori d'esempio. Fallisce sul vecchio nome.
+  - La v0.9.0 resta una bozza non pubblicata con il suo tag; la v0.9.1 si rilascia da main come le v0.6.x, con le note della v0.9.0 più una riga.
+- **Accettazione**: Tester e PO, su un `release.yml` della v0.9.1 verde (smoke Windows compreso) e sullo `@smoke` dal vivo.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
