@@ -94,8 +94,14 @@ The texts:
 
 ## 4. Checks
 
-See the package result for the run numbers. `npm run typecheck`, `npm run lint`, `node tools/check-i18n.mjs --strict`,
-`npm test`, `node tools/build-content.mjs --strict`. No engine file changed, so the calibration gates were not rerun
+- `npm run typecheck`, `npm run lint`: clean. `node tools/check-i18n.mjs --strict`: 800 keys, 0 errors, 0 warnings.
+- `node tools/build-content.mjs --strict`: OK, rules 656 (613 named, 43 chapter name); a second run changes nothing.
+- `npm test`: 56 files, 878 passed, 8 skipped, but 2 vitest worker RPC timeouts ("Timeout calling onTaskUpdate")
+  while P-ENGINE's gate run had the machine at load 37. No test failed; rerun on a quiet machine before sign-off.
+  `tests/model/rules.test.ts` (14) and `content.test.ts` (10) pass alone.
+- e2e: **not run**. P-ENGINE's calibration gates (`w9-engine-gate`) were running the whole time, and the gates and the
+  e2e runs never share the machine (D-80). The app does not read `rules.json` yet and no UI string changed; owed
+  before sign-off: `--grep @smoke` plus `report-why.spec.ts` and `language*.spec.ts` on a local preview. No engine file changed, so the calibration gates were not rerun
 for this package (nothing in it reaches the engine; the gate run belongs to P-ENGINE's judged run).
 
 ## 5. Backward compatibility
