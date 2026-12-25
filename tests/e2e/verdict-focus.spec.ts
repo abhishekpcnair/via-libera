@@ -59,7 +59,8 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
         }
         // walk back from "Next" through the panel: each focused control is clear of the pinned block (the figure button
         // of a "true on the same rule" card, D-56, comes first when there is one)
-        await expect(page.getByRole('button', { name: EN.next, exact: true })).toBeFocused();
+        // "Finish" when the wrong answer was the block's last statement
+        await expect(page.getByRole('button', { name: /^(Next|Finish)$/ })).toBeFocused();
         for (let i = 0; i < 4; i++) {
           await page.keyboard.press('Shift+Tab');
           const at = await focusPlace(page);

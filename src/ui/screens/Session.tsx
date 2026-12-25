@@ -101,6 +101,13 @@ function clearFloor(pin: HTMLElement | null): number {
   return pin.getBoundingClientRect().top - FADE - CLEAR;
 }
 
+/** The top of the fade over the pinned "Next" (the window's bottom when nothing is pinned): a card that starts below it
+ *  is seen to go on under "Next"; one that starts above it, even inside the 16px clear room, sits half behind it. */
+function fadeTop(pin: HTMLElement | null): number {
+  if (!pin || getComputedStyle(pin).position !== 'fixed') return window.innerHeight;
+  return pin.getBoundingClientRect().top - FADE;
+}
+
 const barBottom = (): number => document.querySelector('[data-session-bar]')?.getBoundingClientRect().bottom ?? 0;
 
 /** Scroll a focused control in the verdict panel clear of the pinned "Next" and of the session bar. */
@@ -130,22 +137,21 @@ const HOLD_FRAMES = 12;
 const HOLD_MS = 1500;
 
 /**
- * Move the same-rule card down until, with the page scrolled to `rest` (or further), its top sits at the top of the fade
- * over the pinned "Next" (w6 G4, D-78). The margin only grows. It is set at once, then again whenever the verdict or the
- * card changes size (figures, fonts), on the next frames and where the scroll comes to rest, so a late layout under load
- * cannot leave the card half behind "Next" (B-02). Returns the cleanup.
+ * Move the same-rule card down until, with the page scrolled to `rest`, its top sits at the top of the fade over the
+ * pinned "Next" (w6 G4, D-78). The margin only grows. It is set at once, then again whenever the verdict or the card
+ * changes size (figures, fonts), on the next frames and where the scroll comes to rest, so a late layout under load
+ * cannot leave the card half behind "Next" (B-02). The learner comes first: the first key, tap, click or wheel ends the
+ * hold, so a control focused in the card and scrolled clear of "Next" is never pushed back under it. Returns the cleanup.
  */
 function holdBelowFade(card: HTMLElement, v: HTMLElement, pinRef: { current: HTMLElement | null }, rest: number): () => void {
   const push = () => {
     if (!card.isConnected) return;
-    const pin = pinRef.current;
-    const fadeTop = pin && getComputedStyle(pin).position === 'fixed' ? pin.getBoundingClientRect().top - FADE : window.innerHeight;
-    const target = Math.max(rest, window.scrollY);
+    const fade = fadeTop(pinRef.current);
     let mt = parseFloat(getComputedStyle(card).marginTop) || 0;
     for (let k = 0; k < 3; k++) {
       // the card's top in the document, as laid out (the slide taken off), less where the page rests
-      const top = card.getBoundingClientRect().top - slide(v) + window.scrollY - target;
-      const gap = fadeTop + 1 - top;
+      const top = card.getBoundingClientRect().top - slide(v) + window.scrollY - rest;
+      const gap = fade + 1 - top;
       if (gap <= 0.5) break;
       mt += gap;
       card.style.marginTop = `${Math.ceil(mt)}px`;
@@ -165,12 +171,15 @@ function holdBelowFade(card: HTMLElement, v: HTMLElement, pinRef: { current: HTM
   const onEnd = () => push();
   window.addEventListener('scrollend', onEnd);
   const timers = [setTimeout(push, 450)];
+  const INPUT = ['keydown', 'pointerdown', 'wheel', 'touchstart'] as const;
   const stop = () => {
     cancelAnimationFrame(raf);
     ro?.disconnect();
     window.removeEventListener('scrollend', onEnd);
+    INPUT.forEach((e) => window.removeEventListener(e, stop, true));
     timers.forEach(clearTimeout);
   };
+  INPUT.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
   // the panel's slide (200ms) and a smooth scroll are long over by then
   timers.push(
     setTimeout(() => {
@@ -181,7 +190,7 @@ function holdBelowFade(card: HTMLElement, v: HTMLElement, pinRef: { current: HTM
   return stop;
 }
 
-/** The first sentence only:the exam weight after it is already on Today, and the session bar is narrow. */
+/** The first sentence only: the exam weight after it is already on Today, and the session bar is narrow. */
 const firstSentence = (s: string): string => s.replace(/(\.)\s.*$/, '$1');
 
 /** The topic without its Italian name in brackets, for the one-line session bar ("Right-of-way signs"). */
@@ -352,8 +361,11 @@ export function Session() {
       by = Math.max(by, Math.min(c.bottom - floor, keepTop));
       const h2 = card.querySelector('h2');
       const head = Math.min((h2 ? at(h2).bottom : c.top + 24) + 2 * 24, c.bottom);
-      if (c.top - by < floor && head - by > floor + 1) {
-        const below = c.top - floor;
+      // "below the fade" is below the fade's top, not below the clear room over it: a card whose top came to rest in
+      // those 16px had its heading under the fade and was left there (B-02, seen at 1024x640, largest text)
+      const fade = fadeTop(pinRef.current);
+      if (c.top - by < fade && head - by > floor + 1) {
+        const below = c.top - fade - 1;
         if (below >= Math.max(lineMin, 0)) by = Math.min(by, below);
         else {
           // the card already starts above the fade with no scroll at all. Its heading and two lines are brought clear
@@ -361,7 +373,7 @@ export function Session() {
           // D-78). When that is not enough, the card moves down to start below the fade, which says there is more
           by = Math.max(by, Math.min(head - floor, Math.max(keepTop, lineMin)));
           if (head - by > floor + 1) {
-            // where the verdict scroll comes to rest, in document coordinates; a scroll that ends further down counts
+            // where the verdict scroll comes to rest, in document coordinates
             const rest = window.scrollY + Math.max(by, 0);
             stops.push(holdBelowFade(card, v, pinRef, rest));
           }
