@@ -83,11 +83,55 @@
   }
 }
 
+/* a phone at the two larger text sizes (Grande, Più grande; M-03): the statement is never cut into an inner box there,
+   where its deciding half was hidden and the cue easy to miss. Nothing is pinned, the statement grows and the page
+   scrolls, as in the narrow short window; the answers, Next and the dots follow the text */
+@media (max-width: 719px) {
+  :global(html[data-size='1']) .pinned,
+  :global(html[data-size='2']) .pinned {
+    position: static;
+  }
+
+  :global(html[data-size='1']) .more::before,
+  :global(html[data-size='2']) .more::before {
+    display: none;
+  }
+}
+
 .moreCue {
   margin: 0;
   font-size: var(--fs-meta);
   color: var(--ink-2);
   text-align: center;
+}
+
+/* the cue as a control (M-03, applied in Mock.tsx after P-COPY): a tap shows the whole statement. It is a full-width
+   text button, 44px high, underlined so it reads as one */
+button.moreCue {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  border: 0;
+  background: none;
+  font-family: var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+button.moreCue:hover {
+  color: var(--ink);
+}
+
+/* expanded with the cue: nothing is pinned, the statement grows and the page scrolls, as on a phone at the larger
+   text sizes */
+.expanded .pinned {
+  position: static;
+}
+
+.expanded .more::before {
+  display: none;
 }
 
 /* read to the end: the cue goes but keeps its place, so nothing moves */
@@ -155,6 +199,14 @@
 @media (max-height: 700px) {
   .dot {
     max-width: 36px;
+  }
+}
+
+/* short and wide (1024x640): a 36px dot with a 44px hit area needs 8px between dots, so two hit areas never overlap
+   (WCAG 2.5.8, m-24). The narrow grid below has cells as hit areas and keeps its own gap */
+@media (max-height: 700px) and (min-width: 720px) {
+  .grid {
+    gap: calc(var(--tap) - 36px);
   }
 }
 

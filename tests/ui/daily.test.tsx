@@ -49,7 +49,10 @@ vi.mock('../../src/app/api', () => ({
     finishSession: m.finishSession,
     getProgress: () => Promise.resolve({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 }),
     prefs: { get: m.prefsGet, set: m.prefsSet },
+    topicName: (ch: number) => `Topic ${ch} (Argomento ${ch})`,
   },
+  // the IT pack's trap-word help (M-04: only these words and the marked ones are tappable in Italian)
+  getTraps: () => Promise.resolve({ intro: '', end: '', rateText: '', classes: {}, words: [{ w: 'sempre', does: '', end: '' }] }),
   ISSUES_URL: 'https://github.com/example/via-libera/issues',
   figureSources: (n: number) => ({ src: `/content/img/${n}.png`, fallback: null }),
   getSessionView: m.getSessionView,

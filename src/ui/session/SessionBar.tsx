@@ -3,7 +3,7 @@
 // Rules (5.13): a plain Close, no sheet, nothing to save.
 // Esc acts only when no dialog is open: an open sheet or lightbox takes it and closes itself.
 // Mock: no pause; "Leave the mock" asks once. The timer shows deadline − now (D-34); announced at 5 and 1 minutes only.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { ClockIcon } from '../shared/Icons';
@@ -16,8 +16,10 @@ export interface SessionBarProps {
   total: number;
   /** The counter text, e.g. the 1-based position ("12 of 60"); defaults to n of total. */
   countText?: string;
-  /** A short label after the count, e.g. the block reason. */
-  label?: string;
+  /** A short label after the count, e.g. the block reason, or a chapter name with its Italian part marked. */
+  label?: ReactNode;
+  /** The label as plain text, for its tooltip when it is cut; defaults to the label when that is a string. */
+  labelText?: string;
   exit: 'pause' | 'leaveMock' | 'close';
   /** "Stop for now": progress is saved, back to Today. Rules: Close. */
   onStop?: () => void;
@@ -35,7 +37,7 @@ const mmss = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResult, onLeave, deadline = null, onTimeUp }: SessionBarProps) {
+export function SessionBar({ n, total, countText, label, labelText, exit, onStop, onSeeResult, onLeave, deadline = null, onTimeUp }: SessionBarProps) {
   const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -98,7 +100,7 @@ export function SessionBar({ n, total, countText, label, exit, onStop, onSeeResu
         <p className={styles.progress}>
           <span className={styles.count}>{countText ?? t('session.progress', { n, total })}</span>
           {label && (
-            <span className={styles.label} title={label}>
+            <span className={styles.label} title={labelText ?? (typeof label === 'string' ? label : undefined)}>
               {label}
             </span>
           )}
