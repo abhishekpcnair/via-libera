@@ -8,12 +8,12 @@ A free, offline coach for the Italian driving theory exam (Patente B), in Italia
 - The plan puts weak topics first but keeps your exam goal within reach of the time you have.
 - Statements stay in Italian, as in the real exam: 30 true/false statements, 20 minutes, a pass is 3 or fewer errors.
 
-Status: in development. The web app goes live with the v0.5.0 release. See `docs/PLAN.md`.
+Status: **v1.0.0**, the first stable release (25/12/2026). What changed in each version: [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md). How it was built and tested: [`docs/FINAL-REPORT.md`](docs/FINAL-REPORT.md).
 
 ## Get it
 
-- **Web app**: https://abhishekpcnair.github.io/via-libera/ (from v0.5.0)
-- **Windows app** (from v0.6.0): [download the installer](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), always the latest version. It installs for your Windows account only, with no admin rights. It is unsigned, so Edge and Windows SmartScreen warn: in SmartScreen click "More info", then "Run anyway". It checks for a new version once a day, never during a session. Details and how each claim is tested: [`docs/WINDOWS.md`](docs/WINDOWS.md).
+- **Web app**: https://abhishekpcnair.github.io/via-libera/, nothing to install.
+- **Windows app**: [download the installer](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), always the latest version. It installs for your Windows account only, with no admin rights. It is unsigned, so Edge and Windows SmartScreen warn: in Edge keep the download, and in the blue SmartScreen window click "More info", then "Run anyway". All versions and their notes: [Releases](https://github.com/abhishekpcnair/via-libera/releases). It checks for a new version once a day, never during a session. Details and how each claim is tested: [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
 ### What to expect from the web app
 
@@ -26,6 +26,8 @@ Status: in development. The web app goes live with the v0.5.0 release. See `docs
 ## Privacy
 
 Your progress stays on your device. No account, no tracking, and no server of ours stores your data. A backup is a file you save and keep yourself.
+
+In the web app your progress lives in the browser's site data. Clearing the site data, or the browser's history with "cookies and site data", deletes it for good. Save a copy now and then (Settings, "Save a copy") and keep the file: "Restore from a copy" brings it back, in the web app or the Windows app.
 The web app's files are served by GitHub Pages. Like any web host, GitHub sees your internet address when the files download. It never receives your answers.
 
 ## Develop

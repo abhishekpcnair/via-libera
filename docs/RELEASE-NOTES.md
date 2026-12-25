@@ -2,6 +2,36 @@
 
 Newest first. Each tag's Release page links here. Italian lines follow each English list.
 
+## v1.0.0
+
+The first stable release. The app is the v1 release candidate v0.9.1 with no change to the screens, the plan or the
+questions; what is new since v0.6.3 is listed under v0.9.0.
+
+- **Web app**: https://abhishekpcnair.github.io/via-libera/. **Windows app**: the installer
+  `ViaLibera-setup.exe` on this page, always the latest version. It is unsigned: in SmartScreen click "More info",
+  then "Run anyway".
+- If you have the Windows app 0.9.1 or older, it offers this version by itself (About, "Check for updates" to look
+  now). Your answers stay as they are. This update from 0.9.1 to 1.0.0 is tested on a real install in the release run.
+- Your progress stays on your device. In the web app, clearing the browser's site data deletes it: save a copy in
+  Settings now and then.
+- The README now gives both links, the SmartScreen steps, privacy and the sources in one place. The final report on
+  how v1 was built and tested is in `docs/FINAL-REPORT.md`.
+
+In italiano:
+
+- La prima versione stabile. L'app è il candidato al rilascio v0.9.1, senza modifiche a schermate, piano o domande;
+  le novità dalla v0.6.3 sono elencate sotto la v0.9.0.
+- **App web**: https://abhishekpcnair.github.io/via-libera/. **App per Windows**: il programma di installazione
+  `ViaLibera-setup.exe` in questa pagina, sempre l'ultima versione. Non è firmato: in SmartScreen clicca su
+  «Ulteriori informazioni» e poi su «Esegui comunque».
+- Se hai l'app per Windows 0.9.1 o precedente, ti propone da sola questa versione (Informazioni, «Cerca
+  aggiornamenti» per cercarla subito). Le tue risposte restano come sono. L'aggiornamento dalla 0.9.1 alla 1.0.0 è
+  provato su un'installazione vera durante il rilascio.
+- I tuoi progressi restano sul dispositivo. Nell'app web, se cancelli i dati del sito del browser, li perdi: ogni
+  tanto salva una copia nelle Impostazioni.
+- Il README ora riunisce i due link, i passi per SmartScreen, la privacy e le fonti. Il rapporto finale su come è
+  stata costruita e provata la v1 è in `docs/it/FINAL-REPORT.md`.
+
 ## v0.9.1
 
 - The v1 release candidate, the same app as v0.9.0. v0.9.0 was not published: a check of the Windows app looked for a

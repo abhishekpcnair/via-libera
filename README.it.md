@@ -8,12 +8,12 @@ Un'app gratuita, che funziona anche offline, per prepararti all'esame di teoria 
 - Il piano parte dagli argomenti in cui sei più debole e tiene conto del tempo che hai, così il tuo obiettivo per l'esame resta raggiungibile.
 - Le domande restano in italiano, come all'esame vero: 30 domande vero o falso, 20 minuti, si passa con al massimo 3 errori.
 
-Stato: in sviluppo. L'app web va online con la versione v0.5.0. Vedi `docs/PLAN.md`.
+Stato: **v1.0.0**, la prima versione stabile (25/12/2026). Le novità di ogni versione: [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md). Come è stata costruita e provata: [`docs/it/FINAL-REPORT.md`](docs/it/FINAL-REPORT.md).
 
 ## Come ottenerla
 
-- **App web**: https://abhishekpcnair.github.io/via-libera/ (dalla v0.5.0)
-- **App per Windows** (dalla v0.6.0): [scarica il programma di installazione](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), sempre l'ultima versione. Si installa solo per il tuo account di Windows, senza diritti di amministratore. Non è firmata, quindi Edge e Windows SmartScreen mostrano un avviso: in SmartScreen clicca su «Ulteriori informazioni» e poi su «Esegui comunque». Controlla una volta al giorno se c'è una nuova versione, mai durante una sessione. Dettagli e prove: [`docs/WINDOWS.md`](docs/WINDOWS.md#in-italiano).
+- **App web**: https://abhishekpcnair.github.io/via-libera/, niente da installare.
+- **App per Windows**: [scarica il programma di installazione](https://github.com/abhishekpcnair/via-libera/releases/latest/download/ViaLibera-setup.exe), sempre l'ultima versione. Si installa solo per il tuo account di Windows, senza diritti di amministratore. Non è firmata, quindi Edge e Windows SmartScreen mostrano un avviso: in Edge conserva il file scaricato, e nella finestra blu di SmartScreen clicca su «Ulteriori informazioni» e poi su «Esegui comunque». Tutte le versioni e le loro note: [Releases](https://github.com/abhishekpcnair/via-libera/releases). Controlla una volta al giorno se c'è una nuova versione, mai durante una sessione. Dettagli e prove: [`docs/WINDOWS.md`](docs/WINDOWS.md#in-italiano).
 
 ### Cosa aspettarti dall'app web
 
@@ -26,6 +26,8 @@ Stato: in sviluppo. L'app web va online con la versione v0.5.0. Vedi `docs/PLAN.
 ## Privacy
 
 I tuoi progressi restano sul tuo dispositivo. Nessun account, nessun tracciamento, e nessun nostro server conserva i tuoi dati. Una copia di sicurezza è un file che salvi e tieni tu.
+
+Nell'app web i progressi stanno nei dati del sito del browser. Se cancelli i dati del sito, o la cronologia del browser con «cookie e dati dei siti», li perdi per sempre. Ogni tanto salva una copia (Impostazioni, «Salva una copia») e tieni il file: «Ripristina da una copia» li riporta, nell'app web o nell'app per Windows.
 I file dell'app web sono distribuiti da GitHub Pages. Come ogni servizio di hosting, GitHub vede il tuo indirizzo internet quando i file vengono scaricati. Non riceve mai le tue risposte.
 
 ## Sviluppo

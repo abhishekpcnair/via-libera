@@ -1155,6 +1155,17 @@ Nota: le frasi dell'interfaccia tra virgolette restano nella lingua originale (s
   - La v0.9.0 resta una bozza non pubblicata con il suo tag; la v0.9.1 si rilascia da main come le v0.6.x, con le note della v0.9.0 più una riga.
 - **Accettazione**: Tester e PO, su un `release.yml` della v0.9.1 verde (smoke Windows compreso) e sullo `@smoke` dal vivo.
 
+## Rilascio della v1.0 (25/12/2026)
+
+### D-87 v1.0.0: la stessa app della v0.9.1, e la prova di aggiornamento passa da una minor all'altra sul primo rilascio di una minor nuova
+- **Problema**: la v1.0.0 deve dimostrare che l'app per Windows che un utente ha già si aggiorna a lei. Il piano di rilascio (D-59) prova gli aggiornamenti solo dentro la stessa major.minor: senza una 1.0 pubblicata, la v1.0.0 avrebbe solo la prova generale locale e nessuna prova vera, e `VL_UPDATE_PROOF` non serve, perché ripete solo una prova dentro la minor. Il testo del compito parla di una 0.9.0 installata, ma la 0.9.0 non è mai stata pubblicata (una bozza, D-86), quindi nessun utente ce l'ha; la 0.9.1 è la stessa app (D-86) ed è la versione che gli utenti hanno ricevuto.
+- **Pareri**: Tester: il percorso degli utenti, dalla 0.9.1 alla 1.0.0 sull'endpoint vero, va provato nel run della v1.0.0, non in una patch successiva; una variabile del repository impostata per un solo run vale meno di una regola con un test. BE: una regola in `release-plan.mjs`: finché nessuna release della major.minor del tag è pubblicata (e non su un -rc), la prova parte anche dalla release pubblicata più recente di una versione precedente; la prova generale resta, e `update-proof` gira già dopo `publish`. Costo: un job Windows sul primo rilascio di ogni minor nuova. PO: accettato, nessuna impostazione del repository cambia; la v1.0.0 porta l'app della v0.9.1 con solo versione, README e note cambiati. SME: nessuna modifica ai contenuti, nessun veto. UX: solo README e note di rilascio.
+- **Decisione**:
+  - `release-plan.mjs` riceve la regola della prova tra minor; `release-plan.test.ts` copre la v1.0.0 (prova dalla 0.9.1, bozze e pre-release escluse), una v1.0.0 fallita corretta in avanti dalla v1.0.1, la v1.0.1 dopo una v1.0.0 pubblicata, un -rc, e una release più nuova mai usata come partenza. Anche la v0.7.0 ora prova dalla 0.6.1.
+  - La v1.0.0 si rilascia come le v0.6.x. README in inglese e in italiano: link web e dell'installer, passi per SmartScreen, privacy con l'avviso sui dati del sito, fonti e "non affiliata". Note di rilascio della v1.0.0 in inglese e in italiano. Informazioni e Aiuto mostrano la versione della build (`VITE_APP_VERSION` dal tag), quindi nessuna stringa cambia.
+  - La prova parte dalla 0.9.1, non dalla 0.9.0. Il controllo statico che il `latest.json` della 1.0.0 si verifica con la chiave pubblica della v0.9.0 è registrato nel rapporto finale.
+- **Accettazione**: Tester e PO, su un `release.yml` della v1.0.0 verde con `update-proof` verde dalla 0.9.1, il link stabile dell'installer a 200 e lo `@smoke` dal vivo con i test del tag. Nessun gate né limite è cambiato.
+
 ## Proposte respinte o modificate
 | Proposta | Da | Esito |
 |---|---|---|
