@@ -285,3 +285,48 @@ for (const [width, height] of [[1280, 800], [1024, 640]] as const)
     }
     noErrors();
   });
+
+// M-03 (D-83, integration): where the mock statement still scrolls in its box, the cue under it is a button that shows
+// the whole statement; nothing is pinned then and the page scrolls. The next statement starts boxed again.
+test('larger text 1024x640: the "continues" cue expands the mock statement (M-03) @full', async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await welcome(page);
+  await setup(page);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Stop for now' }).click();
+  await page.goto('./#/settings');
+  await page.getByRole('radio', { name: 'Larger', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-size', '2');
+  await page.goto('./#/mock');
+  await page.getByRole('button', { name: 'Start the mock' }).click();
+  await expect(page.getByText('Statement 1 of 30', { exact: true })).toBeVisible();
+  const cue = page.getByRole('button', { name: /The statement continues/ });
+  // the longest statement of the bank in this place (figure or not, as drawn), so the box is needed
+  const fig = (await page.locator('main figure img').count()) > 0;
+  await page.evaluate((t) => {
+    document.querySelector<HTMLElement>('main p[lang=it]')!.textContent = t;
+    window.dispatchEvent(new Event('resize'));
+  }, (fig ? LONG.fig : LONG.plain)[0]!);
+  await expect(cue).toBeVisible();
+  const pinPos = () => page.getByRole('button', { name: 'Hand in' }).evaluate((b) => getComputedStyle(b.parentElement!.parentElement!).position);
+  const before = await pinPos();
+  expect(before).not.toBe('static');
+  await cue.click();
+  await expect(cue).toHaveCount(0);
+  const after = await page.evaluate(() => {
+    const p = document.querySelector<HTMLElement>('main p[lang=it]')!;
+    return {
+      boxed: p.scrollHeight > p.clientHeight + 1,
+      focused: document.activeElement === p,
+      pageScrolls: document.documentElement.scrollHeight > innerHeight + 2,
+    };
+  });
+  expect(after).toEqual({ boxed: false, focused: true, pageScrolls: true });
+  expect(await pinPos()).toBe('static');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByText('Statement 2 of 30', { exact: true })).toBeVisible();
+  expect(await pinPos()).toBe(before);
+  noErrors();
+});
