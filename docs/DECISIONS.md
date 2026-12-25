@@ -1218,6 +1218,17 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - v0.9.0 stays an unpublished draft with its tag; v0.9.1 is released from main the v0.6.x way with the v0.9.0 notes plus one line.
 - **Acceptance**: Tester and PO, on a green v0.9.1 `release.yml` (Windows smoke included) and the live `@smoke`.
 
+## v1.0 release (25/12/2026)
+
+### D-87 v1.0.0: same app as v0.9.1, and the update proof runs across minors on a new minor's first release
+- **Issue**: v1.0.0 has to show that the Windows app a learner already has updates to it. The release plan (D-59) only proves updates inside one major.minor: with no 1.0 release published, v1.0.0 would get the local rehearsal and no real proof, and `VL_UPDATE_PROOF` does not help, because it only repeats a proof inside the minor. The task text names an installed 0.9.0, but 0.9.0 was never published (an unpublished draft, D-86), so no learner has it; 0.9.1 is the same app (D-86) and is the release learners got.
+- **Views**: Tester: the update path learners use, 0.9.1 to 1.0.0 on the real endpoint, must be proven in the v1.0.0 run, not on a later patch; a repo variable set for one run is weaker than a rule with a unit test. BE: one rule in `release-plan.mjs`: while no release of the tag's major.minor is published (and not on an -rc), the proof also runs from the newest published release of an older version; the rehearsal still runs, and `update-proof` already runs after `publish`. Cost: one Windows job on the first release of each new minor. PO: accept, no repository setting is changed; v1.0.0 ships the v0.9.1 app with only the version, README and notes changed. SME: no content change, no veto. UX: README and release notes only.
+- **Decision**:
+  - `release-plan.mjs` gets the cross-minor proof rule; `release-plan.test.ts` covers v1.0.0 (proof from 0.9.1, drafts and pre-releases skipped), a failed v1.0.0 fixed forward by v1.0.1, v1.0.1 after a published v1.0.0, an -rc, and a newer release never used as the source. v0.7.0 now proves from 0.6.1 too.
+  - The release v1.0.0 is cut the v0.6.x way. README EN and IT: the web and installer links, SmartScreen steps, privacy with the site-data warning, sources and "not affiliated". Release notes EN and IT for v1.0.0. About and Help show the version from the build (`VITE_APP_VERSION` from the tag), so no string changes.
+  - The proof's start is 0.9.1, not 0.9.0. The static check that 1.0.0's `latest.json` verifies against the v0.9.0 pubkey is recorded in the final report.
+- **Acceptance**: Tester and PO, on a green v1.0.0 `release.yml` with `update-proof` green from 0.9.1, the stable installer link 200 and the live `@smoke` with the tag's specs. No gate or limit changed.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|

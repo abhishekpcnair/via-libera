@@ -5,6 +5,7 @@ name: Release
 # draft's installer, update-rehearsal (-rc tags, and every tag while no release of its minor is published, D-59)
 # rehearses an update, publish checks the assets and undrafts the Release, then Pages deploys. update-proof (the first
 # tag after the first published release of a minor, D-59) updates that published release in place.
+# D-87: on a new minor's first release update-proof also runs, from the newest published release of an older minor.
 # A failed Windows job leaves the draft: releases/latest stays on the version before and Pages does not deploy.
 # The Windows runner runs on tags only (no workflow_dispatch Windows job, D-26).
 on:

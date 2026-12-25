@@ -48,10 +48,22 @@ describe('release plan (D-26, D-54, D-59)', () => {
     expect(run('v0.6.2', rs, { proofAgain: true })).toMatchObject({ proof: true, proof_from: '0.6.1' });
   });
 
-  it('a new minor starts over: v0.7.0 rehearses, v0.7.1 proves from 0.7.0', () => {
+  it('a new minor starts over: v0.7.0 rehearses and proves from 0.6.1 (D-87), v0.7.1 proves from 0.7.0', () => {
     const rs = [pub('v0.6.1'), pub('v0.6.0')];
-    expect(run('v0.7.0', rs)).toMatchObject({ rehearsal: true, rehearsal_to: '0.7.1', proof: false });
+    expect(run('v0.7.0', rs)).toMatchObject({ rehearsal: true, rehearsal_to: '0.7.1', proof: true, proof_from: '0.6.1' });
     expect(run('v0.7.1', [pub('v0.7.0'), ...rs])).toMatchObject({ rehearsal: false, proof: true, proof_from: '0.7.0' });
+  });
+
+  it('D-87: v1.0.0 rehearses and proves from the newest published 0.9, skipping drafts and pre-releases', () => {
+    const rs = [pub('v0.9.1'), draft('v0.9.0'), pub('v0.6.3'), pub('v0.6.2'), pre('v0.6.0-rc.9')];
+    expect(run('v1.0.0', rs)).toMatchObject({ windows: true, rehearsal: true, rehearsal_to: '1.0.1', proof: true, proof_from: '0.9.1' });
+    // a failed v1.0.0 (left a draft): v1.0.1 proves from 0.9.1 again
+    expect(run('v1.0.1', [draft('v1.0.0'), ...rs])).toMatchObject({ rehearsal: true, proof: true, proof_from: '0.9.1' });
+    // once v1.0.0 is out, v1.0.1 proves from it, as within a minor
+    expect(run('v1.0.1', [pub('v1.0.0'), ...rs])).toMatchObject({ rehearsal: false, proof: true, proof_from: '1.0.0' });
+    // an -rc of the new major only rehearses; a newer published release is never a proof source
+    expect(run('v1.0.0-rc.1', rs)).toMatchObject({ rehearsal: true, proof: false });
+    expect(run('v0.9.2', [pub('v1.0.0')])).toMatchObject({ rehearsal: true, proof: false, proof_from: '' });
   });
 
   it('-rc tags always rehearse and never prove', () => {

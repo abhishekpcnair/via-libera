@@ -13,6 +13,9 @@
 //   exactly one published release of the minor exists and it is not this tag. A failed proof tag is fixed forward and
 //   the next patch proves again while no second release of the minor has been published; after that only with the
 //   repo variable VL_UPDATE_PROOF=true (D-54). The proof starts from that published release.
+// - proof across minors (D-87): on a Windows tag (not -rc) while no release of its major.minor is published, the proof
+//   also runs from the newest published release of an older version, so the first release of a new minor or major
+//   (v1.0.0 from 0.9.1) is proven to reach the learners who have the old one. The rehearsal still runs.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -46,11 +49,20 @@ export function plan(o) {
     .map((r) => r.tagName.replace(/^v/, ''))
     .filter((t) => /^\d+\.\d+\.\d+$/.test(t) && t !== v && t.startsWith(`${major}.${minor}.`))
     .sort(cmp);
+  const older = (o.releases ?? [])
+    .filter((r) => !r.isDraft && !r.isPrerelease)
+    .map((r) => r.tagName.replace(/^v/, ''))
+    .filter((t) => /^\d+\.\d+\.\d+$/.test(t) && cmp(t, core) < 0 && !t.startsWith(`${major}.${minor}.`))
+    .sort(cmp);
   const out = { version: v, pages, windows, rehearsal: false, rehearsal_to: '', proof: false, proof_from: '', note: '' };
   if (!windows) return out;
   if (rc || published.length === 0) {
     out.rehearsal = true;
     out.rehearsal_to = `${major}.${minor}.${Number(patch) + 1}${suffix}`;
+  }
+  if (!rc && published.length === 0 && older.length > 0) {
+    out.proof = true;
+    out.proof_from = older[older.length - 1];
   }
   if (!rc && published.length > 0) {
     const from = published[published.length - 1];
