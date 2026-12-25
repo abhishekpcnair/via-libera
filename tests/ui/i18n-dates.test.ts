@@ -38,8 +38,8 @@ describe('Italian dates with their article', () => {
 
   it('every goal, pace and restore string uses it', () => {
     const at = (day: number) => fmtDate(d(day), 'it');
-    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(11) })).toBe("Con 30 minuti al giorno non avrai il tempo di prepararti entro l'11 marzo.");
-    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(1) })).toBe('Con 30 minuti al giorno non avrai il tempo di prepararti entro il 1° marzo.');
+    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(11) })).toBe("Con 30 minuti al giorno probabilmente non avrai il tempo di prepararti entro l'11 marzo.");
+    expect(tIn('it', 'review.goal.behind', { minutes: 30, date: at(1) })).toBe('Con 30 minuti al giorno probabilmente non avrai il tempo di prepararti entro il 1° marzo.');
     expect(tIn('it', 'review.goal.tight', { minutes: 60, date: at(8) })).toMatch(/^Per l'8 marzo i tempi sono stretti\./);
     expect(tIn('it', 'review.goal.onTrack', { date: at(11) })).toBe("La tua data, l'11 marzo, sembra raggiungibile.");
     expect(tIn('it', 'review.goal.noDate', { lo: fmtDate(d(31, 12), 'it'), hi: at(11) })).toBe("Con questo ritmo l'esame sarà alla tua portata tra il 31 dicembre e l'11 marzo.");

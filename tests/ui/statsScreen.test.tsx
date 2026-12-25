@@ -45,7 +45,7 @@ const view = (over: Partial<StatsView> = {}): StatsView => ({
   medianMinutes: 20,
   weeks: Array.from({ length: 8 }, (_, k) => ({ start: `2027-02-${String(k + 1).padStart(2, '0')}`, answered: 100, right: 70 })),
   chapters: [chapter()],
-  mistakes: { open: 4, closed: 10, dueToday: 1, days: days(7).map((d) => d.day), dueNext7: [1, 1, 0, 0, 1, 0, 1], week: 3, openSeries: [] },
+  mistakes: { open: 4, closed: 10, dueToday: 1, planned: 1, days: days(7).map((d) => d.day), dueNext7: [1, 1, 0, 0, 1, 0, 1], week: 3, openSeries: [] },
   mocks: [{ id: 'm1', day: '2027-03-28', errors: 5, expected: 5 }],
   mocksPassed5: 0,
   mocksLast5: 1,
@@ -133,7 +133,7 @@ describe('Stats: the exam card', () => {
 describe('Stats: the other cards in their sparse states', () => {
   it('no study days in the last 28', async () => {
     await show(view({ days: days(28), studyDays28: 0, medianMinutes: 0 }));
-    expect(within(card('stats-practice')).getByText('No study days in the last 28 yet.')).toBeTruthy();
+    expect(within(card('stats-practice')).getByText('No day with 1 minute of study or more yet.')).toBeTruthy();
   });
 
   it('"Not sure yet" and "Too few answers yet" in the topic list and its table', async () => {
@@ -156,8 +156,30 @@ describe('Stats: the other cards in their sparse states', () => {
     expect(within(table).getByText('Too few answers yet')).toBeTruthy();
   });
 
+  it('the practice line counts days with 1 minute of study or more, from the first day (m-10)', async () => {
+    await show(view({ days: days(5, 30), studyDays28: 4, medianMinutes: 20 }));
+    expect(within(card('stats-practice')).getByText('Days with 1 minute of study or more: 4 of 5. About 20 minutes on those days.')).toBeTruthy();
+    expect(within(card('stats-practice')).getByTestId('chart-days').getAttribute('aria-label')).toBe('4 days with study out of 5, up to 30 answers in a day.');
+  });
+
+  it("Stats says what today's plan includes; the rest is optional (M-07)", async () => {
+    await show(view({ mistakes: { open: 74, closed: 0, dueToday: 74, planned: 12, days: days(7).map((d) => d.day), dueNext7: [74, 0, 0, 0, 0, 0, 0], week: 0, openSeries: [] } }));
+    expect(within(card('stats-mistakes')).getByTestId('plan-share').textContent).toBe("Today's plan includes 12 of them; the rest is optional extra review.");
+    cleanup();
+    await show(view());
+    expect(screen.queryByTestId('plan-share')).toBeNull();
+  });
+
+  it('the topics and guess tables have their own names, apart from the card headings (m-19)', async () => {
+    await show(view({ answers: 400 }));
+    expect(within(card('stats-topics')).getByRole('region', { name: 'Topics and rules, as a table' })).toBeTruthy();
+    expect(within(card('stats-guess')).getByRole('region', { name: "The app's guesses, as a table" })).toBeTruthy();
+    const names = [...document.querySelectorAll('[role="region"], section[aria-labelledby]')].map((e) => e.getAttribute('aria-label') ?? document.getElementById(e.getAttribute('aria-labelledby') ?? '')?.textContent);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('no open mistakes', async () => {
-    await show(view({ mistakes: { open: 0, closed: 0, dueToday: 0, days: days(7).map((d) => d.day), dueNext7: [0, 0, 0, 0, 0, 0, 0], week: 0, openSeries: [] } }));
+    await show(view({ mistakes: { open: 0, closed: 0, dueToday: 0, planned: 0, days: days(7).map((d) => d.day), dueNext7: [0, 0, 0, 0, 0, 0, 0], week: 0, openSeries: [] } }));
     const c = card('stats-mistakes');
     expect(within(c).getByText('No open mistakes.')).toBeTruthy();
     expect(within(c).queryByTestId('chart-due')).toBeNull();
@@ -269,7 +291,7 @@ describe('Stats in Italian', () => {
     expect(card('stats-exam').textContent).toMatch(/L'intervallo è mostrato dal/);
     expect(card('stats-exam').textContent).toMatch(/Calcolato alla prima apertura di oggi, come in Progressi\. Cambia domani\./);
     expect(card('stats-pass').textContent).toBe('Su 10 simulazioni oggi, ne supereresti 9 o più, e probabilmente almeno 7.');
-    expect(within(card('stats-practice')).getByText('Ancora nessun giorno di studio negli ultimi 28.')).toBeTruthy();
+    expect(within(card('stats-practice')).getByText('Ancora nessun giorno con almeno 1 minuto di studio.')).toBeTruthy();
     expect(within(card('stats-mocks')).getByText('La tua prima simulazione comparirà qui.')).toBeTruthy();
     expect(within(card('stats-guess')).getByText('Compare dopo circa 300 risposte tra esercizi e simulazioni. Finora ne hai 120.')).toBeTruthy();
     expect(within(card('stats-guess')).getByRole('progressbar', { name: 'Risposte finora, su 300' })).toBeTruthy();

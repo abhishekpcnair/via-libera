@@ -17,6 +17,7 @@ import shared from './Review.module.css';
 import { coachNext } from './Practice';
 import { ReviewSkeleton, ReviewTabs, useReviewData } from './reviewShared';
 import { showSession } from './Session';
+import { plannedReviews } from '../../app/statsView';
 
 /** Rows shown before "Show more" (lists over 200 rows are paged, TECH-DESIGN-FE 11). */
 export const MISTAKES_PAGE = 200;
@@ -42,6 +43,12 @@ function Thumb({ figure, describedBy, onEnlarge }: { figure: number; describedBy
       <img src={src} alt="" width={86} height={86} decoding="async" loading="lazy" onError={() => setSrc(src === srcs.fallback ? null : srcs.fallback)} />
     </button>
   );
+}
+
+/** M-07: "Today's plan includes N; the rest is optional extra review", on Mistakes and on Stats. */
+export function PlanShare({ planned }: { planned: number }) {
+  const { t } = useT();
+  return <p data-testid="plan-share">{planned > 0 ? t('review.mistakes.planIncludes', { count: planned }) : t('review.mistakes.planNone')}</p>;
 }
 
 function Row({ row, onEnlarge }: { row: MistakeRow & RowDetail; onEnlarge: (src: string) => void }) {
@@ -139,7 +146,14 @@ function List({ view }: { view: MistakesView }) {
             </ul>
             {g.all > TOPIC_ROWS && (
               <div>
-                <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={`${id}-rows`} onClick={() => flip(g.chapter)}>
+                <button
+                  type="button"
+                  className={styles.toggle}
+                  aria-expanded={open}
+                  aria-controls={`${id}-rows`}
+                  aria-describedby={id}
+                  onClick={() => flip(g.chapter)}
+                >
                   {open ? t('review.mistakes.fewer') : t('review.mistakes.all', { count: g.all })}
                 </button>
               </div>
@@ -161,7 +175,11 @@ function List({ view }: { view: MistakesView }) {
 
 export function Mistakes() {
   const { t } = useT();
-  const [load, retry] = useReviewData(() => api.getMistakes());
+  // the plan's own count of reviews comes with the list, so the two numbers never disagree (M-07)
+  const [load, retry] = useReviewData(async () => {
+    const [view, today] = await Promise.all([api.getMistakes(), Promise.resolve().then(() => api.getToday()).catch(() => null)]);
+    return { ...view, planned: today ? plannedReviews(today.steps) : null };
+  });
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -237,11 +255,14 @@ export function Mistakes() {
               details={startError}
             />
           ) : load.data.dueToday > 0 ? (
-            <div className={shared.actions}>
-              <Button variant="filled" onClick={() => void practise()} disabled={busy}>
-                {t('review.mistakes.practise', { count: load.data.dueToday })}
-              </Button>
-            </div>
+            <>
+              {load.data.planned !== null && load.data.dueToday > load.data.planned && <PlanShare planned={load.data.planned} />}
+              <div className={shared.actions}>
+                <Button variant="filled" onClick={() => void practise()} disabled={busy}>
+                  {t('review.mistakes.practise', { count: load.data.dueToday })}
+                </Button>
+              </div>
+            </>
           ) : (
             // nothing due: still one action (US-11), the open mistakes as plain practice
             <>

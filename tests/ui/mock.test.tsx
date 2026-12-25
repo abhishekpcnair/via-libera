@@ -34,7 +34,8 @@ vi.mock('../../src/app/api', () => ({
 
 import { setLang } from '../../src/i18n/t';
 import { Debrief } from '../../src/ui/screens/Debrief';
-import { Mock, TIME_UP_KEY } from '../../src/ui/screens/Mock';
+import { debriefLines } from '../../src/ui/screens/Debrief';
+import { FROM_PLAN_KEY, Mock, TIME_UP_KEY } from '../../src/ui/screens/Mock';
 
 beforeAll(() => {
   // jsdom has no modal dialogs: a minimal stand-in that toggles `open` and fires "close"
@@ -106,6 +107,22 @@ describe('Mock: confirm', () => {
     expect(await screen.findByTestId('mock-early')).toBeTruthy();
   });
 
+  it("a mock that is today's plan step has no early line, even before All topics (M-02)", async () => {
+    h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'now', progress: 0.2, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 1 });
+    h.api.getToday.mockResolvedValue({ day: '2026-12-20', steps: [{ id: 'b3', kind: 'mock', state: 'next' }], minutesLeft: 20, done: false, checkAnswered: 0 });
+    render(<Mock />);
+    await waitFor(() => expect(h.api.getToday).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByTestId('mock-early')).toBeNull();
+  });
+
+  it('says "English meanings show after you hand in" in English only (M-05)', () => {
+    setLang('it');
+    render(<Mock />);
+    expect(screen.getByRole('button', { name: 'Inizia la simulazione' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/in inglese compare dopo la consegna|English meanings/i);
+  });
+
   it('has no early line once All topics is reached', async () => {
     h.api.getProgress.mockResolvedValueOnce({ stops: [{ id: 'M2', state: 'done', progress: 1, checks: [] }], repeated: [], topics: [], mocks: [], studyDays: 9 });
     render(<Mock />);
@@ -119,6 +136,8 @@ describe('Mock: confirm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start the mock' }));
     await screen.findByText('Statement 1 of 30');
     expect(h.api.startSession).toHaveBeenCalledWith({ kind: 'mock' });
+    // statement 1 takes focus as every later one does, so V and F work at once (M-10)
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Frase numero 1'));
     expect(screen.getByText('Frase numero 1').getAttribute('lang')).toBe('it');
     expect(screen.getByText(/^Time left: (20:00|19:59)$/)).toBeTruthy();
     const d = dots();
@@ -226,6 +245,8 @@ describe('Mock: running', () => {
     // the hand-in sheet shows no answer data: no right or wrong, no changed answers (D-34, D-55)
     expect(within(dlg).queryByText(/You changed|right answer wrong/)).toBeNull();
     expect(within(dlg).getByText('29 not answered. They count as errors.')).toBeTruthy();
+    // the sheet has its context: answered count and time left (m-17)
+    expect(within(dlg).getByTestId('mock-handin-status').textContent).toMatch(/^1 of 30 answered · (20:00|19:59) left$/);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Go back' }));
     expect(h.api.finishSession).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
@@ -240,6 +261,7 @@ describe('Mock: running', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hand in' }));
     const dlg = screen.getByRole('dialog', { name: 'Hand in the mock?' });
     expect(within(dlg).queryByText(/not answered/)).toBeNull();
+    expect(within(dlg).getByTestId('mock-handin-status').textContent).toMatch(/^All 30 answered · (20:00|19:59) left$/);
   });
 
   it('leaves the mock after one confirmation', async () => {
@@ -336,7 +358,8 @@ describe('Debrief', () => {
     );
     render(<Debrief />);
     const rules = await screen.findByTestId('debrief-rules');
-    expect(rules.textContent).toBe('The rules you got wrong most: Incrocio con semaforo (2 errors); Right of way (Precedenza e incroci).');
+    // m-09: only the rules with 2 errors or more
+    expect(rules.textContent).toBe('The rule you got wrong more than once: Incrocio con semaforo (2 errors).');
     expect(within(rules).getByText('Incrocio con semaforo').getAttribute('lang')).toBe('it');
     expect(screen.getAllByText('Rule:').length).toBe(1);
     expect(screen.getByText('Topic: Right of way (Precedenza e incroci)')).toBeTruthy();
@@ -423,8 +446,47 @@ describe('Debrief', () => {
     expect(await screen.findByTestId('debrief-spread')).toBeTruthy();
     expect(screen.queryByText(/^Most of your errors were in/)).toBeNull();
     const early = await screen.findByTestId('debrief-early');
-    expect(within(early).getByRole('link', { name: 'See the plan' }).getAttribute('href')).toBe('#/today');
+    expect(early.textContent).toContain('It is early for mocks: follow the plan on Today.');
+    // a text Button, not a link (m-09)
+    fireEvent.click(within(early).getByRole('button', { name: 'See the plan' }));
+    expect(location.hash).toBe('#/today');
     h.api.getProgress.mockResolvedValue({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 });
+  });
+
+  it('the first mock the plan offered is the baseline: no "early" line (M-02)', async () => {
+    sessionStorage.setItem(FROM_PLAN_KEY, 'mock-1');
+    h.api.getProgress.mockResolvedValue({ stops: [{ id: 'M2', state: 'now', progress: 0.3, checks: [] }], repeated: [], topics: [], mocks: [{ id: 'mock-1', day: '2026-12-20', errors: 12 }], studyDays: 2 });
+    h.getMockDebrief.mockResolvedValue(debrief({ errors: 12, passed: false }));
+    render(<Debrief />);
+    expect((await screen.findByTestId('debrief-baseline')).textContent).toBe('This first mock is your starting point. Keep following Today.');
+    expect(screen.queryByTestId('debrief-early')).toBeNull();
+    expect(document.body.textContent).not.toContain('It is early for mocks');
+    cleanup();
+    // a later plan mock that fails early: the reassurance stays, "it is early for mocks" goes
+    h.api.getProgress.mockResolvedValue({
+      stops: [{ id: 'M2', state: 'now', progress: 0.3, checks: [] }], repeated: [], topics: [],
+      mocks: [{ id: 'mock-0', day: '2026-12-18', errors: 14 }, { id: 'mock-1', day: '2026-12-20', errors: 12 }], studyDays: 4,
+    });
+    render(<Debrief />);
+    const early = await screen.findByTestId('debrief-early');
+    expect(early.textContent).toContain('Many errors are normal at the start');
+    expect(early.textContent).not.toContain('It is early for mocks');
+    expect(screen.queryByTestId('debrief-baseline')).toBeNull();
+    h.api.getProgress.mockResolvedValue({ stops: [], repeated: [], topics: [], mocks: [], studyDays: 0 });
+  });
+
+  it('m-09: a topic only with more than half of the errors, rules only with 2 errors or more', () => {
+    const w = (n: number) => Array.from({ length: n }, (_, i) => ({ item: stmt(i), choice: 'F' as const, answerTrue: true, why: null, topic: 'T' }));
+    const rule = (errors: number, key = `k${errors}`) => ({ key, name: 'R', chapter: 0, topic: 'T', errors });
+    // 2 of 6 in one topic: not "most of your errors", the spread line
+    expect(debriefLines({ wrong: w(6), weakest: { chapter: 0, name: 'T', errors: 2 }, spread: false, weakRules: [] })).toEqual({ topic: null, spread: true, rules: [] });
+    // 4 of 6: named
+    expect(debriefLines({ wrong: w(6), weakest: { chapter: 0, name: 'T', errors: 4 }, spread: false, weakRules: [] }).topic).toBe('T');
+    // exactly half (3 of 6): not more than half
+    expect(debriefLines({ wrong: w(6), weakest: { chapter: 0, name: 'T', errors: 3 }, spread: false, weakRules: [] }).topic).toBeNull();
+    // every rule with 1 error: no rules line
+    expect(debriefLines({ wrong: w(3), weakest: null, spread: true, weakRules: [rule(1, 'a'), rule(1, 'b'), rule(1, 'c')] }).rules).toEqual([]);
+    expect(debriefLines({ wrong: w(3), weakest: null, spread: true, weakRules: [rule(2), rule(1)] }).rules.map((r) => r.errors)).toEqual([2]);
   });
 
   it('shows the spread line for the facade shape: no topic named, spread set (U-05, weakestOf)', async () => {

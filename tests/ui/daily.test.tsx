@@ -9,6 +9,7 @@ import { Debrief } from '../../src/ui/screens/Debrief';
 import { FirstRunHint, resetHintsForTest } from '../../src/ui/screens/FirstRunHints';
 import { Session } from '../../src/ui/screens/Session';
 import { Today } from '../../src/ui/screens/Today';
+import { clearGoalMove } from '../../src/ui/screens/GoalCard';
 import { clearRestored, noteRestored } from '../../src/ui/screens/restoredNote';
 import { LiveRegion } from '../../src/ui/shared/LiveRegion';
 
@@ -184,6 +185,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearGoalMove();
   vi.useRealTimers();
 });
 
@@ -308,7 +310,7 @@ describe('Today', () => {
       </>,
     );
     await flush();
-    expect(screen.getByText('This is your next step. Do the steps in order.')).toBeTruthy();
+    expect(screen.getByText('This is your next step. Do the steps in order. In practice, word meanings show after you answer.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
@@ -347,7 +349,7 @@ describe('Today', () => {
     m.getToday.mockResolvedValue(todayView([step({})]));
     render(<Today />);
     await flush();
-    expect(screen.queryByText('This is your next step. Do the steps in order.')).toBeNull();
+    expect(screen.queryByText('This is your next step. Do the steps in order. In practice, word meanings show after you answer.')).toBeNull();
     expect(screen.getByText('This says why the coach chose it.')).toBeTruthy();
   });
 
@@ -491,14 +493,11 @@ describe('Today', () => {
     render(<Today />);
     await flush();
     const card = screen.getByRole('complementary', { name: 'Notice' });
-    expect(within(card).getByText(/^At 30 minutes a day you will not be ready by .*12/)).toBeTruthy();
+    expect(within(card).getByText(/^At 30 minutes a day you would likely not be ready by .*12/)).toBeTruthy();
     const study = within(card).getByRole('button', { name: 'Study 50 minutes a day' });
     fireEvent.click(study);
     await flush();
     expect(m.prefsSet).toHaveBeenCalledWith({ minutes: 50 });
-    fireEvent.click(within(card).getByRole('button', { name: /^Ask to move your exam to about/ }));
-    await flush();
-    expect(m.prefsSet).toHaveBeenCalledWith({ examDate: '2027-04-02' });
     expect(within(card).getByText('Check with your driving school first: your exam application has a deadline and a limited number of attempts.')).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'Keep my plan' }));
     await flush();
@@ -507,6 +506,74 @@ describe('Today', () => {
     expect(screen.getByRole('button', { name: 'Start' }).className).toMatch(/filled/);
     expect(study.className).not.toMatch(/filled/);
   });
+
+  it('moving the date takes two steps, is announced, keeps focus in the card and can be undone (M-01)', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(
+      extras({ notice: 'goal', goal: goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: 50, moveTo: '2027-04-02' }) }),
+    );
+    render(
+      <>
+        <Today />
+        <LiveRegion />
+      </>,
+    );
+    await flush();
+    const card = screen.getByRole('complementary', { name: 'Notice' });
+    const move = within(card).getByRole('button', { name: /^Ask to move your exam to about/ });
+    fireEvent.click(move);
+    await flush();
+    // step 1 changes nothing: it asks
+    expect(m.prefsSet).not.toHaveBeenCalledWith({ examDate: '2027-04-02' });
+    expect(move.getAttribute('aria-expanded')).toBe('true');
+    const ask = within(card).getByRole('group', { name: 'Change the date here only after your driving school has moved your exam.' });
+    const confirm = within(ask).getByRole('button', { name: `I asked my driving school: set the date to ${fmtDate('2027-04-02', 'en')}` });
+    await waitFor(() => expect(document.activeElement).toBe(confirm));
+    // Cancel: nothing changes, focus back on the move button
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(move));
+    expect(within(card).queryByRole('group')).toBeNull();
+    // step 2: the date moves, it is announced, and the note with Undo has the focus
+    fireEvent.click(move);
+    await flush();
+    fireEvent.click(within(card).getByRole('button', { name: /^I asked my driving school/ }));
+    await flush();
+    expect(m.prefsSet).toHaveBeenCalledWith({ examDate: '2027-04-02' });
+    const note = await screen.findByTestId('notice-goal-moved');
+    const moved = within(note).getByText(`Your exam date is now ${fmtDate('2027-04-02', 'en')}.`);
+    await waitFor(() => expect(document.activeElement).toBe(moved));
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe(`Your exam date is now ${fmtDate('2027-04-02', 'en')}.`));
+    fireEvent.click(within(note).getByRole('button', { name: 'Undo' }));
+    await flush();
+    expect(m.prefsSet).toHaveBeenLastCalledWith({ examDate: '2027-03-12' });
+    await waitFor(() => expect(screen.getByTestId('live-region').textContent).toBe(`Your exam date is back to ${fmtDate('2027-03-12', 'en')}.`));
+    expect(screen.queryByTestId('notice-goal-moved')).toBeNull();
+  });
+
+  it('a first-guess goal is soft: "First estimate" and one line, no state word and no buttons (B-03)', async () => {
+    m.getToday.mockResolvedValue(todayView([step({})]));
+    m.getTodayExtras.mockResolvedValue(
+      extras({ notice: 'goal', goal: goal({ kind: 'behind', examDate: '2027-03-12', needMinutes: null, moveTo: '2027-10-02', firstGuess: true, reasonKey: 'studyDays' }) }),
+    );
+    render(<Today />);
+    await flush();
+    const card = screen.getByRole('complementary', { name: 'Notice' });
+    expect(card.textContent).toContain('First estimate');
+    expect(card.textContent).toContain('we do not suggest changing your date or minutes yet');
+    expect(card.querySelector('[data-goal-state]')).toBeNull();
+    expect(card.textContent).not.toMatch(/Even 120|Not reachable/);
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  for (const kind of ['tight', 'behind'] as const)
+    it(`"Even 120 minutes" only when not reachable, never when tight (${kind}, B-03)`, async () => {
+      m.getToday.mockResolvedValue(todayView([step({})]));
+      m.getTodayExtras.mockResolvedValue(extras({ notice: 'goal', goal: goal({ kind, examDate: '2027-03-12', needMinutes: null, moveTo: '2027-04-02' }) }));
+      render(<Today />);
+      await flush();
+      const card = screen.getByRole('complementary', { name: 'Notice' });
+      expect(/Even 120 minutes a day would not make this date safe/.test(card.textContent ?? '')).toBe(kind === 'behind');
+    });
 
   for (const lang of ['en', 'it'] as const)
     it(`tight date (${lang}): tight sentence and state, minutes option first, above the route (D-49, w4-r1 B1 B2)`, async () => {
@@ -522,11 +589,11 @@ describe('Today', () => {
       expect(
         within(card).getByText(
           lang === 'en'
-            ? `Your date, ${date}, is tight. At 60 minutes a day you may not be ready in time.`
-            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti non avere il tempo di prepararti.`,
+            ? `Your date, ${date}, is tight. At 60 minutes a day you could be ready in time, but it is not a safe date: a slower week would make you late.`
+            : `Per il ${date} i tempi sono stretti. Con 60 minuti al giorno potresti farcela, ma non è una data sicura: basta una settimana più lenta per arrivare in ritardo.`,
         ),
       ).toBeTruthy();
-      expect(card.textContent).not.toMatch(/will not be ready|non sarai pronto/);
+      expect(card.textContent).not.toMatch(/likely not be ready|probabilmente non/);
       expect(card.querySelector('[data-goal-state="tight"]')?.textContent).toBe(lang === 'en' ? 'Tight' : 'Tempi stretti');
       const opts = within(card).getAllByRole('button');
       expect(opts[0]?.textContent).toBe(lang === 'en' ? 'Study 65 minutes a day' : 'Studia 65 minuti al giorno');
@@ -619,7 +686,7 @@ describe('Today', () => {
     m.getTodayExtras.mockResolvedValue(extras({ notice: 'backup' }));
     render(<Today />);
     await flush();
-    expect(screen.getByText('This is your next step. Do the steps in order.')).toBeTruthy();
+    expect(screen.getByText('This is your next step. Do the steps in order. In practice, word meanings show after you answer.')).toBeTruthy();
     expect(screen.queryByTestId('notice-backup')).toBeNull();
   });
 
@@ -761,7 +828,7 @@ describe('Session (practice)', () => {
     await flush();
     const card = document.querySelector('[data-same-rule]') as HTMLElement;
     expect(card).toBeTruthy();
-    expect(within(card).getByText('Another statement on the same rule')).toBeTruthy();
+    expect(within(card).getByText('Another statement on the same topic')).toBeTruthy();
     expect(within(card).getByText('Con il giallo ci si deve fermare.').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('VERO').getAttribute('lang')).toBe('it');
     expect(within(card).getByText('On amber you must stop.').getAttribute('lang')).toBe('en');

@@ -2,12 +2,13 @@
 // No Skip button (D-38). A past date is refused inline. "Back" opens the language choice; what was entered is kept as a
 // draft on every change, so the link and the browser's Back both find it again (D-73).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, kvGet, kvSet } from '../../app/api';
+import { type TextSize, api, kvGet, kvSet } from '../../app/api';
 import { go } from '../../app/router';
 import { useT } from '../../i18n/t';
 import { Button } from '../shared/Button';
 import { DateField } from '../shared/DateField';
 import { Page } from '../shared/Page';
+import { ChoiceGroup, SIZE_OPTIONS } from './Settings';
 import styles from './Setup.module.css';
 
 export const SETUP_MINUTES = [15, 20, 30, 45, 60] as const;
@@ -62,6 +63,16 @@ export function Setup() {
     start.choice === 'pick' && start.picked && start.picked < tomorrow() ? 'past' : null,
   );
   const [saveError, setSaveError] = useState(false);
+  // m-14: larger text is offered here too, the same control as in Settings; it applies at once
+  const [textSize, setTextSize] = useState<TextSize>(() => api.prefs.get().textSize);
+  const pickSize = async (v: TextSize) => {
+    setTextSize(v);
+    try {
+      await api.prefs.set({ textSize: v });
+    } catch {
+      setSaveError(true);
+    }
+  };
   const [busy, setBusy] = useState(false);
   // "Pick a date" opens the date field but leaves focus on the radio: the arrow keys keep moving through the choices,
   // and Tab reaches the day, month and year lists, which follow the radio
@@ -161,6 +172,14 @@ export function Setup() {
             {SETUP_MINUTES.map((m) => radio('minutes', minutes === m, () => setMinutes(m), t('first-run.setup.minutesOption', { n: m }), `min-${m}`))}
           </div>
         </fieldset>
+
+        <ChoiceGroup
+          legend={t('first-run.setup.textSize')}
+          name="setup-size"
+          value={textSize}
+          options={SIZE_OPTIONS.map((o) => ({ value: o.value, label: t(o.label) }))}
+          onChange={pickSize}
+        />
 
         {saveError && (
           <p role="alert" className={styles.error}>

@@ -19,12 +19,16 @@ import {
   weekRows,
 } from '../model/stats';
 import { api, statsSource } from './api';
-import type { StatsChapter, StatsPlanRow, StatsView } from './statsView';
+import { type StatsChapter, type StatsPlanRow, type StatsView, plannedReviews } from './statsView';
 
 export type * from './statsView';
 
 /** Check answers before the page shows anything but its one card (as the Result, D-04). */
 export const STATS_CHECK_MIN = 25;
+/** M-09 (UX, D-82): a topic shows its estimate only from this many of the learner's own answers (outside the reviews).
+ *  Under it the estimate is mostly the prior, so the row says "Too few answers yet". The same 20 answers a topic
+ *  needs for the "All topics" stop. */
+export const TOPIC_OWN_MIN = 20;
 const REVIEW = new Set(['r', 's', 'k']);
 
 export async function getStats(): Promise<StatsView> {
@@ -44,7 +48,11 @@ export async function getStats(): Promise<StatsView> {
   const series = seriesRows(active, st.series, { day, mid: E.mid, lo: er.lo, hi: er.hi }, snaps, src.mocks);
 
   // (S3) practice
-  const days56 = dayRows(src.events as never, lastDays(day, 56, addDay), src.dayAt);
+  // m-10: the axes start at the first answer day, not weeks before it
+  let firstTs = Infinity;
+  for (const e of src.events) if (e.ts < firstTs) firstTs = e.ts;
+  const firstDay = Number.isFinite(firstTs) ? src.dayAt(firstTs) : day;
+  const days56 = dayRows(src.events as never, lastDays(day, 56, addDay), src.dayAt).filter((d) => d.day >= firstDay);
   const days28 = days56.slice(-28);
   const study = days28.filter((d) => (st.days[d.day]?.ms ?? 0) >= STUDY_DAY_MS);
   const weeks = weekRows(days56, 8);
@@ -76,14 +84,16 @@ export async function getStats(): Promise<StatsView> {
       const rr = of10(k.p, k.lo, k.hi);
       return { key, name: src.ruleName(key).name, answers: n, of10: rr, sure: howSure(rr, n), wrong: 1 - k.p };
     });
-    const judged = rules.filter((x) => x.answers >= FEW_ANSWERS).sort((a, b) => b.wrong - a.wrong || b.answers - a.answers);
+    const own = answers >= TOPIC_OWN_MIN;
+    // a topic with too few own answers shows no estimate, and nor do its rules (M-09)
+    const judged = rules.filter((x) => own && x.answers >= FEW_ANSWERS).sort((a, b) => b.wrong - a.wrong || b.answers - a.answers);
     return {
       chapter: c,
       name: src.topicName(c),
       weight: Math.round(eb.quota[c] ?? 0),
       answers,
       of10: r,
-      sure: howSure(r, answers),
+      sure: own ? howSure(r, answers) : ('few' as const),
       rules: judged.map(({ wrong: _w, ...x }) => x),
       fewRules: rules.length - judged.length,
       cost: (eb.quota[c] ?? 0) * pw,
@@ -145,6 +155,7 @@ export async function getStats(): Promise<StatsView> {
       open: rows.length,
       closed: mistakes.learned,
       dueToday: mistakes.dueToday,
+      planned: plannedReviews(today.steps),
       days: next,
       dueNext7,
       week: dueNext7.slice(1).reduce((a, b) => a + b, 0),

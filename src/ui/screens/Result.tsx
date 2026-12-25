@@ -129,6 +129,10 @@ export function Result() {
     r.goal.kind === 'noDate' && r.earliest !== false && r.goal.from !== r.goal.to
       ? t('first-run.result.goalNoDateEarliest', { from: unbroken(fmtDate(r.goal.from)) })
       : null;
+  const guess = r.studyDays < RESULT_GUESS_DAYS;
+  // B-03 (D-82): on a first guess a tight or not-reachable date gets no verdict and no options, only the soft line, so
+  // the goal never contradicts the hours just above it
+  const softDate = guess && (r.goal.kind === 'tight' || r.goal.kind === 'hard');
   const goal =
     r.goal.kind === 'noDate'
       ? t('first-run.result.goalNoDate', { minutes: r.minutes, to: unbroken(fmtDate(r.goal.to)) })
@@ -136,12 +140,14 @@ export function Result() {
         ? t('first-run.result.goalReachable')
         : r.goal.kind === 'past'
           ? t('first-run.result.goalPast')
-          : // D-49: tight gets its own sentence, not reachable the plan sentence; both say it is checked again (D-51)
+          : softDate
+            ? t('first-run.result.goalFirstGuess', { date: unbroken(fmtDate(r.goal.date)) })
+            : // D-49: tight gets its own sentence, not reachable the plan sentence; both say it is checked again (D-51)
             `${t(r.goal.kind === 'tight' ? 'review.goal.tight' : 'review.goal.behind', { minutes: r.minutes, date: unbroken(fmtDate(r.goal.date)) })} ${t('first-run.result.checkAgain')}`;
-  const goalState: GoalStateKind | null =
-    r.goal.kind === 'reachable' ? 'onTrack' : r.goal.kind === 'tight' ? 'tight' : r.goal.kind === 'hard' ? 'behind' : null;
+  const goalState: GoalStateKind | null = softDate
+    ? null
+    : r.goal.kind === 'reachable' ? 'onTrack' : r.goal.kind === 'tight' ? 'tight' : r.goal.kind === 'hard' ? 'behind' : null;
 
-  const guess = r.studyDays < RESULT_GUESS_DAYS;
   const score = readCheckScore();
 
   return (
@@ -202,7 +208,7 @@ export function Result() {
           {earliest && <p className={styles.muted}>{earliest}</p>}
           <GoalReasonLine reason={r.reasonKey} />
           {/* tight or not reachable: no card here (UI-SPEC 5.4), but one text link to the options on Progress (D-51) */}
-          {(r.goal.kind === 'tight' || r.goal.kind === 'hard') && (
+          {(r.goal.kind === 'tight' || r.goal.kind === 'hard') && !softDate && (
             <p>
               <a href={`#${GOAL_PATH}`} className={styles.options}>
                 {t('first-run.result.options')}

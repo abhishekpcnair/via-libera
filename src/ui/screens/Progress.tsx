@@ -13,7 +13,7 @@ import { ErrorCard } from '../shared/ErrorCard';
 import { CrossIcon, TickIcon } from '../shared/Icons';
 import { GoalReasonLine, GoalState, type GoalStateKind } from '../shared/GoalState';
 import { Page } from '../shared/Page';
-import { dateSentence, GoalCard } from './GoalCard';
+import { dateSentence, GoalCard, GoalMovedNote, useGoalMove } from './GoalCard';
 import styles from './Progress.module.css';
 import shared from './Review.module.css';
 import { ReviewSkeleton, useReviewData } from './reviewShared';
@@ -74,7 +74,10 @@ const CHECKS: Record<MileCheck['key'], Key> = {
 function StopChecks({ stop, name, repeated }: { stop: ProgressView['stops'][number]; name: string; repeated: RuleName[] }) {
   const { t } = useT();
   const pct = Math.round(stop.progress * 100);
-  const line = (c: MileCheck) => t(CHECKS[c.key], { have: c.have, need: c.need });
+  // the trap-word condition reads as progress towards a share right, not as an allowance of errors (m-11): the
+  // facade gives errors in 100 and the most allowed, the line says right in 100 and the least wanted
+  const line = (c: MileCheck) =>
+    c.key === 'trapRate' ? t(CHECKS[c.key], { have: 100 - c.have, need: 100 - c.need }) : t(CHECKS[c.key], { have: c.have, need: c.need });
   return (
     <div className={styles.checks} data-testid="stop-checks">
       <div
@@ -97,6 +100,8 @@ function StopChecks({ stop, name, repeated }: { stop: ProgressView['stops'][numb
               <span>
                 {line(c)}
                 <span className="sr-only">{` (${c.ok ? t('review.check.ok') : t('review.check.todo')})`}</span>
+                {/* its goal follows the learner's own errors on other statements, so say once that it moves (m-11) */}
+                {c.key === 'trapRate' && <span data-testid="trap-rate-note">{` ${t('review.check.trapRateNote')}`}</span>}
               </span>
             </li>
           ))}
@@ -189,6 +194,7 @@ function lastMockFailed(mocks: ProgressView['mocks']): boolean {
 function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean }) {
   const { t, fmtDate } = useT();
   const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useGoalMove();
   const atGoal = useRoute().path === GOAL_PATH;
   useEffect(() => {
     if (!atGoal || !heading.current) return;
@@ -235,7 +241,10 @@ function GoalBlock({ goal, mockFailed }: { goal: GoalStatus; mockFailed: boolean
       <h2 id="progress-goal" ref={heading} tabIndex={-1}>
         {t('review.goal.title')}
       </h2>
-      {goal.kind === 'past' ? (
+      {moved ? (
+        // a date just moved from the card: the note with Undo in the card's place (M-01)
+        <GoalMovedNote move={moved} />
+      ) : goal.kind === 'past' ? (
         <Card tone="check" as="div" className={styles.warning}>
           <p className={styles.goalLine}>{line}</p>
           {pace}
