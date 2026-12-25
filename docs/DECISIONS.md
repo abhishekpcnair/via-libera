@@ -1116,6 +1116,21 @@ Where a decision changes `PLAN.md`, the change is also listed in PLAN's last sec
   - No change to `LIMITS`, the gates or the engine.
 - **Acceptance**: Tester (renumber map, the merged Check tests), UX (the intro with the bar and the Back link). Provisional until both accept.
 
+### D-80 v0.9 RC triage: three blockers, four packages, a new held-out base, numbers reserved
+- **Issue**: the v0.9 RC round on 0aa7cda (three personas, as the owner cut the round from six; full e2e; calibration re-check; SME content re-audit; accessibility; and the private real-history replay) found three blockers and about twenty majors. The reports also disagreed on some severities and fixes. Every held-out base already run was spent, and 13,000,000 was named outside a DECISIONS entry.
+- **Views**: persona 2 rated the early goal advice a blocker, and personas 1 and 3 a major. Persona 3 asked whether the plan should offer a full mock on day 2 at all. BE proposed the DEF-07 margin on `hours.hi`, while UX and the SME objected that this widens every early range shown and makes the clash with Result worse. BE objected to changing what counts as a due mistake during the RC. The SME asked for Italian definitions of technical terms.
+- **Decision**:
+  - **Blockers**: B-01 DEF-07, B-02 the same-rule card push under load, and B-03 the early goal advice (move the exam about 7 months, "even 120 minutes"). The PO and the Tester keep B-03 as a blocker, because it points to a real-world action on a booked exam.
+  - **DEF-07 margin**: `EARLY = { days: 20, m: 1.5 }` applies through a `margin(L, early)` helper in `planGoal` `fits()` and `minutesToAdd` only, not to the shown hours range. The replay gives the same gate result. No `moveTo` and no minutes advice while the curve is a first guess, and `moveTo` is capped at the theory-exam window (the SME confirms its length in D-81).
+  - **First mock**: the plan keeps offering the first full mock after the check, as a baseline. The early lines are hidden when the mock starts from a plan step. Persona 3's alternative (no mock on day 2) is not taken.
+  - **Held-out base**: 15,000,000 is the new judged base, run once with frozen code. The judged strict set is 1000, 5000, 3,000,000, 11,000,000 and 15,000,000, and every other spent base is rerun for the record. The calibration gates and the e2e runs never share the machine.
+  - **Replay findings**: V1, V2, V5, V6 and V7 go into the engine package with synthetic regression tests and the gates on every base. V3 and V4 are dropped on the evidence, and V8 and the replay's open model items are post-v1. No real-history number enters the repo.
+  - **Packages**: P-ENGINE (`w9/engine`), P-COPY (`w9/copy`), P-SESSION (`w9/session`) and P-CONTENT (`w9/content`), with disjoint files, as listed in `docs/test-reports/v0.9-rc-triage.md`. Shared docs are written by the integrator only. Each package drafts its entry in `docs/reviews/w9-<package>.md`.
+  - **Numbers reserved**: D-81 P-ENGINE, D-82 P-COPY, D-83 P-SESSION, D-84 P-CONTENT.
+  - **Deferred** with reasons in the triage report: goal hysteresis, the due-mistakes model change, word taps before the answer, Italian definitions (the PLAN simple-Italian glossary), natural Italian rule names, and the other items listed there.
+- **Not changed**: `LIMITS`, the gates, `NOT_REACHABLE_K` and the booking rule. DEF-07 stays an open S1 until P-ENGINE passes the judged run (D-68).
+- **Acceptance**: Tester (blockers, held-out base process), SME (the B-03 severity, the first-mock baseline, the deferrals of content work), UX (the margin placement, the deferrals). Provisional until all three accept.
+
 ## Rejected or changed proposals
 | Proposal | By | Outcome |
 |---|---|---|
