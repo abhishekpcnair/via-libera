@@ -51,6 +51,8 @@ async function startInView(page: Page): Promise<void> {
   const helper = card.getByText(
     /(Check with your driving school first: your exam application has a deadline and a limited number of attempts\.|Prima chiedi all'autoscuola: la pratica per l'esame ha una scadenza e i tentativi sono limitati\.)$/,
   );
+  // D-81: a date with no later date inside the 6-month window has no move button, and so no helper (D-85)
+  if ((await move.count()) === 0) return;
   const m = (await move.boundingBox())!;
   const hb = (await helper.boundingBox())!;
   expect(hb.y).toBeGreaterThanOrEqual(m.y + m.height);
@@ -121,7 +123,10 @@ test.describe('goal card fit and options link @full', () => {
       noErrors();
     });
 
-  test('after 5 study days the full card: its options fit at 1024x640, and the move takes two steps with Undo (M-01)', async ({ page }) => {
+  // D-85: with P-ENGINE's 6-month window (D-81) this learner (always VERO, 15 minutes, a week away before the read) has
+  // no later date that fits inside the window, so the full card offers no move; the two-step move with Undo (M-01) is
+  // covered by the screen tests (daily.test.tsx, review.test.tsx)
+  test('after 5 study days the full card fits at 1024x640, with no move past the 6-month window (D-81, B-03)', async ({ page }) => {
     test.setTimeout(480_000);
     const noErrors = watchErrors(page);
     await page.setViewportSize({ width: 1024, height: 640 });
@@ -143,25 +148,10 @@ test.describe('goal card fit and options link @full', () => {
     const card = page.getByTestId('notice-goal');
     await expect(card.locator('[data-goal-state]')).toHaveText(NOT_ON_TRACK);
     await expect(card).not.toHaveAttribute('data-goal-soft', 'true');
+    await expect(card.getByRole('button', { name: /^Ask to move your exam to about / })).toHaveCount(0);
+    await expect(card.getByText(/^Even 120 minutes a day would not make this date safe/)).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Keep my plan' }).or(card.getByRole('button', { name: 'Keep my plan' }))).toBeVisible();
     await startInView(page);
-    // M-01: the first press only asks; Cancel gives the focus back
-    const move = card.getByRole('button', { name: /^Ask to move your exam to about / });
-    await move.click();
-    const ask = card.getByRole('group', { name: 'Change the date here only after your driving school has moved your exam.' });
-    await expect(ask).toBeVisible();
-    const confirm = ask.getByRole('button', { name: /^I asked my driving school: set the date to / });
-    await expect(confirm).toBeFocused();
-    await ask.getByRole('button', { name: 'Cancel' }).click();
-    await expect(move).toBeFocused();
-    // the second step moves it: announced, the note has the focus, Undo puts the date back
-    await move.click();
-    await confirm.click();
-    const note = page.getByTestId('notice-goal-moved');
-    await expect(note.getByText(/^Your exam date is now /)).toBeFocused();
-    await expect(page.getByTestId('live-region')).toHaveText(/^Your exam date is now /);
-    await note.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByTestId('live-region')).toHaveText(/^Your exam date is back to /);
-    await expect(page.getByTestId('notice-goal').locator('[data-goal-state]')).toHaveText(NOT_ON_TRACK);
     await toItalian(page);
     await startInView(page);
     noErrors();

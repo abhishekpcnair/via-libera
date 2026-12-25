@@ -303,12 +303,14 @@ test('larger text 1024x640: the "continues" cue expands the mock statement (M-03
   await page.getByRole('button', { name: 'Start the mock' }).click();
   await expect(page.getByText('Statement 1 of 30', { exact: true })).toBeVisible();
   const cue = page.getByRole('button', { name: /The statement continues/ });
-  // the longest statement of the bank in this place (figure or not, as drawn), so the box is needed
+  // the longest statement of the bank twice over in this place (figure or not, as drawn): the bank's longest fit
+  // at this size, so a text this long is needed for the box and its cue
   const fig = (await page.locator('main figure img').count()) > 0;
+  const long = (fig ? LONG.fig : LONG.plain)[0]!;
   await page.evaluate((t) => {
     document.querySelector<HTMLElement>('main p[lang=it]')!.textContent = t;
     window.dispatchEvent(new Event('resize'));
-  }, (fig ? LONG.fig : LONG.plain)[0]!);
+  }, `${long} ${long}`);
   await expect(cue).toBeVisible();
   const pinPos = () => page.getByRole('button', { name: 'Hand in' }).evaluate((b) => getComputedStyle(b.parentElement!.parentElement!).position);
   const before = await pinPos();
