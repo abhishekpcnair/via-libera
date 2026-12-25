@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { importBackup, previewBackup } from '../../src/store/backup';
-import { isLegacyDb, legacyToBackup } from '../../src/store/legacy';
+import { isLegacyDb, legacyToBackup, upgradeLegacyRows } from '../../src/store/legacy';
+import type { EventRow, SessionRow, TestRow } from '../../src/store/db';
 import { T0, freshStore } from './helpers';
 
 const DAY = 86_400_000;
@@ -66,7 +67,8 @@ describe('legacy db.json', () => {
     const env = legacyToBackup(sample());
     const data = env.data as Record<string, unknown[]>;
     expect(data.sessions!.map((s) => (s as { id: string }).id)).toEqual(['s1', 'rev-1', 'legacy-2026-03-03', 's2']);
-    expect(data.tests).toEqual([{ id: 't1', date: '2026-03-03', errors: 4, secs: 1100, order: 0 }]);
+    // t1 has no session with the app's own mock answers: an imported paper test, never a booking mock (V5)
+    expect(data.tests).toEqual([{ id: 't1', date: '2026-03-03', errors: 4, secs: 1100, order: 0, imported: true, fresh: false }]);
     expect(data.words).toEqual([
       { word: 'mai', n: 2, q: ['aaaa000001'], d: '2026-03-03', own: 'never' },
       { word: 'sempre', n: 1, q: ['aaaa000002'] },
@@ -77,6 +79,19 @@ describe('legacy db.json', () => {
     expect(text).not.toContain('data:image');
     expect(text).not.toContain('CH-1');
     expect(text).not.toContain('Practice'); // session titles are not copied
+  });
+
+  it("an app mock keeps fresh, missedSubs and timed and is dated by its first answer in the exam's timezone; paper answers become mode 'i'", () => {
+    const db = sample() as unknown as { tests: Record<string, unknown>; log: Record<string, { sessions: Record<string, unknown>; events: unknown[][] }> };
+    // first answer 2026-03-03 22:30 UTC = 23:30 in Rome; the device stored the next day (its own timezone)
+    const t = Date.UTC(2026, 2, 3, 22, 30);
+    db.tests.m1 = { id: 'm1', date: '2026-03-04', errors: 2, secs: 900, fresh: true, missedSubs: ['1:2'], timed: true };
+    db.log['d-2026-03-03']!.sessions.mk = { id: 'mk', start: t, mode: 'x', testId: 'm1' };
+    db.log['d-2026-03-03']!.events.push(['aaaa000005', 1, 4000, 0, 'x', t, 'mk'], ['aaaa000006', 0, 4000, 0, 'sd', t - DAY, 'paper-A1']);
+    const data = legacyToBackup(db).data as Record<string, { id: string; events: unknown[][] }[]>;
+    expect(data.tests!.find((x) => x.id === 'm1')).toEqual({ id: 'm1', date: '2026-03-03', errors: 2, secs: 900, fresh: true, missedSubs: ['1:2'], timed: true });
+    const paper = data.sessions!.find((x) => x.id === 'paper-A1');
+    expect(paper!.events.map((e) => e[4])).toEqual(['i']);
   });
 
   it('imports through the normal merge path, and twice changes nothing', async () => {
@@ -109,5 +124,36 @@ describe('legacy db.json', () => {
     expect(sum.legacy).toBe(true);
     expect(sum.problems).toEqual([]);
     expect(sum.answers).toBeGreaterThan(0);
+  });
+});
+
+describe('read-time upgrade of rows from an older restore (M-20, V1, V5)', () => {
+  const ev = (sid: string, mode: string, seq = 0): EventRow => ({ sid, seq, qid: 'aaaa000001', ok: 1, ms: 0, changed: 0, mode, ts: T0 + seq });
+  it("paper answers in mode 'sd' read as 'i'; a test with no app mock answers reads as imported, not fresh", () => {
+    const sessions: SessionRow[] = [
+      { id: 'mock-here', day: '2026-03-05', start: T0, activeMs: 0, n: 1 },
+      { id: 'legacy-mk', day: '2026-03-04', start: T0, activeMs: 0, n: 1, testId: 'old-app-mock' },
+      { id: 'paper-A1', day: '2026-03-01', start: T0, activeMs: 0, n: 1, testId: 'A1' },
+    ];
+    const events = [ev('mock-here', 'x'), ev('legacy-mk', 'x', 1), ev('paper-A1', 'sd', 2), ev('p1', 'p', 3)];
+    const tests: TestRow[] = [
+      { id: 'mock-here', date: '2026-03-05', errors: 2, fresh: true },
+      { id: 'old-app-mock', date: '2026-03-04', errors: 3 },
+      { id: 'A1', date: '2026-03-01', errors: 4, order: 0 },
+      { id: 'B2', date: '2026-02-20', errors: 6 },
+      { id: 'C3', date: '2026-02-21', errors: 1, imported: true, fresh: false },
+    ];
+    const out = upgradeLegacyRows(tests, sessions, events);
+    expect(events.map((e) => e.mode)).toEqual(['x', 'x', 'i', 'p']);
+    expect(out.map((t) => [t.id, t.imported ?? null, t.fresh ?? null])).toEqual([
+      ['mock-here', null, true],
+      ['old-app-mock', null, null],
+      ['A1', true, false],
+      ['B2', true, false],
+      ['C3', true, false],
+    ]);
+    // the rows given are not changed, and a second pass changes nothing
+    expect(tests[2]!.imported).toBeUndefined();
+    expect(upgradeLegacyRows(out, sessions, events)).toEqual(out);
   });
 });

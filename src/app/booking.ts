@@ -37,7 +37,8 @@ export function appBookingMocks(tests: TestRow[], sessions: SessionRow[], dayAt:
         // ruling #9: a row without `fresh` (before v0.6.0) counts as fresh; missedSubs feed the repeated-rule advice
         ...(typeof t.fresh === 'boolean' ? { fresh: t.fresh } : {}),
         ...(Array.isArray(t.missedSubs) ? { missedSubs: t.missedSubs as string[] } : {}),
-        abandoned: !!s?.abandoned,
+        // a paper sheet imported from the old app (legacy.ts) is history, not a mock taken here: never a booking mock (V5)
+        abandoned: !!s?.abandoned || t.imported === true,
       };
     }),
   );

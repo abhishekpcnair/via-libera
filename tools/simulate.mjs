@@ -243,11 +243,14 @@ if (process.env.SIM_WORKER === '1') {
     const outs = await runPool(jobs, Object.keys(OPTS).length ? { ...E.DEFAULT_OPTS, ...OPTS } : undefined);
     const rows = outs.filter((o) => o.row).map((o) => o.row);
     const report = S.summarize(rows, { goal: outs.flatMap((o) => o.goal || []), book: outs.filter((o) => o.job.kind === 'book').map((o) => o.book), bookBy: outs.filter((o) => o.job.kind === 'book').map((o) => o.bookBy) });
+    const imp = outs.filter((o) => o.imp).map((o) => o.imp);
+    if (imp.length) report.imported = S.summarizeImport(imp);
     // timed here, after the learners are done, so nothing else competes for the cores
     await new Promise((res) => setTimeout(res, 2000));
     const eng = world().engine;
     report.stressMs = S.stressTimings(eng, S.stressHistory(eng));
-    const table = S.formatReport(report);
+    // a full run (--n 50) or any --strict run is a gate result; a smaller run without --strict is marked reduced (m-02)
+    const table = S.formatReport(report, { reduced: !STRICT && N < S.FULL_RUN_N });
     console.log(table);
     const failed = table.split('\n').filter((l) => /\| FAIL \|$/.test(l));
     if (OUT_DIR) {

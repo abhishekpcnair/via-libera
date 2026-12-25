@@ -60,6 +60,7 @@ import {
 import { type Lang, getLang, isLang, setLang } from '../i18n/t';
 import { APP_VERSION, isWindowsApp } from '../platform/windows';
 import { appBookingMocks, mockFacts } from './booking';
+import { upgradeLegacyRows } from '../store/legacy';
 export { BOOK_RULE_TEXT, type BookRuleText } from './booking';
 import { currentRoute } from './router';
 import { dayOneBlocks } from './dayOne';
@@ -378,6 +379,9 @@ interface Pack {
   gloss: Record<string, string>;
   notes: Notes | null;
   traps: Traps | null;
+  /** M-08: rule display names per `chapter:sub` key (content/lang/{lang}/rules.json, P-CONTENT); null for a key whose
+   *  bank name is only a figure number, so the topic is used. Missing file or key: the bank's name. */
+  rules: Record<string, string | null> | null;
 }
 
 interface StoredBlock {
@@ -514,14 +518,15 @@ async function loadPack(lang: Lang): Promise<void> {
     if (contentFiles.size && !contentFiles.has(rel)) return null;
     return getJson<T>(`content/${rel}`).catch(() => null);
   };
-  const [why, meaning, gloss, notes, traps] = await Promise.all([
+  const [why, meaning, gloss, notes, traps, rules] = await Promise.all([
     get<Record<string, string>>('why'),
     get<Record<string, string>>('meaning'),
     get<Record<string, string>>('gloss'),
     get<Notes>('notes'),
     get<Traps>('traps'),
+    get<Record<string, string | null>>('rules'),
   ]);
-  if (why) packs[lang] = { why, meaning: meaning ?? {}, gloss: gloss ?? {}, notes, traps };
+  if (why) packs[lang] = { why, meaning: meaning ?? {}, gloss: gloss ?? {}, notes, traps, rules: rules && typeof rules === 'object' && !Array.isArray(rules) ? rules : null };
 }
 
 async function takeLock(): Promise<'ok' | 'elsewhere'> {
@@ -633,7 +638,9 @@ function handedInMocks(): { id: string; day: string; errors: number; secs?: numb
 }
 /** Mocks that count toward M4 and M5: handed in, and at most MOCKS_PER_DAY a day (ruling #10), oldest first. */
 function countedMocks(): { id: string; day: string; errors: number; secs?: number }[] {
-  return countedPerDay(handedInMocks());
+  // a paper test imported from the old app stays on the chart but never counts toward M4 and M5 (V5)
+  const imported = new Set(tests.filter((t) => t.imported === true).map((t) => t.id));
+  return countedPerDay(handedInMocks().filter((m) => !imported.has(m.id)));
 }
 
 const REVIEW_MODES = new Set(['r', 's', 'k']);
@@ -805,7 +812,10 @@ const qiOf = (qid: string): number => {
 /** A subtopic key ("chapter:subtopic") by name (ruling #8); the topic is the fallback. */
 function ruleName(key: string): RuleName {
   const [c = 0, sIx = -1] = key.split(':').map(Number);
-  const name = B?.chapters?.[c]?.subs?.[sIx];
+  // M-08: the display name of the interface language when its rules.json has the key (null there: the topic is used);
+  // otherwise the bank's name
+  const shown = pack()?.rules?.[key];
+  const name = shown === null ? null : typeof shown === 'string' && shown.trim() ? shown : B?.chapters?.[c]?.subs?.[sIx];
   return { key, name: typeof name === 'string' && name.trim() ? name : null, chapter: c, topic: topicName(c) };
 }
 
@@ -1350,6 +1360,8 @@ export const api: Api = {
     contentFiles = new Set((manifest.files ?? []).map((f) => f.path));
     figureFallback = new Set(Array.isArray(manifest.figures?.fallback) ? manifest.figures.fallback : []);
     [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
+    // rows from an older restore of an old-app history: paper answers and paper tests (V1, V5)
+    tests = upgradeLegacyRows(tests, sessions, events);
     prefs = readPrefs(prefsDoc);
     restoreLive(sessions, events);
     // a mock whose clock ran out while the app was closed is abandoned, not counted (D-34)
@@ -1690,10 +1702,20 @@ export const api: Api = {
       const keepPlan = localStarted ? localPlan : (filePlan ?? (localUsable ? localPlan : undefined));
       const report = await importBackup(s, text);
       [prefsDoc, events, sessions, tests] = await Promise.all([s.getPrefs(), s.getEventsSince(0), s.getSessions(), s.getTests()]);
+      tests = upgradeLegacyRows(tests, sessions, events);
       prefs = readPrefs(prefsDoc);
+      // M-11: the copy just restored is a copy the learner has; Today's "Save a copy" reminder starts again from today
+      await markBackupSaved().catch(() => undefined);
       // the merged answers give a new verdict now, not tomorrow (U-03 holds the goal within a day of one history)
       goalHoldMem = null;
       prefsDoc = await s.savePrefs({ goalHold: null });
+      // V6: a learner who restores a history of CHECK_N answers or more before starting the check does not need the
+      // 60-statement check (its slots were reserved in the plan but the step was never shown): the check is done.
+      // A copy saved during the check carries 'partial' and keeps it.
+      if (prefs.checkState === 'none' && events.length >= CHECK_N) {
+        prefsDoc = await s.savePrefs({ checkState: 'done' });
+        prefs = readPrefs(prefsDoc);
+      }
       live.clear();
       restoreLive(sessions, events);
       const c = clock();
@@ -1731,6 +1753,8 @@ export interface MockDebriefItem {
   why: string | null;
   /** The statement's topic in the interface language: the row's fallback when the bank has no rule name (ruling #8). */
   topic: string;
+  /** The English meaning: EN users only, as in practice (M-05); else null. */
+  meaning: string | null;
 }
 
 export interface MockDebriefView {
@@ -1794,7 +1818,7 @@ export async function getMockDebrief(id?: string): Promise<MockDebriefView | nul
     if (c) answered++;
     if (c && c !== 'N' && ok(qid, c)) return;
     const qi = qiOf(qid);
-    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null, topic: topicName(B.q[qi][0]) });
+    wrong.push({ item: stmt(qi), choice: c, answerTrue: B.q[qi][2] === 1, why: help?.why[qid] ?? null, topic: topicName(B.q[qi][0]), meaning: help?.meaning[qid] ?? null });
   });
   const log = Array.isArray((r as Live['row']).mockLog) ? ((r as Live['row']).mockLog as (MockMark | null)[]) : [];
   const changed = { n: 0, rightToWrong: 0 };
@@ -2310,7 +2334,7 @@ function goalVerdict(): GoalVerdict {
     } else {
       subs = subsNow(d.st);
       if (old && old.day < today && failedMockSince(old.day)) {
-        hours = { lo: Math.max(hours.lo, old.hours.lo), mid: Math.max(hours.mid, old.hours.mid), hi: Math.max(hours.hi, old.hours.hi), firstGuess: hours.firstGuess };
+        hours = { lo: Math.max(hours.lo, old.hours.lo), mid: Math.max(hours.mid, old.hours.mid), hi: Math.max(hours.hi, old.hours.hi), firstGuess: hours.firstGuess, early: hours.early };
         if (old.E.mid > E.mid) {
           E = copyE(old.E);
           if (old.subs && typeof old.subs === 'object') subs = old.subs;
@@ -2330,6 +2354,8 @@ function goalVerdict(): GoalVerdict {
   }
   // the day's snapshot is the E shown today, held or (before the check) live (D-72, D-78)
   if (prefs.checkState !== 'none') keepSnapshot(today, d.st, E, d.open);
+  // a goal held from before the early margin (D-80) has no `early`: the live curve's is used
+  if (typeof hours.early !== 'boolean') hours = { ...hours, early: live.hours.early === true };
   const status = planGoal({ today, examDate: prefs.examDate, minutes: prefs.minutes, effective: live.effective, paceLow: live.paceLow, hours });
   const active = Object.keys(d.st.days);
   return {
@@ -2443,7 +2469,7 @@ function reviewGoal(): GoalStatus & { gap: number } {
     reasonKey: st.reason ?? null,
     kind: st.state === 'tight' ? 'tight' : 'behind',
     needMinutes: st.addMinutes !== undefined ? st.effective + st.addMinutes : null,
-    moveTo: st.moveTo,
+    moveTo: st.moveTo ?? null,
     kept: !!kept && daysBetween(kept.day, today) < 7 && gap - kept.gap < 10,
     gap,
   };

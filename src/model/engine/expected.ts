@@ -1,7 +1,7 @@
 // Expected exam errors and pass chance (TECH-DESIGN-BE 4.4).
 // E = Σ_c quota_c · mean P(wrong) over ALL bank items of chapter c. The 30 draws follow the quota exactly
 // (DOUBLE chapters twice). At the exam the learner must answer, so P(correct) is floored at 0.5 here (D-06).
-import { DEFAULT_OPTS, guessOn, itemsByIndex, joinRecall, PRIOR, sampleTheta, type Ability, type EngineState, type ItemState } from './ability';
+import { DEFAULT_OPTS, guessOn, itemsByIndex, joinRecall, PRIOR, recallScale, sampleTheta, type Ability, type EngineState, type ItemState } from './ability';
 import { retrievability } from './fsrs';
 import type { EngineBank } from './priors';
 import { clampP, pFromKnow, quantile, sigmoid, sigmoidMean, type Clock, type Qid, type Rng } from './types';
@@ -36,7 +36,7 @@ export function chapterPWrong(eb: EngineBank, a: Ability, items: Map<Qid, ItemSt
       }
       const k = sigmoidMean(m, v);
       let p = gm ? pFromKnow(k) : clampP(k);
-      if (it && it.mem) p = joinRecall(p, it, clock.now, opts);
+      if (it && it.mem) p = joinRecall(p, it, clock.now, opts, a.rs);
       w += 1 - Math.max(GUESS_FLOOR, p);
     }
     sum[c] += w;
@@ -83,7 +83,7 @@ function fixedParts(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>):
     const it = st.items.get(eb.qid[i]!);
     f.base[i] = -eb.b0[i]! - (st.opts.itemDelta && it ? it.delta.mu : 0);
     f.trap[i] = st.opts.readSkill ? eb.trap[i]! : 0;
-    f.R[i] = it && it.mem && st.opts.recall !== 'none' ? retrievability(it.mem, clock) : -1;
+    f.R[i] = it && it.mem && st.opts.recall !== 'none' ? retrievability(it.mem, clock) * recallScale(st.a.rs, it, st.opts) : -1;
   }
   return f;
 }
@@ -104,11 +104,26 @@ function sampledPw(eb: EngineBank, s: Ability, st: EngineState, f: Fixed): numbe
   return sum.map((x, c) => x / Math.max(1, eb.byCh[c]!.length));
 }
 
+/** Uncertainty switches (V3 of the replay review). passAvg: pass chance averaged over the skill draws instead of read
+ *  at the posterior mean. Off (default): the shipped pass. Kept off: in the simulator it moved the mean pass chance
+ *  further above the truth and did not lower the Brier score against one mock. */
+export const EXPECTED_TUNE = { passAvg: false };
+
 export interface ERange {
   mid: number;
+  /** 10th and 90th percentile of E (the mean errors) over the skill draws: the band of the estimate, used by the
+   *  booking gate (E.hi) and the hours estimate */
   lo: number;
   hi: number;
+  /** P(3 errors or fewer in one exam): averaged over the skill draws (EXPECTED_TUNE.passAvg), else at the mean */
   pass: number;
+  /** pass chance at the posterior mean (the value before V3), for comparison */
+  passMid: number;
+  /** 10th and 90th percentile of the errors of ONE exam: the exam's own spread (Poisson-binomial over the 30 draws)
+   *  mixed over the skill draws (V4). Report only (simulator): the Result keeps the range at the mean, which already
+   *  covers one mock at about the nominal rate once imported history is in. */
+  plo: number;
+  phi: number;
   pw: number[];
   /** Stats (D-72): per chapter, the 10th and 90th percentile of P(wrong) over the same samples as lo and hi. */
   pwLo?: number[];
@@ -117,8 +132,19 @@ export interface ERange {
   passLo?: number;
   passHi?: number;
 }
+/** Smallest k with P(errors <= k) >= q in a distribution over 0..30. */
+function distQuantile(d: number[], q: number): number {
+  let c = 0;
+  for (let k = 0; k < d.length; k++) {
+    c += d[k]!;
+    if (c >= q - 1e-12) return k;
+  }
+  return d.length - 1;
+}
 /** E with its 10th–90th percentile over n sampled skills. Computed for Result, Today and Progress only. The per-chapter
- *  and pass-chance ranges (Stats, D-72) read the same draws: no extra sampling, and E, lo and hi are unchanged. */
+ *  and pass-chance ranges (Stats, D-72) read the same draws: no extra sampling, and E, lo and hi are unchanged. The
+ *  predictive range of one exam (plo, phi) and the averaged pass chance (V3, V4 of the replay) are simulator
+ *  diagnostics only: the shipped pass is read at the mean. */
 export function expected(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'now'>, rng: Rng, n = 200): ERange {
   const pw = chapterPWrong(eb, st.a, st.items, clock, st),
     mid = expectedErrors(pw, eb.quota),
@@ -126,18 +152,28 @@ export function expected(eb: EngineBank, st: EngineState, clock: Pick<Clock, 'no
   const es: number[] = [],
     ps: number[] = [],
     byCh: number[][] = Array.from({ length: eb.chapters }, () => []),
-    f = fixedParts(eb, st, clock);
+    f = fixedParts(eb, st, clock),
+    mixDist = new Array(eb.quota.reduce((a, b) => a + (b || 0), 0) + 1).fill(0);
   for (let k = 0; k < n; k++) {
-    const sp = sampledPw(eb, sampleTheta(st.a, eb, rng), st, f);
+    const sp = sampledPw(eb, sampleTheta(st.a, eb, rng), st, f),
+      d = errorDist(sp, eb.quota);
     es.push(expectedErrors(sp, eb.quota));
-    ps.push(passChance(sp, eb.quota));
+    let pk = 0;
+    for (let j = 0; j < d.length; j++) {
+      mixDist[j] += d[j]! / n;
+      if (j <= EXAM_MAX_ERRORS) pk += d[j]!;
+    }
+    ps.push(pk);
     sp.forEach((x, c) => byCh[c]!.push(x));
   }
   es.sort((a, b) => a - b);
   ps.sort((a, b) => a - b);
-  const q = (xs: number[], at: number, fallback: number) => (xs.length ? quantile(xs.sort((a, b) => a - b), at) : fallback);
+  const q = (xs: number[], at: number, fallback: number) => (xs.length ? quantile(xs.sort((a, b) => a - b), at) : fallback),
+    passAvg = mixDist.slice(0, EXAM_MAX_ERRORS + 1).reduce((a, b) => a + b, 0);
   return {
-    mid, lo: Math.min(mid, quantile(es, 0.1)), hi: Math.max(mid, quantile(es, 0.9)), pass, pw,
+    mid, lo: Math.min(mid, quantile(es, 0.1)), hi: Math.max(mid, quantile(es, 0.9)),
+    pass: EXPECTED_TUNE.passAvg ? passAvg : pass, passMid: pass,
+    plo: Math.min(Math.round(mid), distQuantile(mixDist, 0.1)), phi: Math.max(Math.round(mid), distQuantile(mixDist, 0.9)), pw,
     pwLo: pw.map((p, c) => Math.min(p, q(byCh[c]!, 0.1, p))),
     pwHi: pw.map((p, c) => Math.max(p, q(byCh[c]!, 0.9, p))),
     passLo: Math.min(pass, ps.length ? quantile(ps, 0.1) : pass),

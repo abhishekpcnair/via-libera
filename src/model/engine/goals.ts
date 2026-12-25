@@ -21,7 +21,16 @@ export interface Curve {
    *  hours range uses the slower of the two rates */
   n0Recent: number;
   firstGuess: boolean;
+  /** fewer than EARLY.days study days (also true for a first guess): the on-track test adds EARLY.m once the curve is
+   *  fitted (DEF-07, D-80) */
+  early: boolean;
 }
+/** DEF-07 early-read margin (D-80, D-81): from 5 study days (a fitted curve) and below EARLY.days study days, the
+ *  on-track test (planGoal's fits and minutesToAdd) reads the top of the hours range times EARLY.m. A forecast from
+ *  two or three weeks of answers cannot see a learner who slows down or starts skipping days: every date shown on
+ *  track but missed on held-out bases 3,000,000 and 11,000,000 was a day-14 read. The shown hours range (Result) and
+ *  the hours themselves do not change: the margin is on the test, as the far margin is (D-80, M-14). */
+export const EARLY = { days: 20, m: 1.5 };
 /** Study days used for the recent rate. */
 export const RECENT_DAYS = 5;
 export interface HoursRange {
@@ -29,13 +38,16 @@ export interface HoursRange {
   mid: number;
   hi: number;
   firstGuess: boolean;
+  /** a fitted curve below EARLY.days study days: planGoal adds the early margin (D-80). Missing on a goal held from an
+   *  older version: no early margin. */
+  early?: boolean;
 }
 export type GoalStatus =
   | { kind: 'noDate'; lo: string; hi: string; reason?: GoalReason }
   | { kind: 'onTrack'; date: string }
   /** Not on track (D-49): `state` says how far off. Both states carry the same options, worked out from the top of the
    *  hours range (D-09). Neither is ever shown or counted as on track. */
-  | { kind: 'unreachable'; state: GoalState; date: string; planned: number; effective: number; addMinutes?: number; moveTo: string; reason?: GoalReason }
+  | { kind: 'unreachable'; state: GoalState; date: string; planned: number; effective: number; addMinutes?: number; moveTo?: string; reason?: GoalReason }
   | { kind: 'past'; date: string };
 /** U-04 (D-68): the main reason a date is not on track, or a no-date window ends late, for a one-line explanation.
  *  studyDays: fewer than 5 study days, so the range is a first guess and wide; gaps: skipped days or uneven days
@@ -54,7 +66,7 @@ export function studyDays(days: Record<string, DayStat>): string[] {
 
 /** Fit N0 from [answers, E] points (one per study day). Default until 5 study days or a flat/rising series. */
 export function learningCurve(series: [number, number][], nStudyDays: number, floor = FLOOR_E): Curve {
-  if (nStudyDays < MIN_STUDY_DAYS) return { floor, n0: N0_DEFAULT, n0Recent: N0_DEFAULT, firstGuess: true };
+  if (nStudyDays < MIN_STUDY_DAYS) return { floor, n0: N0_DEFAULT, n0Recent: N0_DEFAULT, firstGuess: true, early: true };
   const pts = series.filter(([, e]) => e > floor + 0.05).map(([n, e]) => [n, Math.log(e - floor)] as [number, number]);
   const fit = (p: [number, number][]): number => {
     const slope = p.length >= 3 ? theilSenSlope(p) : null;
@@ -62,7 +74,7 @@ export function learningCurve(series: [number, number][], nStudyDays: number, fl
   };
   const all = pts.length >= 3 ? fit(pts) : N0_DEFAULT * 1.5,
     recent = pts.length >= 3 ? fit(pts.slice(-RECENT_DAYS)) : all;
-  return { floor, n0: all, n0Recent: Math.max(all, recent), firstGuess: false };
+  return { floor, n0: all, n0Recent: Math.max(all, recent), firstGuess: false, early: nStudyDays < EARLY.days };
 }
 
 /** The learner's learning-rate scale for the selection gain: >1 learns faster than the default. */
@@ -81,6 +93,7 @@ export function hoursNeeded(E: { mid: number; lo: number; hi: number }, curve: C
     mid: h(answersTo(E.mid, targetE, curve, curve.n0)),
     hi: h(answersTo(Math.max(E.hi, E.mid), targetE, curve, Math.max(curve.n0 * wHi, curve.n0Recent))),
     firstGuess: curve.firstGuess,
+    early: !curve.firstGuess && curve.early,
   };
 }
 
@@ -133,6 +146,8 @@ export interface GoalInput {
  *  reachable dates shown as unreachable: at that point the answers do not yet tell the two kinds of learner apart. */
 export const FAR = { start: 35, per: 40, max: 3 };
 export const farMargin = (daysLeft: number): number => Math.min(FAR.max, 1 + Math.max(0, daysLeft - FAR.start) / FAR.per);
+/** The factor on the top of the hours range in the on-track test (D-80): the far margin, times EARLY.m on an early read. */
+export const margin = (daysLeft: number, early?: boolean): number => farMargin(daysLeft) * (early ? EARLY.m : 1);
 /** D-49 (DEF-07): a date that is not on track is "not reachable" when the middle estimate of the hours needs more than
  *  NOT_REACHABLE_K × the time left at the effective minutes (no far margin); every other such date is "tight".
  *  Frozen: re-tuned by D-68 from 1.3 to 1.2 on the tuning seeds (bases 1000 and 5000) and judged on held-out base
@@ -148,6 +163,19 @@ export function nextWeekday(iso: string): string {
   for (let k = 0; k < 7 && WEEKEND_DAYS.includes(new Date(d + 'T00:00:00Z').getUTCDay()); k++) d = addDay(d, 1);
   return d;
 }
+/** B-03 (D-80, D-81): a suggested exam date is never later than this many months from today. The theory exam must be
+ *  passed within 6 months of the licence application, and the application is on or before today, so a date past
+ *  today + 6 months is surely outside the learner's window; with no date that fits by then, no date is suggested. The
+ *  SME confirms the length in D-81. */
+export const THEORY_WINDOW_MONTHS = 6;
+/** The same day `months` calendar months later (UTC), on the month's last day when it is shorter. */
+export function addMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, m - 1 + months, 1)),
+    last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+}
 const isIsoDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d + 'T00:00:00Z'));
 /** A move of the exam date shorter than this is not worth a call to the driving school (w4-r1 SME review, D-50). */
 export const MIN_MOVE_DAYS = 7;
@@ -161,10 +189,11 @@ export function planGoal(g: GoalInput): GoalStatus {
     low = g.paceLow !== undefined && Number.isFinite(g.paceLow) ? Math.max(1, Math.min(eff, g.paceLow)) : eff,
     daysFor = (h: number) => Math.ceil((h * 60) / eff),
     daysLow = (h: number) => Math.ceil((h * 60) / low),
-    fits = (L: number) => g.hours.hi * 60 * farMargin(L) <= L * low,
+    early = !g.hours.firstGuess && g.hours.early === true,
+    fits = (L: number) => g.hours.hi * 60 * margin(L, early) <= L * low,
     // the test only gets easier with more days (the margin grows slower than the days and is capped), so the first
-    // day that fits is found by walking forward; the margin is capped at FAR.max, so one exists by then
-    cap = Math.max(FAR.start + FAR.per * (FAR.max - 1), FAR.max * daysLow(g.hours.hi)) + 1,
+    // day that fits is found by walking forward; the margin is capped at FAR.max × EARLY.m, so one exists by then
+    cap = Math.max(FAR.start + FAR.per * (FAR.max - 1), Math.ceil(FAR.max * EARLY.m * daysLow(g.hours.hi))) + 1,
     firstFit = (from: number) => {
       let L = Math.max(0, from);
       while (!fits(L) && L < cap) L++;
@@ -175,19 +204,34 @@ export function planGoal(g: GoalInput): GoalStatus {
     const lo = daysFor(g.hours.lo),
       end = Math.max(lo, firstFit(daysLow(g.hours.hi))),
       plain = daysLow(g.hours.hi),
-      // U-04: the window ends late because of the far margin, not the hours (46 h at 30 minutes is about 3 months)
-      reason: GoalReason | undefined = g.hours.firstGuess ? 'studyDays' : end > 1.25 * Math.max(lo, plain) ? 'margin' : low < eff * 0.9 || eff < g.minutes ? 'gaps' : undefined;
+      // U-04: the window ends late because of the far margin, not the hours (46 h at 30 minutes is about 3 months);
+      // on an early read the early margin is part of the plain days, and a window late only because of it is the
+      // study-days reason (D-81)
+      plainEarly = early ? daysLow(g.hours.hi * EARLY.m) : plain,
+      reason: GoalReason | undefined = g.hours.firstGuess
+        ? 'studyDays'
+        : end > 1.25 * Math.max(lo, plainEarly)
+          ? 'margin'
+          : early && end > 1.25 * Math.max(lo, plain)
+            ? 'studyDays'
+            : low < eff * 0.9 || eff < g.minutes
+              ? 'gaps'
+              : undefined;
     return { kind: 'noDate', lo: nextWeekday(addDay(g.today, lo)), hi: nextWeekday(addDay(g.today, end)), ...(reason ? { reason } : {}) };
   }
   if (g.examDate < g.today) return { kind: 'past', date: g.examDate };
   const left = daysFrom(g.today, g.examDate);
   if (fits(left)) return { kind: 'onTrack', date: g.examDate };
   const reason = goalReason(g, left, eff, low);
-  // the first later date that fits, and at least a week later
-  const move = Math.max(left + MIN_MOVE_DAYS, firstFit(Math.max(left + 1, daysLow(g.hours.hi))));
   // exactly NOT_REACHABLE_K × the time left is tight
   const state: GoalState = g.hours.mid * 60 > NOT_REACHABLE_K * left * eff ? 'notReachable' : 'tight';
-  const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), moveTo: nextWeekday(addDay(g.today, move)), ...(reason ? { reason } : {}) };
+  const st: GoalStatus = { kind: 'unreachable', state, date: g.examDate, planned: g.minutes, effective: Math.round(eff), ...(reason ? { reason } : {}) };
+  // B-03 (D-80): a first guess (fewer than 5 study days) gives no options: no date to ask for, no minutes
+  if (g.hours.firstGuess) return st;
+  // the first later date that fits, and at least a week later; none past the theory-exam window (B-03)
+  const move = Math.max(left + MIN_MOVE_DAYS, firstFit(Math.max(left + 1, daysLow(g.hours.hi)))),
+    moveTo = nextWeekday(addDay(g.today, move));
+  if (moveTo <= addMonths(g.today, THEORY_WINDOW_MONTHS)) st.moveTo = moveTo;
   const add = minutesToAdd(g, left);
   // D-09: "Study N minutes a day" only up to MAX_MINUTES; D-71 (PO): and at most the learner's own minutes + ADD_CAP
   if (add !== null && eff + add <= Math.min(MAX_MINUTES, Math.max(eff, g.minutes) + ADD_CAP)) st.addMinutes = Math.max(5, add);
@@ -204,16 +248,19 @@ export function minutesToAdd(g: GoalInput, left: number): number | null {
   if (!(left > 0)) return null;
   const eff = Number.isFinite(g.effective) ? Math.max(1, g.effective) : 1,
     low = g.paceLow !== undefined && Number.isFinite(g.paceLow) ? Math.max(1, Math.min(eff, g.paceLow)) : eff;
-  const need = ((g.hours.hi * 60 * farMargin(left)) / left) * (eff / low);
+  const need = ((g.hours.hi * 60 * margin(left, !g.hours.firstGuess && g.hours.early === true)) / left) * (eff / low);
   return Math.ceil((need - eff) / 5) * 5;
 }
 
 function goalReason(g: GoalInput, left: number, eff: number, low: number): GoalReason | undefined {
   if (g.hours.firstGuess) return 'studyDays';
-  const hi = g.hours.hi * 60;
+  const hi = g.hours.hi * 60,
+    early = g.hours.early === true;
   // on track at the mean pace or at the planned minutes: the gaps are what keep it off
-  if (hi * farMargin(left) <= left * Math.max(eff, g.minutes)) return 'gaps';
+  if (hi * margin(left, early) <= left * Math.max(eff, g.minutes)) return 'gaps';
   if (farMargin(left) > 1 && hi <= left * low) return 'margin';
+  // on track without the early margin: few study days are what keep it off (D-81)
+  if (early && hi * farMargin(left) <= left * low) return 'studyDays';
   return undefined;
 }
 
