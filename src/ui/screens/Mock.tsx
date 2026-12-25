@@ -222,6 +222,8 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   // above the pinned answers, only its text scrolls, in a box that ends on a whole line; the page itself stays still.
   const [box, setBox] = useState<number | null>(null);
   const [atEnd, setAtEnd] = useState(false);
+  // the cue as a control (M-03, D-83): the whole statement shows, nothing is pinned and the page scrolls
+  const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
     const text = textRef.current;
     if (!text) return;
@@ -237,7 +239,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       ro?.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [index]);
+  }, [index, expanded]);
   // read to the end: the cue goes. Measured again once the box has its height
   useLayoutEffect(() => {
     const text = textRef.current;
@@ -256,6 +258,8 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
   const last = index >= total - 1;
 
   const open = (i: number) => {
+    // a new statement starts boxed again
+    setExpanded(false);
     setIndex(Math.max(0, Math.min(total - 1, i)));
     shownAt.current = performance.now();
     requestAnimationFrame(() => textRef.current?.focus());
@@ -332,7 +336,7 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
       />
       {/* the bar already names the mock and the position: the heading stays for screen readers only (UI-SPEC 4) */}
       <Page title="screen.mock" session>
-        <div className={more ? `${styles.run} ${styles.cued}` : styles.run} aria-busy={busy}>
+        <div className={[styles.run, more ? styles.cued : '', expanded ? styles.expanded : ''].filter(Boolean).join(' ')} aria-busy={busy}>
           {/* at least three lines high, so VERO / FALSO, Next and the dots stay in one place for most statements;
               a statement that has to scroll keeps its own box of whole lines (D-47) */}
           <div
@@ -357,10 +361,17 @@ function MockRun({ session, onSaveError }: { session: SessionView; onSaveError: 
             />
           </div>
           <div ref={pinned} className={more ? `${styles.pinned} ${styles.more}` : styles.pinned}>
-            {more && (
-              <p className={atEnd ? `${styles.moreCue} ${styles.read}` : styles.moreCue} aria-hidden="true">
+            {more && !expanded && (
+              <button
+                type="button"
+                className={atEnd ? `${styles.moreCue} ${styles.read}` : styles.moreCue}
+                onClick={() => {
+                  setExpanded(true);
+                  requestAnimationFrame(() => textRef.current?.focus());
+                }}
+              >
                 {t('mock.moreBelow')}
-              </p>
+              </button>
             )}
             <AnswerButtons mode="mock" chosen={answers[index] ?? null} onAnswer={choose} disabled={busy} keys={api.prefs.get().keys} />
             <div className={styles.actions}>

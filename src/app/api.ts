@@ -382,6 +382,8 @@ interface Pack {
   /** M-08: rule display names per `chapter:sub` key (content/lang/{lang}/rules.json, P-CONTENT); null for a key whose
    *  bank name is only a figure number, so the topic is used. Missing file or key: the bank's name. */
   rules: Record<string, string | null> | null;
+  /** The Italian display names, kept with the EN pack: the EN interface shows "EN gloss (IT name)" (D-84). */
+  rulesIt: Record<string, string | null> | null;
 }
 
 interface StoredBlock {
@@ -512,21 +514,31 @@ function applyLook(p: Prefs) {
  */
 async function loadPack(lang: Lang): Promise<void> {
   if (packs[lang]) return;
-  const get = async <T>(name: string): Promise<T | null> => {
-    const rel = `lang/${lang}/${name}.json`;
+  const get = async <T>(name: string, from: Lang = lang): Promise<T | null> => {
+    const rel = `lang/${from}/${name}.json`;
     // no manifest (it failed to load): ask anyway
     if (contentFiles.size && !contentFiles.has(rel)) return null;
     return getJson<T>(`content/${rel}`).catch(() => null);
   };
-  const [why, meaning, gloss, notes, traps, rules] = await Promise.all([
+  const [why, meaning, gloss, notes, traps, rules, rulesIt] = await Promise.all([
     get<Record<string, string>>('why'),
     get<Record<string, string>>('meaning'),
     get<Record<string, string>>('gloss'),
     get<Notes>('notes'),
     get<Traps>('traps'),
-    get<Record<string, string | null>>('rules'),
+    get<unknown>('rules'),
+    lang === 'it' ? Promise.resolve(null) : get<unknown>('rules', 'it'),
   ]);
-  if (why) packs[lang] = { why, meaning: meaning ?? {}, gloss: gloss ?? {}, notes, traps, rules: rules && typeof rules === 'object' && !Array.isArray(rules) ? rules : null };
+  const names = ruleNames(rules);
+  if (why) packs[lang] = { why, meaning: meaning ?? {}, gloss: gloss ?? {}, notes, traps, rules: names, rulesIt: lang === 'it' ? names : ruleNames(rulesIt) };
+}
+
+/** The `names` map of a rules.json (`{ version: 1, lang, note, names }`, D-84); a bare map is read as the names. */
+function ruleNames(raw: unknown): Record<string, string | null> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const names = 'names' in o ? o.names : 'version' in o ? null : o;
+  return names && typeof names === 'object' && !Array.isArray(names) ? (names as Record<string, string | null>) : null;
 }
 
 async function takeLock(): Promise<'ok' | 'elsewhere'> {
@@ -814,8 +826,16 @@ function ruleName(key: string): RuleName {
   const [c = 0, sIx = -1] = key.split(':').map(Number);
   // M-08: the display name of the interface language when its rules.json has the key (null there: the topic is used);
   // otherwise the bank's name
-  const shown = pack()?.rules?.[key];
-  const name = shown === null ? null : typeof shown === 'string' && shown.trim() ? shown : B?.chapters?.[c]?.subs?.[sIx];
+  const p = pack();
+  const shown = p?.rules?.[key];
+  const bank = B?.chapters?.[c]?.subs?.[sIx];
+  let name = shown === null ? null : typeof shown === 'string' && shown.trim() ? shown : bank;
+  // EN: the gloss with the Italian name in brackets, as topicName() does for chapters (D-84)
+  if (getLang() === 'en' && typeof shown === 'string' && shown.trim()) {
+    const it = p?.rulesIt?.[key];
+    const itName = typeof it === 'string' && it.trim() ? it : typeof bank === 'string' && bank.trim() ? bank : null;
+    if (itName && itName !== shown) name = `${shown} (${itName})`;
+  }
   return { key, name: typeof name === 'string' && name.trim() ? name : null, chapter: c, topic: topicName(c) };
 }
 

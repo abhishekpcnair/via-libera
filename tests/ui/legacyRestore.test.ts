@@ -87,7 +87,7 @@ describe('debrief rows carry the English meaning, as practice does (M-05)', () =
 
 describe('rule display names from content/lang/{lang}/rules.json (M-08)', () => {
   /** Serve a rules.json for EN (listed in the manifest), then re-init and switch to EN. */
-  async function withRules(rules: Record<string, string | null>): Promise<ApiModule> {
+  async function withRules(rules: unknown): Promise<ApiModule> {
     const m = await freshApi(T0, 'it');
     const base = globalThis.fetch;
     vi.stubGlobal('fetch', async (url: string | URL) => {
@@ -105,13 +105,25 @@ describe('rule display names from content/lang/{lang}/rules.json (M-08)', () => 
     return m;
   }
   const keys = quiz.chapters.flatMap((c, ci) => c.subs.map((_, si) => `${ci}:${si}`));
-  it('a display name replaces the bank name; null falls back to the topic', async () => {
+  // the shipped Italian names: the EN interface shows "EN gloss (IT name)" (D-84)
+  const itNames = (JSON.parse(readFileSync(join(ROOT, 'content', 'lang', 'it', 'rules.json'), 'utf8')) as { names: Record<string, string | null> }).names;
+  const enShown = (k: string): string => {
+    const [c, si] = k.split(':').map(Number) as [number, number];
+    return `Rule ${k} (${itNames[k] ?? quiz.chapters[c]!.subs[si]})`;
+  };
+  it('a display name replaces the bank name, with the Italian name in brackets in EN; null falls back to the topic', async () => {
     const m = await withRules(Object.fromEntries(keys.map((k, n) => [k, n % 2 ? null : `Rule ${k}`])));
     const d = await m.getMockDebrief(await blankMock(m));
     expect(d!.weakRules.length).toBeGreaterThan(0);
-    for (const r of d!.weakRules) expect(r.name).toBe(keys.indexOf(r.key) % 2 ? null : `Rule ${r.key}`);
+    for (const r of d!.weakRules) expect(r.name).toBe(keys.indexOf(r.key) % 2 ? null : enShown(r.key));
     // the statement's rule line reads the same names
     expect(d!.wrong.every((w) => w.item.sub === null || w.item.sub.startsWith('Rule '))).toBe(true);
+  });
+  it('reads the shipped file shape { version, lang, note, names } (D-84)', async () => {
+    const m = await withRules({ version: 1, lang: 'en', note: 'test', names: Object.fromEntries(keys.map((k) => [k, `Rule ${k}`])) });
+    const d = await m.getMockDebrief(await blankMock(m));
+    expect(d!.weakRules.length).toBeGreaterThan(0);
+    for (const r of d!.weakRules) expect(r.name).toBe(enShown(r.key));
   });
   it('without the file, or for a key it does not hold, the bank name stays', async () => {
     const m = await withRules({});

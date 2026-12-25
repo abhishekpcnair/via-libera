@@ -28,7 +28,6 @@
     "settings.help.faqExam": "Help: FAQ question",
     "settings.help.faqExamBody": "Help: FAQ answer (SME to confirm the attempt rules before release)",
     "settings.backup.saved": "Settings backup: saved message on a phone or when the folder is not known (instead of savedDownloads)",
-    "daily.report.hideNote": "Practice: explanation-wrong sheet, under the hide button",
-    "word.hintSave": "Session (P-SESSION or the integrator): the word hint under the statement when no underlined word has a meaning (IT pack, M-04); word.hint keeps 'to see what it means'"
+    "daily.report.hideNote": "Practice: explanation-wrong sheet, under the hide button"
   }
 }

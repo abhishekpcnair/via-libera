@@ -34,6 +34,7 @@ import { Lightbox } from '../shared/Lightbox';
 import { clearAnnouncement } from '../shared/LiveRegion';
 import { Page } from '../shared/Page';
 import { Statement } from '../shared/Statement';
+import { tappable } from '../shared/StatementWords';
 import { ChapterName } from '../shared/ChapterName';
 import { SameRule } from '../shared/SameRule';
 import { Verdict } from '../shared/Verdict';
@@ -616,7 +617,13 @@ export function Session() {
                 </p>
               )}
               {/* under the verdict line, next to the statement it is about (G1) */}
-              <p className={styles.small}>{t('word.hint')}</p>
+              {/* M-04: in Italian the underlined words have help but no meaning, so the hint only offers to save one,
+                  and a statement with no word to tap has no hint (D-85) */}
+              {lang !== 'it' ? (
+                <p className={styles.small}>{t('word.hint')}</p>
+              ) : (
+                wordUnits(item.text).some((u) => tappable(u, helpWords ?? NO_WORDS)) && <p className={styles.small}>{t('word.hintSave')}</p>
+              )}
               <WhyLine
                 key={item.qid}
                 why={hidden ? null : shown.why}
