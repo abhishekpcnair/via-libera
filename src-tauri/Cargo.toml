@@ -1,6 +1,6 @@
 [package]
 name = "via-libera"
-version = "0.9.1"
+version = "1.0.0"
 description = "Via Libera desktop app"
 license = "MIT"
 repository = "https://github.com/abhishekpcnair/via-libera"
