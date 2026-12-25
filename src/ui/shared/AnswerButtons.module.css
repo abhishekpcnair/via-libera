@@ -75,3 +75,22 @@
     height: var(--tap-ans);
   }
 }
+
+/* a phone: "Your answer" goes under VERO / FALSO, so the chosen button keeps its label whole (m-28) */
+@media (max-width: 719px) {
+  .ans {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    text-align: center;
+  }
+
+  .tf {
+    line-height: 1.2;
+  }
+
+  .yours {
+    flex-basis: 100%;
+    line-height: 1.2;
+  }
+}

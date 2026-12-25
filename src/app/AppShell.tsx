@@ -1,5 +1,5 @@
 // App shell: the road strip and the 56px top bar (wordmark, Today · Practice · Mistakes · Progress, gear).
-// Under 720px: wordmark and the gear with its word on one row, the four tabs on the row under it (UI-SPEC 3).
+// The gear shows its word at every width (m-29). Under 720px: wordmark and gear on one row, the four tabs under it (UI-SPEC 3).
 // Session routes (check, session, mock) render their own SessionBar instead (src/ui/session/SessionBar).
 import { useEffect, type ReactNode } from 'react';
 import { type Key, useT } from '../i18n/t';
@@ -84,8 +84,8 @@ export function AppShell({ route, tabs, progressHint, children }: AppShellProps)
           {tabs && (
             <a className={styles.gear} href="#/settings" aria-label={t('nav.settings')} aria-current={gearOn ? 'page' : undefined}>
               <GearIcon />
-              {/* under 720px the word shows next to the gear; wider, it is the link's name only */}
-              <span className={styles.gearLabel}>{t('nav.settings')}</span>
+              {/* the word next to the gear at every width (m-29) */}
+              <span>{t('nav.settings')}</span>
             </a>
           )}
         </div>

@@ -23,9 +23,12 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* at least 44px wide too, a short word such as "Stats" included (m-25) */
 .tab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
   color: var(--ink-2);
   text-decoration: none;

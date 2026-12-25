@@ -70,6 +70,7 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
   let pinned: { x: number; y: number } | null = null;
   looked = false;
   let kept = false;
+  let word = false;
   for (let i = 0; i < 9; i++) {
     const has = await figureWhole(page);
     if (has && !looked) {
@@ -98,7 +99,13 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
       await page.keyboard.press('Escape');
       await expect(dialogs(page)).toHaveCount(0);
       await expect(btn(page, 'Questa spiegazione sembra sbagliata')).toBeFocused();
-      await page.locator('main p[lang=it] [role=button]').last().click();
+    }
+    // the word sheet, on the first statement with a word to tap: in Italian only trap words and words with Italian
+    // help are tappable (M-04), so a statement may have none
+    const words = page.locator('main p[lang=it] [role=button]');
+    if (!word && (await words.count()) > 0) {
+      word = true;
+      await words.last().click();
       await btn(page, 'Aggiungi alle mie parole').click();
       await expect(btn(page, 'Togli dalle mie parole')).toBeVisible();
       await page.keyboard.press('Escape');
@@ -106,6 +113,7 @@ test('short window: figures, Esc, words and rules @full', async ({ page }) => {
     }
     await next.click();
   }
+  expect(word, 'a statement with a word to tap').toBe(true);
   // nothing open: Esc is Pause
   await page.keyboard.press('Escape');
   await expect(dialogs(page)).toHaveCount(1);
